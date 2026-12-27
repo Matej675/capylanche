@@ -22,7 +22,14 @@ function trophy(): THREE.Group {
   return G;
 }
 
+/** Soft dark spot under a standing capybara, so that nobody seems to float. */
+function shade(): THREE.MeshBasicMaterial {
+  const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d')!, r = g.createRadialGradient(32, 32, 2, 32, 32, 32); r.addColorStop(0, 'rgba(38,22,30,.85)'); r.addColorStop(0.45, 'rgba(38,22,40,.5)'); r.addColorStop(1, 'rgba(38,22,40,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8, toneMapped: false });
+}
+
 export class Podium {
+  private readonly spot = new THREE.PlaneGeometry(1.15, 0.95).rotateX(-Math.PI / 2); private readonly spotMat = shade();
   readonly focus = new THREE.Vector3(); private readonly root = new THREE.Group(); private readonly people: { v: CapybaraView; p: DriverPose; place: number; t: number; o: THREE.Group; y: number }[] = []; private readonly sleds: SledView[] = []; private readonly cup = trophy(); private readonly hl = new THREE.Vector3(); private readonly hr = new THREE.Vector3(); private t = 0; private party = 0;
   constructor(world: World, assets: Assets, sum: RaceSummary, private readonly camera: ChaseCamera, private readonly fx: Effects, level: 0 | 1 | 2, private readonly fireworks: (dt: number) => void) {
     const t = world.track, m = t.main, s = t.finish + 30, p = t.pointOn(m, Math.min(s, m.length - 12), 0, 0), yaw = m.at(m.yaw, s); let low = 1e9;
@@ -31,20 +38,21 @@ export class Podium {
     const stands = (props.extra('podium').stands as number[][] | undefined) ?? [[0, 1.05, 0], [-1.75, 0.75, 0], [1.75, 0.5, 0]];
     sum.results.forEach((r, i) => {
       const o = new THREE.Group(), top = i < 3, v = new CapybaraView(assets.capys, r.capy, r.outfit, { lod: top ? 0 : 1, shells: top ? [4, 8, 11][level] : 0 }), pose = defaultPose(); pose.mode = 'stand'; pose.cheer = [3, 1, 2, 2, 0, 1, 2, 0][i]; o.add(v.root); this.root.add(o);
-      if (top) { o.position.set(stands[i][0], stands[i][1] + 0.05, stands[i][2]); o.scale.setScalar([1.14, 0.96, 0.92][i]); }
+      if (top) { o.position.set(stands[i][0], stands[i][1] + 0.1, stands[i][2]); o.scale.setScalar([1.14, 0.96, 0.92][i]); }
       else { const k = i - 3, side = k % 2 ? 1 : -1, row = Math.floor(k / 2); o.position.set(side * (3.5 + row * 1.2), 0, -0.9 - row * 0.8); o.rotation.y = -side * (0.5 + row * 0.12); }
+      const sh = new THREE.Mesh(this.spot, this.spotMat); sh.position.set(o.position.x, o.position.y + (top ? 0.01 : 0.07), o.position.z + 0.06); sh.scale.setScalar(o.scale.x); sh.renderOrder = 2; this.root.add(sh);
       this.people.push({ v, p: pose, place: i + 1, t: i * 0.31, o, y: o.position.y });
       if (top) { const sl = new SledView(assets.sleds, r.sled, { lod: 1 }); sl.root.position.set([0, -4.9, 4.9][i], 0, [2.15, 1.35, 1.35][i]); sl.root.rotation.y = [0.5, 0.75, -0.75][i]; if (i > 0) { this.root.add(sl.root); this.sleds.push(sl); } void SLEDS; }
     });
-    this.cup.scale.setScalar(1.35); this.people[0]?.o.add(this.cup); this.root.updateMatrixWorld(true); this.focus.copy(this.root.position);
+    this.cup.scale.setScalar(1.2); this.people[0]?.o.add(this.cup); this.root.updateMatrixWorld(true); this.focus.copy(this.root.position);
   }
   update(dt: number, time: number): void {
     this.t += dt; const T = this.t, r = this.root, yaw = r.rotation.y;
     for (const q of this.people) {
-      q.t += dt; const hop = q.place === 1 ? Math.abs(Math.sin(q.t * 4.2)) ** 1.5 * 0.16 * clamp01(T - 0.5) : 0; q.o.position.y = q.y + hop; q.p.bounce = q.place === 1 ? Math.max(0, 0.6 - hop * 6) * 0.6 : 0;
+      q.t += dt; const hop = q.place === 1 ? Math.abs(Math.sin(q.t * 4.2)) ** 1.5 * 0.05 * clamp01(T - 0.5) : 0; q.o.position.y = q.y + hop; q.p.bounce = q.place === 1 ? Math.max(0, 0.6 - hop * 18) * 0.6 : 0;
       q.p.celebrate = q.place <= 3 ? 1 : 0.35 + 0.35 * Math.sin(q.t * 1.5); q.p.wave = q.place > 3 ? Math.max(0, Math.sin(q.t * 0.7)) : 0; q.p.lookYaw = q.place > 3 ? 0 : Math.sin(q.t * 0.5) * 0.3; q.p.lookPitch = q.place > 3 ? 0.2 : 0.1; q.p.sad = q.place === 8 ? 0.8 : 0; if (q.place === 8) { q.p.celebrate = 0; q.p.wave = 0; }
       // the cup goes up and down in front of the winner's chest, both paws on it
-      if (q.place === 1) { const up = 0.5 + 0.5 * Math.sin(q.t * 3.6), w = 0.06 * Math.sin(q.t * 1.8), c = this.cup; c.position.set(w, 0.66 + 0.12 * up, 0.60); c.rotation.set(-0.12 + 0.1 * up, 0.25 * Math.sin(q.t * 0.9), -w * 2); this.hl.set(w + 0.285, 0.70 + 0.12 * up, 0.60); this.hr.set(w - 0.285, 0.70 + 0.12 * up, 0.60); q.v.setHands(this.hl, this.hr); }
+      if (q.place === 1) { const up = 0.5 + 0.5 * Math.sin(q.t * 3.6), w = 0.06 * Math.sin(q.t * 1.8), c = this.cup; c.position.set(w, 0.60 + 0.09 * up, 0.555); c.rotation.set(-0.12 + 0.1 * up, 0.25 * Math.sin(q.t * 0.9), -w * 2); this.hl.set(w + 0.235, 0.66 + 0.09 * up, 0.56); this.hr.set(w - 0.235, 0.66 + 0.09 * up, 0.56); q.v.setHands(this.hl, this.hr); }
       q.v.update(dt, q.p);
     }
     for (const s of this.sleds) s.update(dt, { speed: 0, steer: 0, drift: 0, air: 0, bounce: 0, boosters: 0, time });
@@ -53,5 +61,5 @@ export class Podium {
     const k = smooth(clamp01(T / 3)), a = yaw + 0.42 - k * 0.42 + Math.sin(T * 0.16) * 0.2, d = 12 - k * 4.7, c = this.camera.cam; c.up.set(0, 1, 0); c.position.set(r.position.x + Math.sin(a) * d, r.position.y + 2.5 - k * 0.95, r.position.z + Math.cos(a) * d); c.lookAt(r.position.x, r.position.y + 1.62, r.position.z); if (Math.abs(c.fov - 42) > 0.1) { c.fov = 42; c.updateProjectionMatrix(); }
     this.camera.fwd.set(-Math.sin(a), 0, -Math.cos(a));
   }
-  dispose(): void { this.cup.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); } }); for (const q of this.people) q.v.dispose(); for (const s of this.sleds) s.dispose(); this.root.removeFromParent(); }
+  dispose(): void { this.spot.dispose(); this.spotMat.map?.dispose(); this.spotMat.dispose(); this.cup.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); } }); for (const q of this.people) q.v.dispose(); for (const s of this.sleds) s.dispose(); this.root.removeFromParent(); }
 }

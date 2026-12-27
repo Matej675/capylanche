@@ -48,7 +48,7 @@ export const PRE = {
   smokeThin: P({ mode: LIT, layer: LAYER.SMOKE, frames: [2, 15], life: [0.7, 1.3], size: [0.12, 0.62], color: [0.15, 0.14, 0.135], alpha: 0.5, fadeIn: 0.1, fadeOut: 0.25, erode: 0.4, drag: 1.6, lift: 1.6, spin: 1.2, near: 2.2, curl: 2 }),
   steam: P({ mode: LIT, layer: LAYER.SMOKE, frames: [3, 15], life: [1.2, 2.4], size: [0.35, 1.5], color: [0.95, 0.97, 1.0], alpha: 0.30, fadeIn: 0.25, fadeOut: 0.3, erode: 0.35, drag: 0.8, lift: 1.1, spin: 0.6, near: 1.8, curl: 1.4, soft: 0.3, prio: 0 }),
   // --- party
-  confetti: P({ mode: LIT, layer: S, cell: CELL.confetti, cells: 2, life: [2.6, 4.4], size: [0.085, 0.085], color: [1, 1, 1], alpha: 1, fadeIn: 0, fadeOut: 0.85, drag: 1.7, gravity: 4.2, spin: 9, curl: 9, ground: 3 }),
+  confetti: P({ mode: LIT, layer: S, cell: CELL.confetti, cells: 2, life: [2.6, 4.4], size: [0.085, 0.085], color: [1, 1, 1], alpha: 1, fadeIn: 0, fadeOut: 0.85, drag: 1.7, gravity: 4.2, spin: 9, curl: 9, ground: 3, near: 34 }),
   star: P({ mode: GLOW, layer: S, cell: CELL.spark, life: [1.0, 1.9], size: [0.13, 0.05], color: [1, 1, 1], alpha: 1, add: 1, fadeIn: 0, fadeOut: 0.35, drag: 1.25, gravity: 3.4, stretch: 0.10, minStretch: 2.2, prio: 3 }),
   crackle: P({ mode: GLOW, layer: S, cell: CELL.flare, life: [0.10, 0.22], size: [0.5, 0.2], color: [9, 8, 6], alpha: 1, add: 1, fadeIn: 0, fadeOut: 0.3, prio: 2 }),
 } as const;

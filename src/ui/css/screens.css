@@ -122,9 +122,9 @@
 
 /* ---------- podium + results ---------- */
 .podium { text-align: center; }
-.bigplace { position: absolute; left: 0; right: 0; top: 1.6rem; font: 400 17rem/1 Capy; color: var(--pc, #fff3dc); }
+.bigplace { position: absolute; left: 5rem; top: 2rem; font: 400 21rem/1 Capy; color: var(--pc, #fff3dc); }
 .bigplace b { font: inherit; } .bigplace sup { font-size: .4em; vertical-align: 1.05em; margin-left: .06em; }
-.bigplace.time { font-size: 13rem; top: 7rem; }
+.bigplace.time { font-size: 12rem; }
 .p1 { --pc: #ffd257; } .p2 { --pc: #d5e8f4; } .p3 { --pc: #f0a468; }
 .ribbon { position: absolute; left: 50%; bottom: 6rem; transform: translateX(-50%); padding: 2rem 5rem; font: 400 3.8rem/1.1 Capy; white-space: nowrap; }
 .podium .ribbon { margin: 0; }
