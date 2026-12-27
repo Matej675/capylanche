@@ -147,7 +147,7 @@ export class PropField {
     defs.forEach((d, k) => {
       const n = counts[k]!; const size = Math.hypot(d.radius, d.height * .5); const imp = d.impostor >= 0 && quad ? d.impostor : -1; if (imp >= 0) trees += n;
       const near = Math.min(n, 1200); const tree = d.impostor >= 0 || d.extra.impostor === true;
-      const cull = tree ? 1100 : (d.name === 'fence' ? 165 : d.name === 'chalet' ? 360 : d.extra.cull as number | undefined) ?? Math.min(1100, 55 + size * 75); const d0 = tree ? 26 + d.height * 1.7 : (size > 6 ? 10 + size * 3.6 : 14 + size * 5.5);
+      const cull = tree ? 1100 : (d.name === 'fence' ? 165 : d.name === 'chalet' ? 360 : d.extra.cull as number | undefined) ?? Math.min(1100, 55 + size * 75); const d0 = tree ? 26 + d.height * 1.7 : (size > 6 ? 9 + size * 2.5 : 14 + size * 5.5);
       const lods = d.lods.map((p, l) => new Batch(l === 0 ? near : n, p, this.object, false, l === 0 || !tree, `${d.name}.${l}`));
       const sp = d.lods[Math.min(1, d.lods.length - 1)]!.filter((p) => p.key !== 'water');
       this.kinds.push({ def: d, lods, shadow: this.hasShadow && d.extra.noShadow !== true ? new Batch(Math.min(n, 900), sp, this.object, true, false, `${d.name}.shadow`) : null, imp: null, impRow: imp, d0, d1: tree ? 58 + d.height * 4.2 : Infinity, cull, size });
