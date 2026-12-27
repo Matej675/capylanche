@@ -55,6 +55,15 @@ export class Crowd {
       if (rng.next() > (0.35 + 0.5 * Math.max(0, 1 - (t.finish - s) / 60)) * share) continue;
       const p = t.pointOn(m, s, side * (m.at(m.hw, s) + rng.range(1.9, 3.6)), 0); at.push({ x: p.x, y: world.terrain.height(p.x, p.z), z: p.z, yaw: m.at(m.yaw, s) + side * Math.PI / 2 + side * 0.45 + rng.range(-0.3, 0.3) });
     }
+    // the street: small groups in front of the houses, looking up the road
+    const solid = world.dressing.items.filter(q => q.name !== 'fence' && q.name !== 'grandstand').map(q => ({ x: q.x, z: q.z, r: (assets.props.has(q.name) ? Math.min(6.5, assets.props.bounds(q.name).radius * (q.scale ?? 1) * 0.72) : 1) + 0.5 }));
+    for (let s = t.finish - 338; s < t.finish - 68; s += rng.range(5.5, 10)) {
+      const side = rng.sign(); let n = 2 + rng.int(3);
+      for (let k = 0; k < 9 && n > 0; k++) {
+        const q = s + (k % 5 - 2) * 1.15 + rng.range(-0.2, 0.2), p = t.pointOn(m, q, side * (m.at(m.hw, q) + rng.range(1.9, 3.3)), 0); if (solid.some(o => (o.x - p.x) ** 2 + (o.z - p.z) ** 2 < o.r * o.r)) continue;
+        n--; if (rng.next() > share) continue; at.push({ x: p.x, y: world.terrain.height(p.x, p.z), z: p.z, yaw: m.at(m.yaw, q) + side * Math.PI / 2 + side * 0.6 + rng.range(-0.35, 0.35) });
+      }
+    }
     const mat = (rough: number, face: boolean): THREE.MeshStandardMaterial => {
       const q = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: rough }); this.mats.push(q);
       q.onBeforeCompile = s => { s.uniforms.uTime = this.time; s.vertexShader = 'uniform float uTime;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>

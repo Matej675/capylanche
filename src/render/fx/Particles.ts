@@ -108,7 +108,7 @@ void main() {
   vec3 col; float cover = vF.y < 0.5 ? vCol.a * (1.0 - pow(1.0 - min(a, 0.994), g * g)) : a * vCol.a * g;
   if (vF.y < 0.5) {
     float thin = 1.0 - t.a; float sun = dot(t.rgb, vW) + vP.w * thin * (0.35 + 0.65 * thin);
-    sun = max(sun, 0.10) + (vF.x == ${LAYER.SNOW}.0 ? 0.26 + 0.16 * vP.w : 0.07) * (0.55 + 0.45 * t.a);   // light bouncing about inside: spray is never darker than the snow it came from
+    sun = max(sun, 0.10) + (vF.x == ${LAYER.SNOW}.0 ? 0.26 + 0.16 * vP.w : vF.x == ${LAYER.BILLOW}.0 ? 0.24 : 0.07) * (0.55 + 0.45 * t.a);   // light bouncing about inside: spray is never darker than the snow it came from
     float sky = dot(t.rgb, vU), amb = 0.36 + 0.80 * sky; sun += 0.22 * sky * sky;
     col = vCol.rgb * (uSun * sun + uAmb * amb) * cover;
   } else if (vF.y < 1.5) {

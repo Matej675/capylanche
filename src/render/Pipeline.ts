@@ -1,6 +1,6 @@
 // Renderer + post-processing in as few full-screen passes as possible (tablet GPUs are fill-rate bound):
-//   scene -> HDR target with MSAA -> bloom (4 small levels) -> one final pass:
-//   radial speed blur, bloom, exposure, filmic curve, colour grade, vignette, dithering.
+//   scene -> HDR target with MSAA -> bloom (4 small levels) -> speed blur at half size, only when fast -> one final pass:
+//   bloom, exposure, filmic curve, colour grade, vignette, dithering.
 // The internal resolution is dynamic: the target is allocated once and only part of it is used, so changing the
 // resolution costs nothing.
 import * as THREE from 'three';
@@ -12,8 +12,8 @@ export type Quality = 'low' | 'medium' | 'high';
 export interface QualitySettings { maxPixels: number; minScale: number; samples: number; bloomLevels: number; radialSamples: number; mirror: number; shadowSize: number; level: 0 | 1 | 2 }
 export const QUALITY: Record<Quality, QualitySettings> = {
   low: { maxPixels: 1000 * 626, minScale: 0.7, samples: 0, bloomLevels: 3, radialSamples: 0, mirror: 0, shadowSize: 1024, level: 0 },
-  medium: { maxPixels: 1300 * 813, minScale: 0.68, samples: 2, bloomLevels: 4, radialSamples: 5, mirror: 11, shadowSize: 1536, level: 1 },
-  high: { maxPixels: 1680 * 1051, minScale: 0.62, samples: 4, bloomLevels: 5, radialSamples: 7, mirror: 14, shadowSize: 2048, level: 2 },
+  medium: { maxPixels: 1300 * 813, minScale: 0.68, samples: 2, bloomLevels: 4, radialSamples: 9, mirror: 11, shadowSize: 1536, level: 1 },
+  high: { maxPixels: 1680 * 1051, minScale: 0.62, samples: 4, bloomLevels: 5, radialSamples: 13, mirror: 14, shadowSize: 2048, level: 2 },
 };
 
 const VERT = /* glsl */`varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
@@ -37,9 +37,17 @@ void main() {
   q += texture2D(tSrc, vUv + o).rgb + texture2D(tSrc, vUv - o).rgb + texture2D(tSrc, vUv + vec2(o.x, -o.y)).rgb + texture2D(tSrc, vUv + vec2(-o.x, o.y)).rgb;
   gl_FragColor = vec4(q / 16.0 * uWeight, 1.0);
 }`;
+// Speed blur towards the vanishing point. Half size and many evenly spaced samples: smooth streaks, where few noisy samples would tear snowflakes into dots.
+const SPEED = /* glsl */`
+precision highp float; varying vec2 vUv; uniform sampler2D tSrc; uniform vec2 uTexel, uScale, uCenter; uniform float uRadial, uAspect;
+void main() {
+  vec2 p = vUv - uCenter; float r2 = dot(p * vec2(uAspect, 1.0), p * vec2(uAspect, 1.0)), m = smoothstep(0.06, 0.55, r2) * uRadial; vec3 a = vec3(0.0); float w = 0.0;
+  for (int i = 0; i < RADIAL; i++) { float t = (float(i) + 0.5) / float(RADIAL); vec3 c = texture2D(tSrc, clamp((vUv - p * m * 0.17 * t) * uScale, uTexel, uScale - uTexel)).rgb; float k = 1.0 / (1.0 + 0.6 * max(c.r, max(c.g, c.b))); a += c * k; w += k; }
+  gl_FragColor = vec4(a / w, 1.0);
+}`;
 const FINAL = /* glsl */`
 precision highp float; varying vec2 vUv;
-uniform sampler2D tColor, tBloom; uniform vec2 uScale, uTexel; uniform float uTime, uAspect;
+uniform sampler2D tColor, tBloom, tSpeed; uniform vec2 uScale, uTexel; uniform float uTime, uAspect;
 uniform float uExposure, uBloom, uVignette, uSat, uContrast, uWarmth, uRadial, uFlash, uFade, uChroma, uSharp;
 uniform vec3 uShadows, uHighlights; uniform vec2 uCenter;
 vec3 tex(vec2 u) { return texture2D(tColor, clamp(u * uScale, uTexel, uScale - uTexel)).rgb; }
@@ -91,8 +99,7 @@ void main() {
   #endif
   #if RADIAL > 0
   if (uRadial > 0.004) {
-    float m = smoothstep(0.06, 0.55, r2) * uRadial;
-    if (m > 0.003) { vec3 acc = col; float j = hash(gl_FragCoord.xy) - 0.5; for (int i = 1; i < RADIAL; i++) acc += tex(vUv - p * m * 0.16 * (float(i) + j) / float(RADIAL)); col = acc / float(RADIAL); }
+    float m = smoothstep(0.06, 0.55, r2) * uRadial; col = mix(col, texture2D(tSpeed, vUv).rgb, smoothstep(0.004, 0.030, m * sqrt(r2)));
   }
   #endif
   #ifdef SHARPEN
@@ -130,7 +137,7 @@ export class Pipeline {
   flat = 1;
   private hdr: THREE.WebGLRenderTarget | null = null;
   private mips: THREE.WebGLRenderTarget[] = [];
-  private readonly down: FullScreenQuad; private readonly up: FullScreenQuad; private final: FullScreenQuad;
+  private half: THREE.WebGLRenderTarget | null = null; private speed: FullScreenQuad; private readonly down: FullScreenQuad; private readonly up: FullScreenQuad; private final: FullScreenQuad;
   private w = 1; private h = 1; private cssW = 1; private cssH = 1; private dpr = 1;
   private readonly look0 = defaultLook();
   private readonly center = new THREE.Vector2(0.5, 0.46);
@@ -145,8 +152,13 @@ export class Pipeline {
     const mat = (f: string, u: Record<string, THREE.IUniform>, blending: THREE.Blending = THREE.NoBlending): THREE.ShaderMaterial => new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: f, uniforms: u, depthTest: false, depthWrite: false, blending, toneMapped: false });
     this.down = new FullScreenQuad(mat(DOWN, { tSrc: { value: null }, uTexel: { value: new THREE.Vector2() }, uScale: { value: new THREE.Vector2(1, 1) }, uThreshold: { value: 1 }, uFirst: { value: false } }));
     this.up = new FullScreenQuad(mat(UP, { tSrc: { value: null }, uTexel: { value: new THREE.Vector2() }, uWeight: { value: 1 } }, THREE.AdditiveBlending));
-    this.final = new FullScreenQuad(this.finalMaterial());
+    this.final = new FullScreenQuad(this.finalMaterial()); this.speed = new FullScreenQuad(this.speedMaterial());
     canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); });
+  }
+
+  private speedMaterial(): THREE.ShaderMaterial {
+    return new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: SPEED, depthTest: false, depthWrite: false, blending: THREE.NoBlending, toneMapped: false, defines: { RADIAL: Math.max(1, this.q.radialSamples) },
+      uniforms: { tSrc: { value: null }, uTexel: { value: new THREE.Vector2() }, uScale: { value: new THREE.Vector2(1, 1) }, uCenter: { value: this.center }, uRadial: { value: 0 }, uAspect: { value: 1.6 } } });
   }
 
   private finalMaterial(): THREE.ShaderMaterial {
@@ -154,7 +166,7 @@ export class Pipeline {
       vertexShader: VERT, fragmentShader: FINAL, depthTest: false, depthWrite: false, blending: THREE.NoBlending, toneMapped: false,
       defines: { RADIAL: this.q.radialSamples, MIRROR: this.q.mirror, ...(this.q.level > 0 ? { SHARPEN: '' } : {}) },
       uniforms: {
-        tColor: { value: null }, tBloom: { value: null }, uScale: { value: new THREE.Vector2(1, 1) }, uTexel: { value: new THREE.Vector2() }, uTime: { value: 0 }, uAspect: { value: 1.6 },
+        tColor: { value: null }, tBloom: { value: null }, tSpeed: { value: null }, uScale: { value: new THREE.Vector2(1, 1) }, uTexel: { value: new THREE.Vector2() }, uTime: { value: 0 }, uAspect: { value: 1.6 },
         uExposure: { value: 1 }, uBloom: { value: 0.5 }, uVignette: { value: 0.3 }, uSat: { value: 1 }, uContrast: { value: 1 }, uWarmth: { value: 0 }, uRadial: { value: 0 }, uFlash: { value: 0 }, uFade: { value: 0 }, uChroma: { value: 0 }, uSharp: { value: 0.28 },
         tDepth: { value: null }, uProj: { value: new THREE.Matrix4() }, uProjInv: { value: new THREE.Matrix4() }, uGround: { value: new THREE.Vector3(0, 1, 0) }, uFlat: { value: 1 }, uNearFar: { value: new THREE.Vector2(0.1, 5000) },
         uShadows: { value: new THREE.Vector3(1, 1, 1) }, uHighlights: { value: new THREE.Vector3(1, 1, 1) }, uCenter: { value: this.center },
@@ -165,7 +177,7 @@ export class Pipeline {
   setQuality(q: Quality): void {
     if (q === this.quality && this.hdr) return;
     this.quality = q; this.q = QUALITY[q]; this.scale = 1;
-    (this.final.material as THREE.Material).dispose(); this.final.material = this.finalMaterial();
+    (this.final.material as THREE.Material).dispose(); this.final.material = this.finalMaterial(); (this.speed.material as THREE.Material).dispose(); this.speed.material = this.speedMaterial();
     this.resize(this.cssW, this.cssH, this.dpr, true);
   }
 
@@ -177,9 +189,10 @@ export class Pipeline {
     this.w = Math.max(2, Math.round(this.cssW * k / 2) * 2); this.h = Math.max(2, Math.round(this.cssH * k / 2) * 2);
     this.renderer.setPixelRatio(1); this.renderer.setSize(this.w, this.h, false);
     this.canvas.style.width = '100%'; this.canvas.style.height = '100%';
-    this.hdr?.depthTexture?.dispose(); this.hdr?.dispose(); for (const m of this.mips) m.dispose(); this.mips = [];
+    this.hdr?.depthTexture?.dispose(); this.hdr?.dispose(); for (const m of this.mips) m.dispose(); this.mips = []; this.half?.dispose(); this.half = null;
     this.hdr = new THREE.WebGLRenderTarget(this.w, this.h, { type: THREE.HalfFloatType, samples: this.q.samples, depthBuffer: true, stencilBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, ...(this.q.mirror ? { depthTexture: new THREE.DepthTexture(this.w, this.h, THREE.UnsignedIntType) } : {}) });
     let mw = this.w >> 1, mh = this.h >> 1;
+    if (this.q.radialSamples) this.half = new THREE.WebGLRenderTarget(mw, mh, { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
     for (let i = 0; i < this.q.bloomLevels; i++) { this.mips.push(new THREE.WebGLRenderTarget(Math.max(2, mw), Math.max(2, mh), { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter })); mw >>= 1; mh >>= 1; }
   }
   get aspect(): number { return this.w / this.h; }
@@ -212,8 +225,9 @@ export class Pipeline {
     const auto = r.autoClear; r.autoClear = false;
     for (let i = this.mips.length - 1; i > 0; i--) { u.tSrc.value = this.mips[i].texture; u.uTexel.value.set(1 / this.mips[i].width, 1 / this.mips[i].height); u.uWeight.value = 0.85; r.setRenderTarget(this.mips[i - 1]); this.up.render(r); }
     r.autoClear = auto;
+    if (this.half && L.radial > 0.004) { const q = (this.speed.material as THREE.ShaderMaterial).uniforms; q.tSrc.value = hdr.texture; q.uTexel.value.set(1 / this.w, 1 / this.h); q.uScale.value.set(sx, sy); q.uRadial.value = L.radial; q.uAspect.value = this.aspect; r.setRenderTarget(this.half); this.speed.render(r); }
     const f = (this.final.material as THREE.ShaderMaterial).uniforms;
-    f.tColor.value = hdr.texture; f.tBloom.value = this.mips[0].texture; f.uScale.value.set(sx, sy); f.uTexel.value.set(1 / this.w, 1 / this.h); f.uTime.value = time % 10; f.uAspect.value = this.aspect;
+    f.tColor.value = hdr.texture; f.tBloom.value = this.mips[0].texture; f.tSpeed.value = this.half?.texture ?? null; f.uScale.value.set(sx, sy); f.uTexel.value.set(1 / this.w, 1 / this.h); f.uTime.value = time % 10; f.uAspect.value = this.aspect;
     f.uExposure.value = L.exposure; f.uBloom.value = L.bloom * 0.35; f.uVignette.value = L.vignette; f.uSat.value = L.saturation; f.uContrast.value = L.contrast; f.uWarmth.value = L.warmth; f.uRadial.value = L.radial; f.uFlash.value = L.flash; f.uFade.value = L.fade; f.uChroma.value = L.chroma;
     f.uShadows.value.fromArray(L.shadows); f.uHighlights.value.fromArray(L.highlights);
     if (hdr.depthTexture) { f.uFlat.value = this.flat; f.tDepth.value = hdr.depthTexture; f.uProj.value.copy(camera.projectionMatrix); f.uProjInv.value.copy(camera.projectionMatrixInverse); f.uGround.value.copy(this.ground).transformDirection(camera.matrixWorldInverse); f.uNearFar.value.set(camera.near, camera.far); }

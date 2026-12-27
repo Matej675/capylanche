@@ -39,7 +39,7 @@ export class Hud {
   private readonly speedBox = h('div', 'speed', this.speed.el, h('small', '', 'km/h'));
   private readonly map = h('div', 'map', raw('ico top', ICON.summit), h('div', 'cable'), raw('ico low', ICON.village));
   private readonly lane = h('div', 'lane');
-  private readonly heads = new Map<CapyId, { el: HTMLElement; u: number; z: number }>(); private readonly spot = new Map<CapyId, number>();
+  private readonly heads = new Map<CapyId, { el: HTMLElement; u: number; z: number }>(); private readonly spot = new Map<CapyId, number>(); private readonly col = new Map<CapyId, number>();
   private readonly slide = h('div', 'slide', h('i'));
   private readonly chase = [0, 1].map(() => ({ el: h('div', 'chaser', h('i')), capy: '', on: false }));
   private readonly warn = h('div', 'warn', icon('rocket', 'r'), icon('yeti', 'y'), icon('slide', 's'), h('i', 'arrow'));
@@ -130,18 +130,18 @@ export class Hud {
     });
     const av = h0.avalanche < 0 ? -1 : Math.round(h0.avalanche * 500);
     if (av !== s.av) { s.av = av; this.slide.classList.toggle('on', av >= 0); if (av >= 0) this.slide.style.height = `${av / 5}%`; }
-    // heads that would lie on top of each other move apart in race order: ahead of you towards the village, behind you towards the summit
-    { const mine = h0.racers.find(r => r.isPlayer)?.u ?? 0; this.spot.clear(); this.spread(h0.racers.filter(r => !r.isPlayer && r.u >= mine).sort((a, b) => a.u - b.u), mine, 1); this.spread(h0.racers.filter(r => !r.isPlayer && r.u < mine).sort((a, b) => b.u - a.u), mine, -1); }
+    // every head stands at its true place on the course; heads that would cover each other move sideways, not along the line
+    this.columns(h0.racers);
     for (const r of h0.racers) {
       let e = this.heads.get(r.capy);
       if (!e) {
         const el = h('div', `racer ${r.isPlayer ? 'me' : ''}`, head(r.capy, '', r.isPlayer ? this.outfit : undefined));
         el.style.setProperty('--k', r.color);
-        this.lane.append(el);
+        el.style.setProperty('--col', String(this.col.get(r.capy) ?? 0)); this.lane.append(el);
         this.heads.set(r.capy, e = { el, u: -1, z: -1 });
       }
       // whole steps of 1/500 of the line are finer than a pixel
-      const u = Math.round(Math.max(0, Math.min(1, this.spot.get(r.capy) ?? r.u)) * 500);
+      const u = Math.round(Math.max(-0.02, Math.min(1.02, this.spot.get(r.capy) ?? r.u)) * 500);
       if (u !== e.u) { e.u = u; e.el.style.transform = `translateY(${u / 5}%)`; }
       const z = r.isPlayer ? 20 : 9 - r.place;
       if (z !== e.z) { e.z = z; e.el.style.zIndex = String(z); }
@@ -162,10 +162,18 @@ export class Hud {
     if (h0.banner !== s.banner) { s.banner = h0.banner; if (s.banner) { (this.banner.firstChild as HTMLElement).textContent = s.banner; replay(this.banner, 'on'); } else this.banner.classList.remove('on'); }
   }
 
-  /** Shares of the line for rivals sorted away from the player: at least a gap apart, closer together when the line ends. */
-  private spread(list: HudState['racers'], from: number, dir: 1 | -1): void {
-    const room = dir > 0 ? 1 - from : from, gap = Math.min(0.075, room / Math.max(1, list.length)); let last = from - dir * gap * 0.35;
-    list.forEach((r, i) => { const far = dir > 0 ? 1 - (list.length - 1 - i) * gap : (list.length - 1 - i) * gap; let u = dir > 0 ? Math.max(r.u, last + gap) : Math.min(r.u, last - gap); u = dir > 0 ? Math.min(u, Math.max(far, last)) : Math.max(u, Math.min(far, last)); last = u; this.spot.set(r.capy, u); this.heads.get(r.capy)?.el.style.setProperty('--col', gap < 0.045 ? String(i % 3) : '0'); });
+  /** Heads close together fan out over three columns; along the line a head moves by 4 % at most, and always away from you: who is ahead looks ahead. */
+  private columns(racers: HudState['racers']): void {
+    const mine = racers.find(r => r.isPlayer)?.u ?? 0, GAP = 0.052, MAX = 0.04; this.spot.clear();
+    for (const dir of [1, -1]) {
+      const last = [-9, -9, -9], list = racers.filter(r => !r.isPlayer && (dir > 0 ? r.u >= mine : r.u < mine)).sort((a, b) => (a.u - b.u) * dir);
+      for (const r of list) {
+        const old = this.col.get(r.capy) ?? 0; let c = old, need = Math.max(0, last[old] + GAP - r.u * dir) - 0.012;
+        for (let k = 0; k < 3; k++) { const n = Math.max(0, last[k] + GAP - r.u * dir); if (n < need) { need = n; c = k; } }
+        const u = r.u * dir + Math.min(MAX, Math.max(0, last[c] + GAP - r.u * dir)); last[c] = u; this.spot.set(r.capy, u * dir);
+        if (c !== old || !this.col.has(r.capy)) { this.col.set(r.capy, c); this.heads.get(r.capy)?.el.style.setProperty('--col', String(c)); }
+      }
+    }
   }
 
   private show(id: ItemId | null): void { for (const [k, p] of this.pics) p.classList.toggle('on', k === id); }

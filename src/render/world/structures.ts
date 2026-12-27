@@ -51,7 +51,7 @@ export class Structures {
           // a fringe of icicles hides the edge of both mouths
           for (const s of [a + 0.4, b - 0.4]) for (let d = -r.at(r.hw, s) * 0.95; d <= r.at(r.hw, s) * 0.95; d += rng.range(1.1, 1.7)) { const h = Math.min(up(s, d - 0.6), up(s, d + 0.6)); if (h > 2.6) put(rng.chance(0.5) ? 'icicles_a' : 'icicles_b', P(r, s, d, h + 0.18), r.at(r.yaw, s) + (rng.chance(0.5) ? 0 : Math.PI) + rng.range(-0.3, 0.3), rng.range(0.3, 0.62)); }
           // lanterns on the outside of the bends, so that the way ahead can be read from afar
-          for (let s = a + 10, k = 0; s < b - 4; s += 19, k++) { const bend = r.at(r.k, s), side = Math.abs(bend) > 0.006 ? Math.sign(bend) : k % 2 ? 1 : -1, hw = r.at(r.hw, s), d = -side * hw * 0.72, p = P(r, s, d, up(s, d) + 0.05); put('mine_lamp', p, 0, 1.15); this.glows.push({ p: p.clone().setY(p.y - 1.1), r: 4.0, g: 2.1, b: 0.85 }); }
+          for (let s = a + 10, k = 0; s < b - 4; s += 19, k++) { const bend = r.at(r.k, s), side = Math.abs(bend) > 0.006 ? Math.sign(bend) : k % 2 ? 1 : -1, hw = r.at(r.hw, s), d = -side * hw * 0.72, p = P(r, s, d, up(s, d) + 0.05); put('mine_lamp', p, 0, 1.15); this.glows.push({ p: p.clone().setY(p.y - 1.1), r: 2.5, g: 1.5, b: 0.75 }); }
         } else {
           for (let s = a + 5; s < b - 2; s += 8) { put('mine_frame', P(r, s, 0, 0), r.at(r.yaw, s), Math.max(1, (r.at(r.hw, s) * 2 + 0.6) / 7)); }
           for (let s = a + 9, k = 0; s < b - 3; s += 16, k++) { const d = k % 2 ? 1.6 : -1.6, p = P(r, s, d, up(s, d) + 0.05); put('mine_lamp', p, 0, 1.1); this.glows.push({ p: p.clone().setY(p.y - 1), r: 4.2, g: 2.0, b: 0.7 }); }

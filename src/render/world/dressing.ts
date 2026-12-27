@@ -97,8 +97,10 @@ export function dress(track: Track, terrain: Terrain, lib: PropLibrary, density:
   for (const r of track.routes) {
     const look = r.side?.look; if (!look) continue; const first = r.side!.points[0], right = 'main' in first && first.d > 0 ? 1 : -1;
     const n = ({ bridge: 'sign_bridge', cable: 'sign_lift', lake: 'sign_lake', cave: 'sign_ice', mine: 'sign_mine', icewall: 'sign_ice', trail: 'sign_arrow_right' } as Record<string, string>)[look];
-    if (n && look !== 'icewall') { sign(n, r.mainS[0] - 26, right); if (look !== 'cable') sign(n, r.mainS[0] - 60, right); }
+    if (n && look !== 'icewall') { sign(n, r.mainS[0] - 26, right); if (look === 'bridge' || look === 'lake') sign(n, r.mainS[0] - 60, right); }
   }
+  // a gate over the road names all three ways well before the split
+  { const split = track.sections.find(q => q.id === 'split'); if (split && lib.has('split_gate')) { const at = split.s0 - 26, p = P(m, at, 0); put('split_gate', p.x, m.at(m.y, at) - 0.1, p.z, m.at(m.yaw, at) + Math.PI); keep.push({ x: p.x, z: p.z, r: 13 }); } }
   for (const q of m.ramps) if (q.height > 3 && q.kind !== 'wood') for (const side of [-1, 1]) sign('sign_jump', q.s0 - 34, side);
   // --- a flag on each side of a jump, so the lip is seen from far away
   for (const q of m.ramps) for (const side of [-1, 1]) { const hw = m.at(m.hw, q.s1), e = side < 0 ? q.d0 ?? -99 : q.d1 ?? 99; if (Math.abs(e) < hw - 2.5) continue; const p = P(m, q.s1 - 0.5, side * (hw + 1.1)); if (!track.partner(m, q.s1)) put('flag_a', p.x, terrain.height(p.x, p.z), p.z, m.at(m.yaw, q.s1) + (side > 0 ? 0 : Math.PI), 0.85); }

@@ -212,7 +212,7 @@ export function gapMeshes(r: Route, track: Track, material: THREE.Material): THR
 const RIB = 22;
 export function tunnelRib(r: Route, s: number, a: number, b: number, cave: boolean): Float32Array {
   const out = new Float32Array((RIB + 1) * 2), hw = r.at(r.hw, s), mouth = Math.min(s - a, b - s);
-  const swell = cave ? 1 + 0.35 * noise2(s * 0.031, 3.3, 5) + 0.15 * Math.sin(s * 0.05) : 1 + 0.12 * noise2(s * 0.06, 1.7, 6), W = hw + (cave ? 1.5 + 1.8 * Math.max(0, swell - 1) * 3 : 0.95), H = (cave ? 6.6 : 6.3) * ((cave ? 0.85 : 0.94) + (cave ? 0.15 : 0.06) * smoothstep(0, 14, mouth)) * swell;
+  const swell = cave ? 1 + 0.35 * noise2(s * 0.031, 3.3, 5) + 0.15 * Math.sin(s * 0.05) : 1 + 0.10 * Math.abs(noise2(s * 0.06, 1.7, 6)), W = hw + (cave ? 1.5 + 1.8 * Math.max(0, swell - 1) * 3 : 1.35), H = (cave ? 6.6 : 7.7) * ((cave ? 0.85 : 0.94) + (cave ? 0.15 : 0.06) * smoothstep(0, 14, mouth)) * swell;
   for (let i = 0; i <= RIB; i++) {
     const t = i / RIB * Math.PI, c = Math.cos(t), sn = Math.sin(t), p = cave ? 0.72 : 0.42; let d = -Math.sign(c) * Math.pow(Math.abs(c), p) * W, h = Math.pow(sn, cave ? 0.8 : 0.45) * H - 0.5;
     const q = noise2(d * 0.35 + s * 0.02, s * 0.21 + h * 0.3, 9) * (cave ? 0.75 : 0.45) + noise2(d * 0.9, s * 0.6 + h, 10) * (cave ? 0.3 : 0.28); const k = smoothstep(0, 1.2, h + 0.4);
@@ -242,7 +242,7 @@ export function tunnelMesh(r: Route, a: number, b: number, material: THREE.Mater
   const cave = kind === 'cave', N = RIB, pos: number[] = [], w: number[] = [], arc: number[] = [], idx: number[] = []; let rows = 0;
   for (let s = a - 1; s <= b + 1.01; s += 2, rows++) {
     const cx = r.at(r.x, s), cz = r.at(r.z, s), fx = r.at(r.fx, s), fz = r.at(r.fz, s), y = r.at(r.y, s), rib = tunnelRib(r, s, a, b, cave); let u = 40;
-    for (let i = 0; i <= N; i++) { const d = rib[i * 2], h = rib[i * 2 + 1]; if (i) u += Math.hypot(d - rib[i * 2 - 2], h - rib[i * 2 - 1]); arc.push(u, s); pos.push(cx - fz * d, y + h, cz + fx * d); w.push(cave ? 0.96 : 0, cave ? 0 : 1, cave ? 0.2 : 0, 0); }
+    for (let i = 0; i <= N; i++) { const d = rib[i * 2], h = rib[i * 2 + 1]; if (i) u += Math.hypot(d - rib[i * 2 - 2], h - rib[i * 2 - 1]); arc.push(u, s); pos.push(cx - fz * d, y + h, cz + fx * d); const foot = smoothstep(2.3, 0.7, h + 0.8 * noise2(s * 0.13, d * 0.2, 71)); w.push(cave ? 0.96 * (1 - foot) : 0, cave ? 0 : 1, cave ? 0.2 + 0.8 * foot : 0, smoothstep(2.9, cave ? 0.7 : 0.2, h)); }
   }
   const n = N + 1; for (let j = 0; j < rows - 1; j++) for (let i = 0; i < N; i++) { const q = j * n + i; idx.push(q, q + n, q + 1, q + 1, q + n, q + n + 1); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aW', new THREE.Float32BufferAttribute(w, 4)); g.setAttribute('aArc', new THREE.Float32BufferAttribute(arc, 2)); g.setIndex(idx); g.computeVertexNormals(); g.computeBoundingSphere();

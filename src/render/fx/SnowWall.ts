@@ -74,7 +74,7 @@ void main() {
 #endif
   float d = clamp(dot(n, uSunDir) * 0.55 + 0.45, 0.0, 1.0), h = clamp(vQ.y, 0.0, 1.0);
   // creases and the foot are darker, the crest is bright
-  float ao = mix(0.78, 1.0, smoothstep(0.30, 0.84, vQ.x)) * mix(0.92, 1.02, smoothstep(0.2, 0.85, g)) * mix(0.50, 0.96, smoothstep(0.0, 0.85, h));
+  float ao = mix(0.78, 1.0, smoothstep(0.30, 0.84, vQ.x)) * mix(0.92, 1.02, smoothstep(0.2, 0.85, g)) * mix(0.66, 0.98, smoothstep(0.0, 0.85, h));
   vec3 alb = mix(vec3(0.80, 0.86, 0.94), vec3(0.97, 0.98, 1.0), smoothstep(0.25, 0.9, ao));
   float thin = pow(1.0 - rim, 2.0) * max(dot(-v, uSunDir), 0.0);
   vec3 col = alb * (uSun * (0.16 + d * d * 0.95 + thin * 0.4 * smoothstep(0.5, 1.0, h)) + uAmb * (0.98 + 0.22 * n.y)) * ao;
@@ -105,7 +105,7 @@ void main() {
   vW = max(vec3(dot(l, vec3(0.7071, 0.4082, 0.5774)), dot(l, vec3(-0.7071, 0.4082, 0.5774)), dot(l, vec3(0.0, -0.8165, 0.5774))), 0.0); vW *= vW;
   vec3 uv3 = mat3(viewMatrix) * vec3(0.0, 1.0, 0.0), k = normalize(vec3(dot(uv3.xy, r), dot(uv3.xy, u), uv3.z + 0.35)); vU = max(vec3(dot(k, vec3(0.7071, 0.4082, 0.5774)), dot(k, vec3(-0.7071, 0.4082, 0.5774)), dot(k, vec3(0.0, -0.8165, 0.5774))), 0.0); vU *= vU;   // the sky lights them from above, also against the sun
   float tow = max(dot(normalize(mv.xyz), sv), 0.0); tow *= tow;
-  vUv = position.xy * 0.5 + 0.5; float up_ = smoothstep(0.35, 1.0, s) * (0.6 + 0.4 * c); vC = vec4(c1.w * mix(0.50, 1.0, smoothstep(0.0, 0.85, s)), (0.10 + 0.80 * tow * tow) * up_, wp.y - p.y, 1.0 - grow * uGrow); vF = vec2(mix(c1.z, c1.z + 7.0, t), near);
+  vUv = position.xy * 0.5 + 0.5; float up_ = smoothstep(0.35, 1.0, s) * (0.6 + 0.4 * c); vC = vec4(c1.w * mix(0.66, 1.0, smoothstep(0.0, 0.85, s)), (0.10 + 0.80 * tow * tow) * up_, wp.y - p.y, 1.0 - grow * uGrow); vF = vec2(mix(c1.z, c1.z + 7.0, t), near);
   vec4 mvPosition = mv; gl_Position = projectionMatrix * mv; if (grow * near < 0.02 || H < 0.3) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
   #include <fog_vertex>
 }`.replace('uniform vec3 uSunDir;', 'uniform vec3 uSunDir; uniform float uGrow;');
@@ -123,7 +123,7 @@ void main() {
   al = smoothstep(0.0, 1.0, al * 1.15) * vF.y; if (al < 0.012) discard;
   // the light of the sun, the glow that comes through the thin crest when it stands behind the cloud, and the sky from above
   float thin = 1.0 - t.a, sky = dot(t.rgb, vU), sun = dot(t.rgb, vW) * 1.05 + vC.y * (0.30 + 0.45 * thin + 0.35 * sky); sun = max(sun, 0.06) + 0.08 + 0.36 * sky * sky;
-  float amb = 0.22 + 1.05 * sky;
+  float amb = 0.36 + 0.95 * sky;
   gl_FragColor = vec4(vec3(0.965, 0.98, 1.0) * (uSun * sun + uAmb * amb) * vC.x, 1.0);
   ${FOG_APPLY}
   gl_FragColor *= al;

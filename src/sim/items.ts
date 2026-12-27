@@ -108,7 +108,7 @@ export class Items {
       case 'yeti': {
         const l = race.leader; sled.item = null; emitUse(); race.yetiUsed++;
         if (l === sled || this.yeti) { sled.boost(BOOST.mate, 'mate'); break; }
-        this.yeti = { target: l.index, owner: sled.index, phase: 'horn', t: 0, gap: ITEM.yeti.gap, side: race.rng.sign(), x: l.x, y: l.y - 50, z: l.z, px: l.x, py: l.y - 50, pz: l.z, yaw: 0, escaped: false };
+        this.yeti = { target: l.index, owner: sled.index, phase: 'horn', t: 0, gap: ITEM.yeti.gap, side: -1, x: l.x, y: l.y - 50, z: l.z, px: l.x, py: l.y - 50, pz: l.z, yaw: 0, escaped: false };
         break;
       }
     }

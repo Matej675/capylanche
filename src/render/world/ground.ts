@@ -107,6 +107,9 @@ export function groundMaterial(tx: GroundTextures, look: GroundLook, sunDir: THR
         alb = mix(alb, cSnow * 1.02, pow_ * 0.6); rough = mix(rough, 0.95, pow_);
         // --- rock where it is steep or painted, snow keeps lying in the hollows
         float steep = 1.0 - smoothstep(0.60, 0.77, N.y + (macro - 0.5) * 0.24 + (h - 0.5) * 0.10);
+        #if defined(INSIDE) && !defined(ROAD)
+        steep = 0.0;                                      // in the caves only painted rock counts: snow drifts lean against steep walls there
+        #endif
         rockW = hang ? 0.0 : clamp(max(rockW, steep) , 0.0, 1.0);
         #ifdef ROAD
         if (vRoad.x < -0.001) rockW = 0.0;               // crevasses and their snow lips: no rock
@@ -176,13 +179,26 @@ export function groundMaterial(tx: GroundTextures, look: GroundLook, sunDir: THR
         #endif
         #ifdef INSIDE
         // tunnels: hardly any sky light, the ice glows from within, hollows are darker than ridges
+        alb *= mix(vec3(1.0), vec3(0.76, 0.92, 1.10), snowy);                                      // snow lit through ice is bluish
         gAo = uInside.w * (0.55 + 0.9 * h); gGlow = uInside.rgb * mix(0.25, 1.0, gIce) * (0.35 + 1.3 * h * h) + gGlow * 0.4;
         gGlow += (alb + vec3(0.04)) * vLit * (0.45 + 1.0 * h);
+        { // where wall and floor meet it is darker
+          #ifdef ROAD
+          float ao_ = 1.0 - 0.50 * smoothstep(0.80, 1.12, abs(vRoad.z));
+          #else
+          float ao_ = 1.0 - 0.50 * vW.w;
+          #endif
+          gAo *= ao_; gGlow *= ao_;
+        }
         #endif
         #if defined(ROAD) && !defined(INSIDE)
         alb = mix(alb, vec3(0.035, 0.17, 0.62), dye * 0.8 * snowy + dye * 0.8 * gIce); gGlow *= 1.0 - dye * 0.8;
         #endif
-        gMirror = gIce * smoothstep(0.86, 0.95, N.y) * (1.0 - smoothstep(60.0, 110.0, dist)); diffuseColor.rgb = alb; gN = nrm; gRough = rough; gSnowW = snowy;
+        gMirror = gIce * smoothstep(0.86, 0.95, N.y) * (1.0 - smoothstep(60.0, 110.0, dist));
+        #ifdef INSIDE
+        gMirror *= 0.35;                                                                         // the cave floor is uneven: only a hint of a reflection
+        #endif
+        diffuseColor.rgb = alb; gN = nrm; gRough = rough; gSnowW = snowy;
       }`)
       // no sun inside the mountain, whatever the shadow map says
       .replace('#include <lights_fragment_begin>', inside ? THREE.ShaderChunk.lights_fragment_begin.replace('#if ( NUM_DIR_LIGHTS > 0 )', '#if ( NUM_DIR_LIGHTS > 99 )') : '#include <lights_fragment_begin>')
