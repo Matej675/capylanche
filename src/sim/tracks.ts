@@ -124,12 +124,12 @@ export const PEAK: TrackDef = {
   ],
   obstacles: [
     { s: 604, d: -6.8, r: 0.9, kind: 'tree' },
-    { s: 794, d: 1.8, r: 1.5, kind: 'rock' },
-    { s: 812, d: 7.2, r: 0.9, kind: 'tree' },
+    { s: 812, d: 5.8, r: 1.5, kind: 'rock' },
+    { s: 838, d: -7.4, r: 0.9, kind: 'tree' },
     { s: 880, d: -4.6, r: 0.9, kind: 'tree' }, { s: 896, d: 3.2, r: 0.9, kind: 'tree' },
     { s: 1016, d: 8.4, r: 1.0, kind: 'tree' },
-    { s: 1262, d: -3.4, r: 1.7, kind: 'rock' }, { s: 1284, d: 3.4, r: 1.5, kind: 'rock' },
-    { s: 1590, d: 7.4, r: 0.9, kind: 'tree' },
+    { s: 1260, d: 4.4, r: 1.7, kind: 'rock' }, { s: 1292, d: -3.0, r: 1.5, kind: 'rock' },
+    { s: 1596, d: -6.6, r: 0.9, kind: 'tree' },
     // slalom between blocks that broke off the glacier
     { s: 1950, d: -3.2, r: 1.5, kind: 'ice' }, { s: 1970, d: 3.4, r: 1.7, kind: 'ice' }, { s: 1992, d: -4.4, r: 1.6, kind: 'ice' },
     { s: 2064, d: 1.0, r: 1.7, kind: 'ice' },
@@ -187,7 +187,7 @@ export const PEAK: TrackDef = {
       crates: [{ s: 66, ds: [0] }],
     },
     {
-      id: 'icewall', name: 'Cracked ice wall', entry: 'fork', look: 'icewall', edge: 'ice', surf: 'ice', hw: 4.6, difficulty: 0.2, closed: true, flow: 1.16,
+      id: 'icewall', name: 'Cracked ice wall', entry: 'fork', look: 'icewall', edge: 'ice', surf: 'ice', hw: 4.6, difficulty: 0.2, closed: true, flow: 1.165,
       ramps: [{ s0: 120, s1: 131, height: 1.4, kind: 'ice' }], crates: [{ s: 84, ds: [-1.6, 1.6] }],
       points: [{ main: 3400, d: 5 }, { main: 3426, d: 6.5 }, { main: 3448, d: 13 }, { u: 0.3, off: 0 }, { u: 0.7, off: 0 }, { main: 3606, d: 13 }, { main: 3628, d: 7 }, { main: 3652, d: 5 }],
     },

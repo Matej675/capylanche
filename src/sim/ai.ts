@@ -20,6 +20,7 @@ export class Rival {
   private startAt: number;
   private slamT = 0; private slamDir = 0;
   private noise = 0;
+  private readonly rock = { o: null as null | { s: number; d: number; r: number }, side: 0 }; private latV = 0; private latA = 0;
   private trickS = -99;
   private boostSaved = false;
 
@@ -60,7 +61,9 @@ export class Rival {
   private avoid(r: Route, s: number, d: number): number {
     const hw = r.at(r.hw, s);
     const dodge = (od: number, rad: number): void => { if (Math.abs(d - od) < rad) { const a = od - rad, b = od + rad; const okA = a > -hw + 0.8, okB = b < hw - 0.8; d = okA && (!okB || Math.abs(d - a) < Math.abs(d - b)) ? a : okB ? b : d; } };
-    for (const o of r.obstacles) if (o.s - s > -7 && o.s - s < 16) dodge(o.d, o.r + 1.7);
+    for (const o of r.obstacles) if (o.s - s > -7 && o.s - s < 16) {
+      if (o === this.rock.o) { const e = o.d + this.rock.side * (o.r + 1.9); if ((d - e) * this.rock.side < 0) d = e; } else dodge(o.d, o.r + 1.7);
+    }
     for (const g of r.gaps) if (g.open && (g.d0 !== undefined || g.d1 !== undefined) && g.s0 - s < 14 && g.s1 - s > -6) {
       const a = g.d0 ?? -hw, b = g.d1 ?? hw; if (d > a - 1.4 && d < b + 1.4) d = Math.abs(d - (a - 1.6)) < Math.abs(d - (b + 1.6)) && a - 1.6 > -hw + 0.6 || b + 1.6 > hw ? a - 1.6 : b + 1.6;
     }
@@ -122,10 +125,28 @@ export class Rival {
     steer += this.noise * 0.12;
     if (this.errT > 0) steer = lerp(steer, this.errSteer, 0.7);
     steer = this.neighbours(dt, steer);
+    steer = this.rocks(dt, steer, v);
     if (this.driftWant && !me.driftDir && !me.grounded) steer = this.cornerRoll > 0 ? Math.max(steer, 0.6) : Math.min(steer, -0.6);
     c.steer = clamp(steer, -1, 1); c.drift = this.driftWant;
     this.tricks(v);
     this.useItem(dt);
+  }
+
+  /** Looks where the slide is really heading: a rock in the way is passed on one side, and that side is kept. */
+  private rocks(dt: number, steer: number, v: number): number {
+    const me = this.sled, r = me.route, s = me.p.s, fx = r.at(r.fx, s), fz = r.at(r.fz, s), vd = me.vz * fx - me.vx * fz, R = this.rock;
+    this.latA += (clamp((vd - this.latV) / dt, -30, 30) - this.latA) * Math.min(1, dt * 7); this.latV = vd;
+    const plan = this.plan && r === this.race.track.main ? this.race.track.route(this.plan) : null;       // rocks behind the entrance of the chosen shortcut do not matter
+    if (R.o && (s > R.o.s + 1.5 || R.o.s - s > 60)) R.o = null;
+    let o = null as typeof R.o, best = v * 1.5; for (const q of r.obstacles) { const a = q.s - s; if (a > 0 && a < best && Math.abs(q.d - me.p.d) < 12 && !(plan && q.s > plan.forkS0 + 4)) { best = a; o = q; } }
+    if (!o) return steer;
+    const t = best / v, hw = r.at(r.hw, o.s), at = me.p.d + vd * t + 0.5 * this.latA * Math.min(t, 0.5) * t, rad = o.r + 1.5;
+    if (R.o !== o) {
+      const line = plan && plan.forkS0 - o.s < 70 ? (plan.side!.points[0] as { d: number }).d : r.at(r.line, o.s) + this.offset, room = (k: number): number => hw - 0.6 - (o.d + k * rad) * k, cost = (k: number): number => (room(k) < 0 ? 50 : 0) + Math.max(0, k * (o.d + k * rad - at)) + 0.35 * Math.max(0, k * (o.d + k * rad - line));
+      R.o = o; R.side = cost(1) < cost(-1) ? 1 : -1;
+    }
+    const miss = R.side * (at - o.d) - rad; if (miss > 0.8) return steer;
+    return lerp(steer, R.side, clamp01((0.8 - miss) / 2.2) * clamp01((1.6 - t) / 0.5));
   }
 
   private startDrift(v: number, _vyaw: number, rate: number): void {

@@ -365,7 +365,7 @@ export class Effects {
     const P = this.particles, c = this.c0; this.carry(x, y, z, 0.62, c); this.planeFrom(x, y, z);
     P.tint(1.6, 3.4, 5.0, 1, 1.5); P.spawn(PRE.glow, x, y, z, c.x, c.y, c.z); P.tint();
     this.debris(CHUNK.ice, 24, x, y - 0.3, z, 0.55, 2, 7, 1.5, 7, 0.04, 0.13, 0.9, [0.40, 0.70, 0.95], 0, c.x, c.z); this.ball(PRE.iceChip, 16, x, y, z, 0.5, 2, 7, 2, c.x, c.y, c.z); this.ball(PRE.twinkle, 14, x, y, z, 0.7, 1, 5, 1.5, c.x, c.y, c.z);
-    P.tint(0.95, 1, 1.05, 0.7, 0.55); this.ball(PRE.burst, 7, x, y, z, 0.5, 1, 4, 0.5, c.x, c.y, c.z); P.tint();
+    P.tint(0.92, 0.98, 1.05, 0.7, 0.75); this.ball(PRE.haze, 4, x, y, z, 0.4, 0.5, 2, 0.4, c.x, c.y, c.z); P.tint(1, 1, 1, 0.9, 0.8); this.ball(PRE.grains, 10, x, y, z, 0.5, 2, 6, 1.5, c.x, c.y, c.z); P.tint();
   }
   splash(x: number, y: number, z: number): void {
     const P = this.particles, c = this.c0; this.carry(x, y, z, 0.6, c); this.planeFrom(x, y, z); P.tint(1, 1, 1, 1, 1.2); this.ring(PRE.water, 16, x, y, z, 0.6, 2, 5.5, 4, 9, c.x, 0, c.z); P.tint(1, 1, 1, 1, 1.4); this.ring(PRE.drops, 22, x, y, z, 0.5, 2, 7, 4, 10, c.x, 0, c.z);
