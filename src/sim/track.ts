@@ -244,7 +244,7 @@ function buildMain(def: TrackDef): { route: Route; sections: Section[] } {
     s += g.len;
   }
   hwRaw[n - 1] = hw; gRaw[n - 1] = gRaw[n - 2]; r.surf[n - 1] = surf; r.left[n - 1] = left; r.right[n - 1] = right; bankMul[n - 1] = 1;
-  for (const q of def.sheds ?? []) for (let i = 0; i < n; i++) { const at = i * STEP; if (at > q.s0 - 26 && at < q.s1 + 26) hwRaw[i] = q.hw; if (at > q.s0 - 3 && at < q.s1 + 3) r.left[i] = r.right[i] = 'shed'; }
+  for (const q of def.sheds ?? []) for (let i = 0; i < n; i++) { const at = i * STEP; if (at > q.s0 - 26 && at < q.s1 + 26) hwRaw[i] = q.hw; if (at > q.s0 - 3 && at < q.s1 + 3) r.left[i] = r.right[i] = 'shed'; if (at > q.s0 - 22 && at < q.s1 + 22) bankMul[i] = 0; }
   for (const q of def.narrows ?? []) for (let i = Math.ceil(q.s0 / STEP); i < n && i * STEP <= q.s1; i++) hwRaw[i] = q.hw;
   // crests and dips: the road runs flatter, then drops away (or the other way round). Heights at both ends stay the same
   const roll = new Float32Array(n); for (const q of def.rolls ?? []) for (let i = Math.ceil(q.s0 / STEP); i < n && i * STEP < q.s1; i++) roll[i] += q.amp * Math.sin(2 * Math.PI * (i * STEP - q.s0) / (q.s1 - q.s0));

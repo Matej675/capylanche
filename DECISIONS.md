@@ -61,3 +61,9 @@ Choices made without asking, because the brief says to choose what makes the gam
 - **Clouds fade against the real slope, nets fade next to the camera, the driver stays visible inside the avalanche.** Being caught must read as "I am in it", not as a white screen.
 - **Avalanche run with bends.** It was almost straight. Four sweeping bends keep it fast, but now you drift with the avalanche behind you. The heading at the end is unchanged, so the village did not move.
 - **On Hard nobody waits for you.** The rivals' favourite places no longer move back towards the finish on Hard; on Easy and Normal a little less than before.
+- **The ice cave is long and fast.** 412 m with real bends, but clean blue ice that carries the sled. Done well it gains about 2.4 s.
+- **Only some rivals have a favourite place near the player.** The others race for themselves and are only slowed or helped beyond 55 m, by 5 % at most. Your place at the finish depends on your driving.
+- **Lamp light in tunnels is baked into the walls.** Real lamps would cost too much on the tablet, and there would be too many of them.
+- **Each capybara has its own coat pattern**, so you can tell them apart from behind at speed.
+- **A resting finger throws the item forward.** After 0.16 s without sliding down there is nothing left to wait for.
+- **The first drift level does not dip the music.** It happens every few seconds, and the pumping would be tiring.

@@ -48,7 +48,7 @@ const VERT = /* glsl */`
 precision highp float;
 attribute vec4 a0, a1, a2, a3, a4, a5;
 uniform vec3 uSunDir, uHero; uniform float uVeil;
-varying vec2 vUv; varying vec4 vCol; varying vec3 vW, vU, vH; varying float vG;
+varying vec2 vUv; varying vec4 vCol; varying vec3 vW, vU, vH; varying vec2 vG;
 flat varying vec4 vF;   // layer, mode, grid, frame
 flat varying vec4 vP;   // additive, heat, erode, back light
 #include <fog_pars_vertex>
@@ -58,7 +58,7 @@ void main() {
   float pack = a2.y, grid = pack >= 64.0 ? 8.0 : 4.0; pack = mod(pack, 64.0);
   float mode = floor(pack / 16.0), layer = mod(pack, 16.0);
   float near = clamp((dist - 0.45) / max(size * a4.w, 0.25) - 0.25, 0.0, 1.0);
-  vec2 c = position.xy; float al = a1.a * near;
+  vec2 c = position.xy; float al = a1.a, thin = near * a5.w;
   // powder between the camera and the driver turns thin around them, so it never hides the sled (window drawn per pixel, see below)
   vec3 hv = (viewMatrix * vec4(uHero, 1.0)).xyz; float gap = mv.z - hv.z, front = mode < 1.5 && hv.z < -1.0 ? smoothstep(-0.9 - 0.5 * size, 0.1, gap) : 0.0;
   vec2 r, u; vec3 axis = mat3(viewMatrix) * a3.xyz; float len = length(a3.xyz);
@@ -70,7 +70,7 @@ void main() {
   } else { float s = sin(a2.x), k = cos(a2.x); r = vec2(k, s); u = vec2(-s, k); }
   mv.xy += r * c.x * size + u * c.y * hu;
   vec3 wp = transpose(mat3(viewMatrix)) * mv.xyz + cameraPosition;
-  vG = a4.z > 0.0 ? (wp.y - a4.x - dot(a5.xy, wp.xz - a0.xz)) / max(a4.z, size * a5.z) : 9.0;   // height above the slope, not above a level floor
+  vG.y = thin; vG.x = a4.z > 0.0 ? (wp.y - a4.x - dot(a5.xy, wp.xz - a0.xz)) / max(a4.z, size * a5.z) : 9.0;   // height above the slope, not above a level floor
   vec3 sv = mat3(viewMatrix) * uSunDir; vec3 l = vec3(dot(sv.xy, r), dot(sv.xy, u), sv.z);
   vW = max(vec3(dot(l, vec3(0.7071, 0.4082, 0.5774)), dot(l, vec3(-0.7071, 0.4082, 0.5774)), dot(l, vec3(0.0, -0.8165, 0.5774))), 0.0); vW *= vW;
   vec3 uv3 = mat3(viewMatrix) * vec3(0.0, 1.0, 0.0), k = normalize(vec3(dot(uv3.xy, r), dot(uv3.xy, u), uv3.z + 0.35)); vU = max(vec3(dot(k, vec3(0.7071, 0.4082, 0.5774)), dot(k, vec3(-0.7071, 0.4082, 0.5774)), dot(k, vec3(0.0, -0.8165, 0.5774))), 0.0); vU *= vU;   // light of the sky, from above
@@ -81,14 +81,14 @@ void main() {
   vec4 mvPosition = mv; gl_Position = projectionMatrix * mv;
   // draw big soft puffs as if they were a little closer: hides hard cuts against the ground and sleds
   if (mode < 1.5 && a4.z > 0.0) { vec4 q = projectionMatrix * vec4(mv.xy, mv.z + min(size * 0.95 + 0.1, dist * 0.35), 1.0); gl_Position.z = q.z / q.w * gl_Position.w; }
-  if (al < 0.003) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+  if (al * thin < 0.003) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
   #include <fog_vertex>
 }`;
 
 const FRAG = /* glsl */`
 precision highp float; precision highp sampler2DArray;
 uniform sampler2DArray tAtlas, tMotion; uniform vec3 uSun, uAmb;
-varying vec2 vUv; varying vec4 vCol; varying vec3 vW, vU, vH; varying float vG;
+varying vec2 vUv; varying vec4 vCol; varying vec3 vW, vU, vH; varying vec2 vG;
 flat varying vec4 vF; flat varying vec4 vP;
 #include <fog_pars_fragment>
 vec4 cell(vec2 uv, float f) { vec2 q = vec2(mod(f, vF.z), floor(f / vF.z)); vec2 e = vec2(1.5 * vF.z / 1024.0); uv = clamp(uv, e, 1.0 - e);
@@ -96,7 +96,7 @@ vec4 cell(vec2 uv, float f) { vec2 q = vec2(mod(f, vF.z), floor(f / vF.z)); vec2
 vec2 motion(vec2 uv, float f) { vec2 q = vec2(mod(f, 4.0), floor(f / 4.0)); vec2 m = texture(tMotion, vec3((q.x + clamp(uv.x, .02, .98)) / 4.0, (q.y + 1.0 - clamp(uv.y, .02, .98)) / 4.0, vF.x)).rg;
   return (m - 0.50196) * 0.5 * vec2(1.0, -1.0); }
 void main() {
-  float g = smoothstep(0.0, 1.0, vG); g *= 1.0 - vH.z * 0.86 * (1.0 - smoothstep(0.42, 1.25, length(vH.xy))); if (g <= 0.002) discard;
+  float g = smoothstep(0.0, 1.0, vG.x) * vG.y; g *= 1.0 - vH.z * 0.86 * (1.0 - smoothstep(0.42, 1.25, length(vH.xy))); if (g <= 0.002) discard;
   vec4 t; float f0 = floor(vF.w), k = vF.w - f0;
   if (vF.z > 5.0) t = cell(vUv, f0);
   else {
@@ -104,7 +104,8 @@ void main() {
     t = mix(cell(vUv - motion(vUv, f0) * k, f0), cell(vUv + motion(vUv, f1) * (1.0 - k), f1), k);
   }
   float a = clamp((t.a - vP.z) / max(1.0 - vP.z, 0.05), 0.0, 1.0);
-  vec3 col; float cover = a * vCol.a * g;
+  // a cloud that thins out loses its edges first and its core last, like real mist (Beer's law); plain fading would look like glass
+  vec3 col; float cover = vF.y < 0.5 ? vCol.a * (1.0 - pow(1.0 - min(a, 0.994), g * g)) : a * vCol.a * g;
   if (vF.y < 0.5) {
     float thin = 1.0 - t.a; float sun = dot(t.rgb, vW) + vP.w * thin * (0.35 + 0.65 * thin);
     sun = max(sun, 0.10) + (vF.x == ${LAYER.SNOW}.0 ? 0.26 + 0.16 * vP.w : 0.07) * (0.55 + 0.45 * t.a);   // light bouncing about inside: spray is never darker than the snow it came from
@@ -257,7 +258,7 @@ export class Particles {
       if (p.loop) fr = (fr + this.age[i] * p.loop) % 15; else if (p.frames) fr = Math.min(15, p.frames[0] + (p.frames[1] - p.frames[0]) * Math.pow(t, p.framePow ?? 1));
       const sf = p.soft ?? 0;
       o[w] = this.x[i]; o[w + 1] = this.y[i]; o[w + 2] = this.z[i]; o[w + 3] = size;
-      o[w + 4] = cr; o[w + 5] = cg; o[w + 6] = cb; o[w + 7] = this.al[i] * a;
+      o[w + 4] = cr; o[w + 5] = cg; o[w + 6] = cb; o[w + 7] = this.al[i];
       o[w + 8] = this.rot[i]; o[w + 9] = p.layer + p.mode * 16 + (p.cell !== undefined ? 64 : 0); o[w + 10] = fr; o[w + 11] = (p.erode ?? 0) * t;
       if (p.stretch) {
         const s = p.stretch, sp = Math.hypot(this.vx[i], this.vy[i], this.vz[i]) || 1, m = Math.max(s, (p.minStretch ?? 0) * size / sp);
@@ -265,7 +266,7 @@ export class Particles {
       } else { o[w + 12] = 0; o[w + 13] = 0; o[w + 14] = 0; }
       o[w + 15] = p.add ?? 0;
       o[w + 16] = this.ga[i] * this.x[i] + this.gb[i] * this.z[i] + this.gc[i]; o[w + 17] = this.heat[i]; o[w + 18] = sf; o[w + 19] = p.near ?? 1.1;
-      o[w + 20] = this.ga[i]; o[w + 21] = this.gb[i]; o[w + 22] = p.mode === 0 ? 0.3 : 0; o[w + 23] = 0;
+      o[w + 20] = this.ga[i]; o[w + 21] = this.gb[i]; o[w + 22] = p.mode === 0 ? 0.3 : 0; o[w + 23] = a;
       w += STRIDE;
     }
     this.geo.instanceCount = w / STRIDE; this.mesh.visible = w > 0;

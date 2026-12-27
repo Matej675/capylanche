@@ -162,6 +162,11 @@ export class Effects {
     const fx = Math.sin(s.yaw), fz = Math.cos(s.yaw), lx = fz, lz = -fx;           // forward and left
     const lod = clamp01(1.25 - dist / 85) * (s.isPlayer ? 1 : 0.72), go = clamp01((sp - 3) / 14), drifting = s.driftDir !== 0 && s.grounded;
     P.planeAt(s.x, s.y, s.z, s.nx, s.ny, s.nz); P.tint();
+    // the spray flies along with the sled: where the ground rises ahead (a ramp), its slope counts, otherwise the ramp would cut the clouds off
+    if (s.grounded && dist < 45 && sp > 4) {
+      const t = 0.3, h = this.ground(s.x + s.vx * t, s.z + s.vz * t, s.y + 1.5), run = Math.hypot(s.vx, s.vz) || 1, dx = s.vx / run, dz = s.vz / run, rise = (h - s.y) / (run * t), more = rise - (P.pa * dx + P.pb * dz);
+      if (more > 0.01 && rise < 0.9) { const a = P.pa + dx * more, b = P.pb + dz * more; P.plane(a, b, s.y - a * s.x - b * s.z); }
+    }
     // sideways slip: snow is ploughed towards the side the sled slides to
     const slip = s.vx * lx + s.vz * lz, side = drifting ? s.driftDir : Math.abs(slip) > 1.2 ? Math.sign(slip) : 0;
     const surf = s.surface, snowy = surf === 'snow' || surf === 'powder';
@@ -183,8 +188,15 @@ export class Effects {
       const r = k ? s.runnerR : s.runnerL, sd = k ? -1 : 1, outer = side !== 0 && sd === side;
       const px = (): number => r.x - s.vx * dt * rnd(), wild = drifting ? (outer ? 1 : 0.35) : 0.25 + 0.5 * clamp01(Math.abs(slip) / 6) * (outer ? 1.4 : 0.6);
       const dirx = lx * sd, dirz = lz * sd, c = lod * go;
+      const pc0 = P.pc;
       const emit = (p: Parameters<Particles['spawn']>[0], rate: number, keep: number, out0: number, out1: number, up0: number, up1: number): void => {
-        const n = this.count(rate, dt); for (let j = 0; j < n; j++) { const u = rnd() * dt, v = rr(out0, out1) * (0.55 + 0.45 * s.speed01), kp = keep * rr(0.82, 1.1); P.spawn(p, r.x - s.vx * u + rs(0.07), r.y - s.vy * u + 0.06, r.z - s.vz * u + rs(0.07), s.vx * kp + dirx * v + rs(0.7), s.vy * kp + rr(up0, up1) * (0.5 + 0.5 * s.speed01), s.vz * kp + dirz * v + rs(0.7)); }
+        const n = this.count(rate, dt); for (let j = 0; j < n; j++) {
+          const u = rnd() * dt, v = rr(out0, out1) * (0.55 + 0.45 * s.speed01), kp = keep * rr(0.82, 1.1);
+          // where will this puff be in a third of a second? If the ground is higher there (side of a ramp, a bank), its fade starts from that height
+          if (p.soft && dist < 30) { const x = r.x + (s.vx * kp + dirx * v) * 0.33, z = r.z + (s.vz * kp + dirz * v) * 0.33, h = this.ground(x, z, r.y + 1.5), c1 = h - P.pa * x - P.pb * z; P.pc = c1 > pc0 && c1 < pc0 + 3 ? c1 : pc0; }
+          P.spawn(p, r.x - s.vx * u + rs(0.07), r.y - s.vy * u + 0.06, r.z - s.vz * u + rs(0.07), s.vx * kp + dirx * v + rs(0.7), s.vy * kp + rr(up0, up1) * (0.5 + 0.5 * s.speed01), s.vz * kp + dirz * v + rs(0.7));
+        }
+        P.pc = pc0;
       }; void px;
       if (surf === 'powder') {
         P.tint(ds[0], ds[1], ds[2], 1, 1.15 * this.big, 1.1); emit(PRE.plume, (34 + 50 * wild) * c, 0.62, 1.5, 4.5 + 3 * wild, 1.8, 4 + 2.4 * wild); emit(PRE.grains, (30 + 50 * wild) * c, 0.6, 2, 6, 2.5, 6 + wild * 2);
