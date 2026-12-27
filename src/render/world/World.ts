@@ -72,7 +72,7 @@ export class World {
       const c = covered(r), look = r.side?.look;
       if (!c) add(roadMeshes(track, this.terrain, r, road, 0, r.length, undefined, r === track.main ? cut : undefined));
       else if (look !== 'cable') { add(roadMeshes(track, this.terrain, r, road, 0, c[0])); add(roadMeshes(track, this.terrain, r, road, c[1], r.length)); if (look !== 'bridge') add(roadMeshes(track, this.terrain, r, look === 'cave' ? caveRoad : mineRoad, c[0], c[1], 1.6)); }
-      add(gapMeshes(r, track, road));
+      add(gapMeshes(r, track, road, this.terrain));
     }
     this.structures = new Structures(track, this.terrain, props, { land, cave: caveWall, mine: mineWall }); s.add(this.structures.group); for (const m of this.roads) if (m.material === caveRoad || m.material === mineRoad) bakeGlows(m.geometry, this.structures.glows);
     this.land = terrainMeshes(this.terrain, land, this.structures.holeAt); for (const b of this.land) { for (const m of [b.near, b.far]) if (m) s.add(m); if (b.near) b.near.castShadow = true; if (b.far) { const q = shadeOnly(new THREE.Mesh(b.far.geometry, POST_MAT), false, true); q.position.y = -1.2; q.updateMatrixWorld(); q.matrixWorldAutoUpdate = false; q.name = 'terrainShade'; s.add(q); } }

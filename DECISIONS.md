@@ -53,6 +53,10 @@ Choices made without asking, because the brief says to choose what makes the gam
 - **Thrown snow takes on the colour of the drift charge.** Glowing sparks alone cannot be seen on a white slope.
 - **Straw bales in the village are soft.** They cost a little speed but never break a drift.
 - **Snow clouds are computed as volumes and stored as pictures** lit from three sides. Real volumetric clouds would be too slow for the tablet.
+- **Two rivals chase whoever leads.** Without it the last third was empty as soon as the player drove well. They are at most 4.5 % quicker, only until they are about nine metres behind, and they lose that help the moment they pass.
+- **Characters have their own pace.** Bruno (rams a lot) and Olga (careful, few side routes) almost never won. Their pace is now 1.5 and 3 % higher, that of the daredevils a little lower.
+- **Banked bends pull gently.** The bank looked steep but felt flat. The pull only works across the road, so nobody gains speed from it.
+- **Drift clouds stay almost white.** The cloud is almost white, the sparks at the runners show the charge. A strongly coloured cloud hid the sled.
 
 ## Sources
 - **Kenney.nl refuses automated downloads**, so it is not used. See `BLOCKED.md`.

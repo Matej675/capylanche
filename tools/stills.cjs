@@ -3,9 +3,9 @@ const { chromium } = require('playwright'), fs = require('node:fs'), path = requ
 const OUT = path.join(__dirname, '..', 'public', 'ui'), only = process.argv.slice(2);
 const near = "const p = game.session.race.player.p.s, d = game.session.race.player.p.d, h = Math.max(0, game.session.race.player.air ?? 0); ";
 const JOBS = [
-  { file: 'art/mode_quick', size: [1100, 620], q: 'mode=quick', steps: [4.9, "still(92, -1, 1.35, 60, -4.4, 2.5, 37)"] },
+  { file: 'art/mode_quick', size: [1100, 620], q: 'mode=quick', steps: [4.7, "still(84, 2.2, 1.1, 56, 3.4, 2.7, 46)"] },
   { file: 'art/mode_trial', size: [1100, 620], q: 'mode=trial', steps: ["game.session.teleport(960)", 2.2, near + "still(p + 4.6, d + 2.4, 1.35, p - 0.4, d - 0.9, 1.15, 42)"] },
-  { file: 'tracks/peak', size: [1840, 660], q: 'mode=quick', steps: ["game.session.teleport(1745)", 3.95, "chase(5.4, -2.2, 2.3, 12, 1.4, -1.9, 56)"] },
+  { file: 'tracks/peak', size: [1840, 660], q: 'mode=quick', steps: ["game.session.teleport(1745)", 3.3, "chase(6.4, -1.6, 2.2, 14, 3.2, 0.2, 50)"] },
 ];
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });

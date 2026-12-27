@@ -72,6 +72,8 @@ export class Terrain {
   open(r: Route): boolean { const l = r.side?.look; return !l || l === 'lake' || l === 'icewall' || l === 'trail'; }
 
   /** Height profile of the land x metres outside a road edge (without the road's own edge shape). */
+  /** true = as if the canyons were filled up: the height of their edges */
+  whole = false;
   land(r: Route, s: number, right: boolean, x: number, wx: number, wz: number): number {
     if (x <= 0) return 0;
     const i = r === this.track.main ? r.idx(s) : this.track.main.idx(r.at(r.mainS, s)), e = right ? 1 : 0;
@@ -129,7 +131,7 @@ export class Terrain {
     if (roofK > 0 && h < roof) h = lerp(h, roof, roofK * smoothstep(1, 7, mainOut));
     if (pitK > 0) h = lerp(h, pit, pitK * smoothstep(5, 24, mainOut));
     // canyons across the road
-    if (near.route === this.track.main) for (const g of this.track.main.gaps) if (g.kind === 'canyon' && near.s > g.s0 - 1 && near.s < g.s1 + 1) h -= 46 * smoothstep(g.s0 - 1, g.s0 + 6, near.s) * (1 - smoothstep(g.s1 - 6, g.s1 + 1, near.s)) * (1 - smoothstep(60, 150, Math.abs(near.d)));
+    if (!this.whole && near.route === this.track.main) for (const g of this.track.main.gaps) if (g.kind === 'canyon' && near.s > g.s0 - 1 && near.s < g.s1 + 1) h -= 46 * smoothstep(g.s0 - 1, g.s0 + 6, near.s) * (1 - smoothstep(g.s1 - 6, g.s1 + 1, near.s)) * (1 - smoothstep(46, 84, Math.abs(near.d)));
     if (o > 14) h += (ridged(x * 0.019, z * 0.019, 4, this.seed + 71) - 0.42) * 17 * smoothstep(14, 75, o) * (1 - roofK);
     if (o > 40) { const t = smoothstep(40, REACH - 12, o); h = lerp(h, this.wild(x, z), t); }
     return h;

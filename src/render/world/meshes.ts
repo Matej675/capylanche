@@ -26,7 +26,7 @@ export function roadMeshes(track: Track, terrain: Terrain, r: Route, material: T
   const road = [-1, -0.86, -0.66, -0.44, -0.22, 0, 0.22, 0.44, 0.66, 0.86, 1], tunnel = outer < 3, sh = tunnel ? [0.7, 1.6, 3, 5] : [0.7, 1.5, 2.6, 4, 6, 9, outer];   // in tunnels the floor runs on under the walls
   const cols = sh.length * 2 + road.length, half = sh.length;
   const p = { s: 0, d: 0 }, q2 = { s: 0, d: 0 };
-  const hide = r !== track.main;
+  const hide = r !== track.main; terrain.whole = true;
   const rowY: Float32Array[] = [], rowP: Float32Array[] = [], rowW: Float32Array[] = [], rowR: Float32Array[] = [];
   for (const s of rows) {
     const i = r.idx(s), hw = r.at(r.hw, s), cx = r.at(r.x, s), cz = r.at(r.z, s), fx = r.at(r.fx, s), fz = r.at(r.fz, s), k = r.at(r.k, s);
@@ -71,7 +71,7 @@ export function roadMeshes(track: Track, terrain: Terrain, r: Route, material: T
     }
     rowP.push(P); rowW.push(W); rowR.push(R); rowY.push(Y);
   }
-  const nrm = rowNormals(rowP, cols);
+  terrain.whole = false; const nrm = rowNormals(rowP, cols);
   for (let a = 0; a < rows.length - 1; a += CH) {
     const b = Math.min(rows.length - 1, a + CH), n = b - a + 1;
     const pos = new Float32Array(n * cols * 3), nor = new Float32Array(n * cols * 3), w = new Float32Array(n * cols * 4), rd = new Float32Array(n * cols * 3); const idx: number[] = [];
@@ -171,16 +171,27 @@ void clamp01;
 const LIP = [[1.5, -0.04], [0.95, 0.10], [0.45, 0.21], [0.05, 0.24], [-0.28, 0.14], [-0.36, -0.06], [-0.2, -0.34]] as const;
 
 /** Ice walls of canyons and crevasses, plus the dark bottom of crevasses. */
-export function gapMeshes(r: Route, track: Track, material: THREE.Material): THREE.Mesh[] {
+export function gapMeshes(r: Route, track: Track, material: THREE.Material, terrain: Terrain): THREE.Mesh[] {
   const pos: number[] = [], nor: number[] = [], w: number[] = [], rd: number[] = [], idx: number[] = [];
   const P = (s: number, d: number): [number, number, number] => { const cx = r.at(r.x, s), cz = r.at(r.z, s), fx = r.at(r.fx, s), fz = r.at(r.fz, s); return [cx - fz * d, r.at(r.y, s) + track.profile(r, s, d), cz + fx * d]; };
+  // the same surface as the road with its banks
+  const top = (s: number, d: number): [number, number, number] => {
+    const v = P(s, d), x0 = Math.abs(d) - r.at(r.hw, s); if (x0 <= 0) return v;
+    if (x0 < 5) v[1] += terrain.land(r, s, d > 0, x0, v[0], v[2]); else { terrain.whole = true; v[1] = terrain.height(v[0], v[2]); terrain.whole = false; }
+    return v;
+  };
+  // a strip of ground just under the edge closes the seam between road, land and wall
+  const brim = (s: number, dir: number, a: number, b: number, n: number, hw: number): void => {
+    const k = pos.length / 3; for (let j = 0; j < 3; j++) for (let i = 0; i <= n; i++) { const d = a + (b - a) * i / n, [x, y, z] = top(s + dir * j * 1.6, d), ice = 1 - smoothstep(hw + 8, hw + 15, Math.abs(d)); pos.push(x, y - 0.06 - (j === 2 ? 0.5 : 0) - 5 * smoothstep(hw + 16, hw + 30, Math.abs(d)), z); nor.push(0, 1, 0); w.push(ice * 0.9, 0, 0.6, 0); rd.push(s, d, d / hw); }
+    for (let j = 0; j < 2; j++) for (let i = 0; i < n; i++) { const q = k + j * (n + 1) + i; idx.push(q, q + 1, q + n + 1, q + 1, q + n + 2, q + n + 1); }
+  };
   // the big canyon: ribs and bulges of old ice in the middle, bare rock towards both ends, always a little in front of the land behind it
   const cliff = (rim: [number, number, number][], nx: number, nz: number, depth: number, d0: number, d1: number, hw: number): void => {
     const R = 14, b = pos.length / 3, n = rim.length, G: number[] = [];
     for (let j = 0; j <= R; j++) for (let i = 0; i < n; i++) {
       const [x, y, z] = rim[i], t = j / R, dn = depth * Math.pow(t, 1.35), d = lerp(d0, d1, i / (n - 1)), a = Math.abs(d), rib = 1 - Math.abs(noise2(d * 0.17, 3 + dn * 0.012, 31)), knob = noise2(d * 0.42, dn * 0.10, 32), ledge = noise2(d * 0.06, dn * 0.21, 33);
-      const out = (rib * rib * 2.4 + knob * 0.7 + Math.max(0, ledge) * 1.5) * smoothstep(0, 0.16, t) + 7.5 * Math.pow(t, 0.8) - 7 * smoothstep(hw + 17, hw + 25, a) + 0.1;
-      const e = a - hw - 3 + noise2(d * 0.3, dn * 0.16, 34) * 4 + noise2(d * 0.9, dn * 0.5, 35) * 1.5, ice = 1 - smoothstep(-1.2, 1.2, e);
+      const out = (rib * rib * 2.4 + knob * 0.7 + Math.max(0, ledge) * 1.5) * smoothstep(0, 0.16, t) + 7.5 * Math.pow(t, 0.8) - 17 * Math.pow(smoothstep(hw + 17, hw + 38, a), 1.4) + 0.1;
+      const e = a - hw - 8 + noise2(d * 0.3, dn * 0.16, 34) * 4 + noise2(d * 0.9, dn * 0.5, 35) * 1.5, ice = 1 - smoothstep(-1.2, 1.2, e);
       G.push(x + nx * out, y - dn + 0.02, z + nz * out); w.push(ice, 1 - ice, 0, 0); rd.push(0, d, 50);
     }
     for (let j = 0; j <= R; j++) for (let i = 0; i < n; i++) {
@@ -197,9 +208,9 @@ export function gapMeshes(r: Route, track: Track, material: THREE.Material): THR
   };
   for (const g of r.gaps) {
     if (g.kind !== 'canyon' && g.kind !== 'crevasse') continue;
-    const full = g.d0 === undefined, hw = r.at(r.hw, g.s0), a = Math.max(-hw - (full ? 26 : 1.5), g.d0 ?? -99), b = Math.min(hw + (full ? 26 : 1.5), g.d1 ?? 99), n = full ? 66 : 9, depth = full ? 42 : 9;
+    const full = g.d0 === undefined, hw = r.at(r.hw, g.s0), a = Math.max(-hw - (full ? 36 : 1.5), g.d0 ?? -99), b = Math.min(hw + (full ? 36 : 1.5), g.d1 ?? 99), n = full ? 84 : 9, depth = full ? 42 : 9;
     const row = (s: number): [number, number, number][] => Array.from({ length: n + 1 }, (_, i) => P(s, a + (b - a) * i / n)), fx = r.at(r.fx, g.s0), fz = r.at(r.fz, g.s0);
-    if (full) { cliff(row(g.s0), fx, fz, depth, a, b, hw); cliff(row(g.s1), -fx, -fz, depth, a, b, hw); continue; }
+    if (full) { const rim = (s: number): [number, number, number][] => Array.from({ length: n + 1 }, (_, i) => top(s, a + (b - a) * i / n)); cliff(rim(g.s0), fx, fz, depth, a, b, hw); cliff(rim(g.s1), -fx, -fz, depth, a, b, hw); brim(g.s0, -1, a, b, n, hw); brim(g.s1, 1, a, b, n, hw); continue; }
     sheet(row(g.s0), fx, fz, depth, -0.6, 9); sheet(row(g.s1), -fx, -fz, depth, -0.6, 9);
     const side = (d: number): [number, number, number][] => Array.from({ length: 5 }, (_, i) => P(g.s0 + (g.s1 - g.s0) * i / 4, d));
     for (const [d, sg] of [[a, 1], [b, -1]] as const) sheet(side(d), -fz * sg, fx * sg, depth, -0.6, 9);
