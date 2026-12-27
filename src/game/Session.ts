@@ -21,7 +21,7 @@ import { Contact } from './Contact';
 import { Crowd } from './Crowd';
 import { ChaseCamera } from './ChaseCamera';
 import { Projectiles } from './Projectiles';
-import { Podium } from './Podium';
+import { Podium, shade } from './Podium';
 import { GhostPlayer, GhostRecorder } from './ghost';
 import { YetiView } from '../render/yeti/YetiView';
 import { Lesson } from './Lesson';
@@ -41,10 +41,11 @@ function markMaterial(): THREE.SpriteMaterial {
 
 type Phase = 'intro' | 'race' | 'finish' | 'podium' | 'done';
 
-const _slope = new THREE.Vector3();
+const _slope = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
 export class Session {
   /** how the ground around the player lies: mirror plane for the ice */
   readonly slope = new THREE.Vector3(0, 1, 0);
+  private readonly shade = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 3.0).rotateX(-Math.PI / 2), shade());
   readonly race: Race; readonly views: RacerView[] = []; readonly camera = new ChaseCamera();
   readonly fx: Effects; readonly look: Partial<Look>; readonly hud: HudState;
   phase: Phase = 'intro'; paused = false; time = 0;
@@ -80,7 +81,7 @@ export class Session {
     }
     this.fx = new Effects(d.assets.fx, scene, { quality: d.level, groundHeight: (x, z, y) => this.ground(x, z, y) });
     const th = w.theme; this.fx.setLight(w.sun.dir, _c.set(th.sunColor).multiplyScalar(th.sunPower * 0.3), new THREE.Color(0.42, 0.55, 0.78));
-    this.contact = new Contact(scene, this.race.sleds.length); this.items = new Projectiles(this.race, scene, this.fx, d.audio); this.yeti = new YetiView(d.level); scene.add(this.yeti.root); this.yeti.root.visible = false;
+    this.contact = new Contact(scene, this.race.sleds.length); this.items = new Projectiles(this.race, scene, this.fx, d.audio); this.yeti = new YetiView(d.level); scene.add(this.yeti.root, this.shade); this.shade.visible = false; this.shade.renderOrder = 2; this.yeti.root.visible = false;
     this.camera.shakeOn = d.shake; this.look = { ...th.look };
     this.hud = { visible: false, place: me.place, total: this.race.sleds.length, item: null, roulette: 0, itemArmed: false, time: 0, kmh: 0, boosting: false, driftLevel: 0, driftCharge: 0, avalanche: -1, chasers: [0, 1].map(() => ({ capy: me.capyId, color: '#fff', x: 0, near: 0 })), racers: this.race.sleds.map(s => ({ capy: s.capyId, color: color((s.isPlayer ? cfg.player.outfit : CAPYS.find(c => c.id === s.capyId)!.outfit).color).ui, u: 0, isPlayer: s.isPlayer, place: s.place })), warn: 0, warnSide: 0, warnKind: 'rocket', countdown: -1, finalStretch: false, finalText: false, finished: false, ghostDelta: NaN, banner: '' };
     if (cfg.mode === 'trial') { this.rec = new GhostRecorder(); if (cfg.ghost) this.ghost = new GhostPlayer(cfg.ghost, d.assets, scene); }
@@ -209,8 +210,8 @@ export class Session {
 
   private drawYeti(dt: number): void {
     const y = this.race.items.yeti; this.camera.pull = y && y.target === this.watch && (y.phase === 'swat' || (y.phase === 'chase' && y.gap < 16)) ? 3.6 : 0;
-    if (!y || y.phase === 'horn') { this.yeti.root.visible = false; this.yetiKind = ''; return; }
-    const r = this.yeti.root, a = this.alpha; r.visible = true; r.position.set(lerp(y.px, y.x, a), lerp(y.py, y.y, a), lerp(y.pz, y.z, a)); r.rotation.y = y.yaw; r.scale.x = y.side > 0 ? -1 : 1;   // it swings the arm that is nearer to the sled
+    if (!y || y.phase === 'horn') { this.yeti.root.visible = this.shade.visible = false; this.yetiKind = ''; return; }
+    const r = this.yeti.root, a = this.alpha; r.visible = true; r.position.set(lerp(y.px, y.x, a), lerp(y.py, y.y, a), lerp(y.pz, y.z, a)); this.shade.visible = true; this.shade.position.copy(r.position).addScaledVector(this.slope, 0.09); this.shade.quaternion.setFromUnitVectors(_up, this.slope); r.rotation.y = y.yaw; r.scale.x = y.side > 0 ? -1 : 1;   // it swings the arm that is nearer to the sled
     if (this.camera.aside > 0) this.camera.beast.copy(r.position);
     const step = this.yeti.update(dt, { phase: y.phase, t: y.t, speed: clamp01(this.race.sleds[y.target].speed / 30) });
     if (step) { this.fx.yetiStomp(r.position.x, r.position.y, r.position.z); this.d.audio.playAt('yetiStep', r.position.x, r.position.y, r.position.z); if (r.position.distanceTo(this.focus) < 30) this.camera.shake(0.28); }
@@ -262,7 +263,7 @@ export class Session {
     const A = this.d.audio, cam = this.camera.cam.position, f = this.camera.fwd, race = this.race, me = race.sleds[this.watch], w = this.d.world;
     A.setListener(cam.x, cam.y, cam.z, f.x, f.y, f.z, me.vx, me.vy, me.vz);
     if (this.phase === 'intro' || this.podium) for (const s of this.sounds) s.silence();
-    else race.sleds.forEach((s, i) => { const v = this.views[i]; this.sounds[i].update({ x: v.pos.x, y: v.pos.y, z: v.pos.z, speed01: s.speed / SPEED.base * (s.busy ? 0.4 : 1), surface: s.surface === 'water' ? 'ice' : s.surface, grounded: s.grounded, drift: s.driftDir, driftLevel: s.driftLevel, boost: clamp01(s.boostT / 0.35), grind: s.onRail, boosters: clamp01(s.boosterT / 0.3), vx: s.vx, vy: s.vy, vz: s.vz }); });
+    else race.sleds.forEach((s, i) => { const v = this.views[i]; this.sounds[i].update({ x: v.pos.x, y: v.pos.y, z: v.pos.z, speed01: s.speed / SPEED.base * (s.busy ? 0.4 : 1), surface: s.surface === 'water' ? 'ice' : s.surface, grounded: s.grounded, drift: s.driftDir, driftLevel: s.driftLevel, brake: v.fx.brake01, boost: clamp01(s.boostT / 0.35), grind: s.onRail, boosters: clamp01(s.boosterT / 0.3), vx: s.vx, vy: s.vy, vz: s.vz }); });
     const sec = race.track.sectionAt(me.progress).id, inside = w.inside > 0.4, space: Space = inside ? w.insideKind : sec === 'forest' ? 'forest' : 'open'; A.setSpace(space);
     const amb = (n: LoopName, v: number, at?: { x: number; y: number; z: number }): void => { let l = this.loops.get(n); if (!l) { if (v < 0.02) return; l = A.loop(n); this.loops.set(n, l); l.volume = 0; } l.volume += (v - l.volume) * Math.min(1, dt * 3); if (at) l.set(at.x, at.y, at.z); if (v < 0.02 && l.volume < 0.02) { l.stop(0.2); this.loops.delete(n); } };
     const p = me.progress, t = race.track, end = clamp01(1 - (t.finish - p) / 260); if (this.paused) return;
@@ -432,7 +433,7 @@ export class Session {
     const race = this.race, cfg = this.cfg, me = race.player!; this.slow = 1; race.fastForward();
     const results = race.order.map((s, i) => ({ place: i + 1, capy: s.capyId, outfit: s.isPlayer ? cfg.player.outfit : CAPYS.find(c => c.id === s.capyId)!.outfit, sled: s.sledId, time: s.finished ? s.finishTime : race.time + (race.track.finish - s.progress) / 28, isPlayer: s.isPlayer }));
     this.summary = { config: cfg, results, playerPlace: me.place, playerTime: me.finishTime, stats: { ...this.stats, routes: [...this.stats.routes] }, ghost: this.rec?.finish(me.finishTime) ?? null };
-    this.items.group.visible = false; this.yeti.root.visible = false; for (const s of this.sounds) s.silence();
+    this.items.group.visible = false; this.yeti.root.visible = this.shade.visible = false; for (const s of this.sounds) s.silence();
     if (cfg.mode === 'trial') { this.setPhase('done'); this.d.ui.onRaceEnd(this.summary); return; }
     this.setPhase('podium'); this.fade = 1; this.fx.clear(); for (const v of this.views) v.root.visible = false; for (const c of this.crowd) c.o.visible = true;
     this.podium = new Podium(this.d.world, this.d.assets, this.summary, this.camera, this.fx, this.d.level, dt => this.fireworks(dt)); this.focus.copy(this.podium.focus); this.d.audio.music.play('podium'); this.d.ui.onPodium(this.summary);

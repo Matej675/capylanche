@@ -143,6 +143,11 @@ def _(i):
 def _(i):
     x = texture([(F(593623), 0), (F(394003, .5, 17), -2), (F(450718, 5, 19), -5)], 4.0, rate=14, gl=(.12, .3), pitch=(1.1, 1.4))
     return circ(lambda y: eq(y, ('hp', 420), ('pk', 2600, .8, 4)), x)
+@lp('brake')
+def _(i):   # feet dug into the snow: low, coarse and juddering, nothing like the hiss of a drift
+    x = texture([(F(593623), 0), (F(480042, 3, 40), -3)], 3.0, rate=16, gl=(.10, .24), pitch=(.42, .62)); n = len(x)
+    c = grains(F(589866), 3.0, 22, (.03, .09), (.45, .75), (-9, 0)); j = .62 + .38 * np.sin(2 * np.pi * 54 * np.arange(n) / n + 1.4 * np.sin(2 * np.pi * 5 * np.arange(n) / n))
+    return circ(lambda y: eq(sat(y, 5), ('hp', 85), ('pk', 310, .9, 5), ('pk', 1500, .8, 2), ('lp', 5200)), norm(x, -3) * j + norm(c, -1) * peak(x) * .5)
 @lp('charge')
 def _(i):
     n = n_(4); t = np.arange(n) / SR; y = np.zeros((n, 2))

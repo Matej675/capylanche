@@ -164,6 +164,11 @@ export class CapybaraView {
     const a = p.air; if (a > 0) { c[C.P + 1] += .085 * a; c[C.P + 2] -= .02 * a; c[C.PR] += .10 * a; c[C.S] += .10 * a; c[C.H] -= .06 * a; for (const s of [1, -1]) { const o = s > 0 ? C.FL : C.FR; c[o + 1] += (.10 + .025 * Math.sin(t * 9 + s * 1.3)) * a; c[o] += s * .045 * a; c[o + 2] -= .035 * a; } c[C.EARS] += .5 * a; }
     // boosting: chest on the knees, chin low, ears flat
     const k = p.tuck; if (k > 0) { c[C.PR] += .16 * k; c[C.S] += .52 * k; c[C.P + 2] -= .05 * k; c[C.P + 1] -= .01 * k; c[C.H] += .03 * k; c[C.EARS] -= .9 * k; }
+    // braking: leaning back, reins tight, heels dug into the snow where the sled leaves room for them
+    const q = p.brake ?? 0; if (q > .002) {
+      c[C.PR] -= .13 * q; c[C.S] -= .34 * q; c[C.P + 2] -= .045 * q; c[C.H] += .10 * q; c[C.EARS] += .35 * q; c[C.LID] += .22 * q; c[C.PR + 2] += .012 * q * Math.sin(t * 38);
+      const room = p.posture === 'sit' && !p.inside ? 1 : .2; for (const s of [1, -1]) { const o = s > 0 ? C.FL : C.FR; c[o] += s * .13 * q * room; c[o + 1] -= .10 * q * room; c[o + 2] += (.07 + .012 * Math.sin(t * 33 + s)) * q * room; }
+    }
     c[C.EARS] -= .30 * Math.max(0, sp - .4); c[C.LID] += .10 * Math.max(0, sp - .5);
   }
 

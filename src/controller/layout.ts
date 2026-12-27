@@ -22,7 +22,7 @@ export function computeLayout(w: number, h: number, safe: Safe, size: { stick: n
   // ITEM + gap + DRIFT must fit in the height (snow on ITEM included).
   const need = (d: number): number => pad + d * 0.66 * 1.08 + gap + d + pad;
   if (need(bd) > height) bd *= (height - pad * 2 - gap) / (need(bd) - pad * 2 - gap);
-  const id = bd * 0.66, kd = Math.max(58, bd * 0.5), spare = Math.max(0, height - need(bd));
+  const id = bd * 0.66, kd = Math.max(64, bd * 0.58), spare = Math.max(0, height - need(bd));
 
   const big = { d: bd, x: w - safe.right - edge - bd / 2, y: top + height - pad - bd / 2 - spare * 0.55 };
   const item = { d: id, x: big.x - bd * 0.08, y: big.y - bd / 2 - gap - id / 2 };

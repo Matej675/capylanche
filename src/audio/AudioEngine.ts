@@ -45,6 +45,8 @@ export interface SledState {
   drift: number;
   /** 0..3. The level-up chime plays by itself when this rises. */
   driftLevel: number;
+  /** 0..1, feet dug into the snow */
+  brake?: number;
   /** 0..1 */
   boost: number;
   /** On the lift cable. */
@@ -282,7 +284,7 @@ export class SledSound {
   private out: GainNode | null = null;
   private lp: BiquadFilterNode | null = null;
   private pan: PannerNode | null = null;
-  private a!: Layer; private b!: Layer; private body!: Layer; private skid!: Layer; private charge!: Layer;
+  private a!: Layer; private b!: Layer; private body!: Layer; private skid!: Layer; private stopper!: Layer; private charge!: Layer;
   private jet!: Layer; private rockets!: Layer; private wind: Layer | null = null;
   private cur: Surface | 'grind' | null = null;
   private onA = true; private mix = 1; private last = 0; private lvl = 0;
@@ -301,7 +303,7 @@ export class SledSound {
     const mk = (n: LoopName | null) => new Layer(this.e, ctx, n, o);
     this.a = mk(null); this.b = mk(null);
     this.body = mk(SLED_LOOP[this.sledId] ?? 'sledClassic');
-    this.skid = mk('drift'); this.charge = mk('charge'); this.jet = mk('boost'); this.rockets = mk('boosters');
+    this.skid = mk('drift'); this.stopper = mk('brake'); this.charge = mk('charge'); this.jet = mk('boost'); this.rockets = mk('boosters');
     if (this.isPlayer) this.wind = mk('wind');
     this.ready = true;
     this.last = ctx.currentTime;
@@ -352,6 +354,7 @@ export class SledSound {
     const dr = Math.abs(finite(s.drift, 0));
     const lv = s.driftLevel | 0;
     this.skid.set(on * (s.grounded ? Math.min(1, dr * 1.3) * (0.45 + 0.55 * k) : 0), pitch * (0.88 + 0.1 * lv + 0.12 * k), 3000 + 9000 * k);
+    this.stopper.set(on * (s.grounded ? clamp(finite(s.brake ?? 0, 0), 0, 1) * Math.min(1, v * 3) * (0.5 + 0.5 * k) : 0), pitch * (0.72 + 0.42 * v1), 1800 + 5200 * k, 0.05);
     this.charge.set(on * (dr > 0.05 && lv > 0 ? 0.35 + 0.2 * lv : 0), 0.8 + lv * 0.2, HZ_OPEN, 0.06);
     if (lv > this.lvl && lv >= 1 && dr > 0.02) {
       const n: SfxName = lv >= 3 ? 'driftLevel3' : lv === 2 ? 'driftLevel2' : 'driftLevel1';
@@ -373,14 +376,14 @@ export class SledSound {
 
   silence() {
     if (!this.ready) return;
-    this.a.kill(); this.b.kill(); this.body.kill(); this.skid.kill(); this.charge.kill(); this.jet.kill(); this.rockets.kill(); this.wind?.kill();
+    this.a.kill(); this.b.kill(); this.body.kill(); this.skid.kill(); this.stopper.kill(); this.charge.kill(); this.jet.kill(); this.rockets.kill(); this.wind?.kill();
   }
 
   dispose() {
     if (this.dead) return;
     this.dead = true; this.e._dropSled(this);
     if (!this.ready) return;
-    for (const l of [this.a, this.b, this.body, this.skid, this.charge, this.jet, this.rockets, this.wind]) l?.dispose();
+    for (const l of [this.a, this.b, this.body, this.skid, this.stopper, this.charge, this.jet, this.rockets, this.wind]) l?.dispose();
     const { out, lp, pan } = this;
     setTimeout(() => { try { out?.disconnect(); lp?.disconnect(); pan?.disconnect(); } catch { /* fine */ } }, 300);
   }

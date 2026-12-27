@@ -23,7 +23,7 @@ function trophy(): THREE.Group {
 }
 
 /** Soft dark spot under a standing capybara, so that nobody seems to float. */
-function shade(): THREE.MeshBasicMaterial {
+export function shade(): THREE.MeshBasicMaterial {
   const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d')!, r = g.createRadialGradient(32, 32, 2, 32, 32, 32); r.addColorStop(0, 'rgba(38,22,30,.85)'); r.addColorStop(0.45, 'rgba(38,22,40,.5)'); r.addColorStop(1, 'rgba(38,22,40,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8, toneMapped: false });
 }

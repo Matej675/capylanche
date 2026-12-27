@@ -32,7 +32,7 @@ export class RacerView {
   readonly pos = new THREE.Vector3(); yaw = 0;
   private readonly sp: SledPose = { speed: 0, steer: 0, drift: 0, air: 0, bounce: 0, boosters: 0, time: 0 };
   private readonly up = new THREE.Vector3(0, 1, 0);
-  private roll = 0; private pitch = 0; private bounce = 0; private boosters = 0; private drift = 0; private airK = 0; private aim = 0; private tuck = 0; private duck = 0; private look = 0; private angry = 0;
+  private roll = 0; private pitch = 0; private bounce = 0; private boosters = 0; private brake = 0; private drift = 0; private airK = 0; private aim = 0; private tuck = 0; private duck = 0; private look = 0; private angry = 0;
   private readonly throwA = new Act(0.55); private readonly sipA = new Act(1.25); private readonly hornA = new Act(1.5); private readonly waveA = new Act(1.7);
   private heldId = ''; private held: THREE.Object3D | null = null; private useT = 0;
   private readonly shield: THREE.Object3D; private shieldK = 0;
@@ -45,10 +45,10 @@ export class RacerView {
     this.capy = new CapybaraView(assets.capys, s.capyId, outfit, { lod, shells });
     this.capy.setHands(this.sled.handL, this.sled.handR);
     this.sled.seat.add(this.capy.root); this.root.add(this.sled.root); nearFade(this.root);
-    this.pose.posture = SLEDS.find(q => q.id === s.sledId)!.posture;
+    this.pose.inside = s.sledId === 'tub'; this.pose.posture = SLEDS.find(q => q.id === s.sledId)!.posture;
     this.shield = makeItem('yuzu'); this.shield.visible = false; this.root.add(this.shield);
     this.mark = new THREE.Sprite(this.markMat); this.mark.visible = false; this.root.add(this.mark);
-    this.fx = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, nx: 0, ny: 1, nz: 0, speed01: 0, surface: 'snow', grounded: true, driftDir: 0, driftLevel: 0, boost01: 0, boosters01: 0, grind: false, singed: 0, buried: 0, isPlayer: s.isPlayer, sledId: s.sledId, runnerL: new THREE.Vector3(), runnerR: new THREE.Vector3() };
+    this.fx = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, nx: 0, ny: 1, nz: 0, speed01: 0, surface: 'snow', grounded: true, driftDir: 0, driftLevel: 0, boost01: 0, boosters01: 0, brake01: 0, grind: false, singed: 0, buried: 0, isPlayer: s.isPlayer, sledId: s.sledId, runnerL: new THREE.Vector3(), runnerR: new THREE.Vector3() };
   }
 
   /** Detail by distance; the player always gets everything. */
@@ -85,7 +85,8 @@ export class RacerView {
     const spin = s.hit === 'spin' ? s.spinAngle : 0;
     if (s.hit === 'tumble') this.flip += dt * 9.5; else if (this.flip) { const r = Math.ceil(this.flip / (Math.PI * 2)) * Math.PI * 2; this.flip = r - this.flip < 0.05 ? 0 : Math.min(r, this.flip + dt * 11); if (this.flip === r) this.flip = 0; }
     const trick = s.trick >= 0 ? clamp01(s.trickT) : 0, ease = trick * trick * (3 - 2 * trick), turn = Math.PI * 2 * ease;
-    let tx = -this.pitch, ty = spin, tz = this.roll;
+    this.brake += ((s.ctl.brake && s.grounded && !s.busy && !s.onRail && s.speed > 8 ? 1 : 0) - this.brake) * k(10);
+    let tx = -this.pitch + this.brake * 0.035, ty = spin, tz = this.roll;
     if (s.trick >= 0) { const t = s.trick % 6; if (t === 0 || t === 3) ty += turn * (s.index % 2 ? 1 : -1); else if (t === 1) tz += turn * (s.index % 2 ? 1 : -1); else if (t === 4) tx -= turn; }
     tx += this.flip; if (this.flip) tz += Math.sin(this.flip * 0.5) * 0.5;
     this.sled.root.quaternion.setFromEuler(_e.set(tx, ty, tz, 'YXZ'));
@@ -110,7 +111,7 @@ export class RacerView {
     this.look += (clamp(want, -1.35, 1.35) - this.look) * k(6); this.angry += (glare - this.angry) * k(5);
     p.speed = speed; p.steer = s.steer; p.lean = clamp(s.steer * 0.55 + this.drift * 0.6, -1, 1); p.drift = this.drift; p.air = this.airK; p.bounce = this.bounce * 2.2; p.trick = s.trick; p.trickT = trick; p.tuck = this.tuck; p.aim = this.aim;
     p.throwT = this.throwA.step(dt); p.sipT = this.sipA.step(dt); p.hornT = this.hornA.step(dt); const w = this.waveA.step(dt); p.wave = w < 0 ? 0 : Math.sin(Math.PI * w) ** 0.4;
-    p.hit = s.hit ? 1 : this.flip ? 0.7 : s.stallT > 0 ? 0.4 : 0; p.singed = s.singed; p.lookYaw = this.look; p.lookPitch = this.airK * -0.15; p.duck = this.duck; p.angry = this.angry;
+    p.hit = s.hit ? 1 : this.flip ? 0.7 : s.stallT > 0 ? 0.4 : 0; p.singed = s.singed; p.lookYaw = this.look; p.lookPitch = this.airK * -0.15; p.duck = this.duck; p.brake = this.brake; p.angry = this.angry;
     if (s.finished) { this.ended = Math.min(1, this.ended + dt * 1.2); p.celebrate = s.place <= 3 ? this.ended : 0; p.sad = s.place > 5 ? this.ended * 0.7 : 0; }
     this.capy.setSnow(clamp01(s.buried * 0.9)); this.capy.update(dt, p);
     // ---- glowing yuzu circling the sled
@@ -121,7 +122,7 @@ export class RacerView {
     if (this.mark.visible) { this.capy.headTop.getWorldPosition(this.mark.position); this.root.worldToLocal(this.mark.position); this.mark.position.y += 0.42 + Math.sin(time * 5) * 0.03; const g = 0.42 + 0.05 * Math.sin(time * 9); this.mark.scale.set(g, g, 1); }
     // ---- for the effects
     const f = this.fx; f.x = x; f.y = y; f.z = z; f.vx = s.vx; f.vy = s.vy; f.vz = s.vz; f.yaw = this.yaw; f.nx = this.up.x; f.ny = this.up.y; f.nz = this.up.z; f.speed01 = speed; f.surface = s.surface; f.grounded = s.grounded && !this.flip; f.driftDir = s.driftDir; f.driftLevel = s.driftLevel;
-    f.boost01 = s.boostT > 0 ? clamp01(s.boostT / Math.max(0.3, s.boostMax)) : 0; f.boosters01 = clamp01(s.boosterT / 0.4); f.grind = s.onRail; f.singed = s.singed; f.buried = s.buried;
+    f.boost01 = s.boostT > 0 ? clamp01(s.boostT / Math.max(0.3, s.boostMax)) : 0; f.boosters01 = clamp01(s.boosterT / 0.4); f.grind = s.onRail; f.brake01 = this.brake; f.singed = s.singed; f.buried = s.buried;
     this.root.updateWorldMatrix(true, true); this.sled.runners[0].getWorldPosition(f.runnerL); this.sled.runners[1].getWorldPosition(f.runnerR);
   }
 

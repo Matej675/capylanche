@@ -28,6 +28,8 @@ export interface SledFx {
   driftLevel: number;
   /** remaining boost 0..1, rocket boosters 0..1 */
   boost01: number; boosters01: number;
+  /** feet dug in to slow down 0..1 */
+  brake01: number;
   grind: boolean;
   /** 0..1 */
   singed: number; buried: number;
@@ -200,6 +202,18 @@ export class Effects {
       P.tint();
     }
 
+    // --- braking: both feet plough a wave of snow ahead of the sled
+    if (s.brake01 > 0.05 && s.grounded && !s.grind && go > 0) {
+      const b = s.brake01 * lod * go;
+      for (let k = -1; k <= 1; k += 2) {
+        const x = s.x + fx * 0.75 + lx * 0.42 * k, z = s.z + fz * 0.75 + lz * 0.42 * k, y = s.y + 0.08;
+        const push = (p: Parameters<Particles['spawn']>[0], rate: number, a: number, up: number): void => { const n = this.count(rate * b, dt); for (let j = 0; j < n; j++) { const v = rr(0.4, 1) * a; P.spawn(p, x + rs(0.1), y, z + rs(0.1), s.vx * rr(0.92, 1.12) + lx * k * v + rs(0.8), s.vy + rr(0.35, 1) * up, s.vz * rr(0.92, 1.12) + lz * k * v + rs(0.8)); } };
+        if (surf === 'ice') { P.tint(); push(PRE.iceChip, 95, 3.4, 3.6); P.tint(0.92, 1, 1.08, 0.7, 0.7); push(PRE.powder, 34, 2.4, 1.8); }
+        else { P.tint(1, 1, 1, 0.95, 1.0 * this.big); push(PRE.plume, 26, 3.2, 3.0); push(PRE.grains, 64, 4.4, 4.4); push(PRE.lump, 9, 3, 3.2); }
+      }
+      P.tint();
+    }
+
     // --- grinding on a rail
     if (s.grind || surf === 'rail') for (let k = 0; k < 2; k++) {
       const r = k ? s.runnerR : s.runnerL, n = this.count(95 * lod * go, dt);
@@ -224,13 +238,13 @@ export class Effects {
     // --- boost flames
     if (s.boosters01 > 0 || s.boost01 > 0) {
       const rocket = s.boosters01 > 0, k = rocket ? Math.min(1, s.boosters01 * 6) : Math.min(1, s.boost01 * 3.2), c = rocket ? BOOST_COL[0] : BOOST_COL[Math.max(0, Math.min(3, m[o + 7]))];
-      const il = 1 / (sp || 1), bx = -s.vx * il * 0.5 - fx * 0.5, by = -s.vy * il * 0.9, bz = -s.vz * il * 0.5 - fz * 0.5, bl = 1 / (Math.hypot(bx, by, bz) || 1);
+      const il = 1 / (sp || 1), bx = -s.vx * il * 0.5 - fx * 0.5, by = -s.vy * il * 0.9 + (s.grounded ? 0.13 : 0), bz = -s.vz * il * 0.5 - fz * 0.5, bl = 1 / (Math.hypot(bx, by, bz) || 1);
       for (let q = -1; q <= 1; q += 2) {
         const w = rocket ? 0.52 : 0.30, back = rocket ? 0.95 : 0.85, x = s.x - fx * back + lx * w * q, y = s.y + (rocket ? 0.52 : 0.30), z = s.z - fz * back + lz * w * q, f = rr(0.86, 1.12) * k;
-        this.jets.add(x, y, z, bx * bl, by * bl, bz * bl, (rocket ? 2.5 : 1.75) * f, rocket ? 0.30 : 0.25, c[0] * 0.75 * k, c[1] * 0.75 * k, c[2] * 0.75 * k, rocket, i + q * 0.37);
+        this.jets.add(x, y, z, bx * bl, by * bl, bz * bl, (rocket ? 3.1 : 2.7) * f, rocket ? 0.40 : 0.36, c[0] * 0.75 * k, c[1] * 0.75 * k, c[2] * 0.75 * k, rocket, i + q * 0.37);
         let n = this.count(70 * lod * k, dt);
-        for (let j = 0; j < n; j++) { const t = rr(0.2, rocket ? 1.5 : 0.9), kp = rr(0.72, 0.9); if (rocket) P.tint(1, 1, 1, 1, 1.0); else P.tint(c[0] * 0.8, c[1] * 0.8, c[2] * 0.8, 1, 0.75); P.spawn(rocket ? PRE.flame : PRE.flameTint, x + bx * bl * t, y + by * bl * t, z + bz * bl * t, s.vx * kp + rs(0.6), s.vy * kp + rs(0.6), s.vz * kp + rs(0.6)); }
-        P.tint(c[0] * 0.24 * k, c[1] * 0.24 * k, c[2] * 0.24 * k, 1, rocket ? 1.3 : 0.9); if (rnd() < dt * 40) P.spawn(PRE.aura, x, y, z, s.vx, s.vy, s.vz);
+        for (let j = 0; j < n; j++) { const t = rr(0.2, rocket ? 1.9 : 1.5), kp = rr(0.72, 0.9); if (rocket) P.tint(1, 1, 1, 1, 1.0); else P.tint(c[0] * 0.8, c[1] * 0.8, c[2] * 0.8, 1, 0.75); P.spawn(rocket ? PRE.flame : PRE.flameTint, x + bx * bl * t, y + by * bl * t, z + bz * bl * t, s.vx * kp + rs(0.6), s.vy * kp + rs(0.6), s.vz * kp + rs(0.6)); }
+        P.tint(c[0] * 0.24 * k, c[1] * 0.24 * k, c[2] * 0.24 * k, 1, rocket ? 1.6 : 1.35); if (rnd() < dt * 40) P.spawn(PRE.aura, x, y, z, s.vx, s.vy, s.vz);
         P.tint(); if (rocket) { n = this.count(26 * lod, dt); for (let j = 0; j < n; j++) P.spawn(PRE.smokeTrail, x + bx * bl * 1.9, y + by * bl * 1.9, z + bz * bl * 1.9, s.vx * 0.25 + rs(1), s.vy * 0.25 + rr(0, 1), s.vz * 0.25 + rs(1)); }
         n = this.count((rocket ? 40 : 22) * lod * k, dt); for (let j = 0; j < n; j++) { P.tint(c[0] / 11, c[1] / 5.2, c[2] / 1.6); P.spawn(PRE.spark, x, y, z, s.vx * 0.5 + rs(2), s.vy * 0.5 + rs(1.6), s.vz * 0.5 + rs(2)); }
       }

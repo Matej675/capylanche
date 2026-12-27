@@ -4,6 +4,8 @@ import type { Posture } from '../sled/types';
 export interface DriverPose {
   mode: 'sled' | 'stand' | 'hotspring' | 'crowd';
   posture: Posture;
+  /** feet dug in to slow down 0..1; `inside` = no room beside the sled for the feet */
+  brake?: number; inside?: boolean;
   /** 1 = normal top speed, about 1.5 with a boost. Drives scarf flutter, ear and fur wind. */
   speed: number;
   /** -1 left .. 1 right. */

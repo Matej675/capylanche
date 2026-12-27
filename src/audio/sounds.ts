@@ -136,7 +136,7 @@ export const LOOPS = {
   // each sled has its own voice on top of the surface
   sledClassic: l(0.4, 6, 40), sledBob: l(0.45, 6, 40), sledRing: l(0.4, 6, 40),
   sledSkeleton: l(0.32, 6, 40), sledLog: l(0.5, 6, 40), sledTub: l(0.5, 6, 40),
-  wind: l(0.6), drift: l(0.6, 8, 70), charge: l(0.3, 7, 40), boost: l(0.55, 9, 80), boosters: l(0.8, 14, 160),
+  wind: l(0.6), drift: l(0.6, 8, 70), brake: l(0.7, 8, 70), charge: l(0.3, 7, 40), boost: l(0.55, 9, 80), boosters: l(0.8, 14, 160),
   // items
   rocketFly: l(0.9, 14, 260), harpoonReel: l(0.5, 9, 90), steam: l(0.4, 7, 60), shieldHum: l(0.28, 6, 40),
   rescueWinch: l(0.45, 10, 80),
