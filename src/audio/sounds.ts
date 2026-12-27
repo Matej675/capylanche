@@ -31,9 +31,9 @@ const ui = (gain: number, o: Partial<SfxDef> = {}): SfxDef =>
 export const SFX = {
   // --- sled handling
   driftStart: d(0.6, 4, { gap: 0.1 }),
-  driftLevel1: d(0.64, 6, { max: 2, jitter: 0.01, duck: [0.22, 0.2] }),
-  driftLevel2: d(0.70, 6, { max: 2, jitter: 0.01, duck: [0.28, 0.22] }),
-  driftLevel3: d(0.78, 7, { max: 2, jitter: 0.01, duck: [0.34, 0.26] }),
+  driftLevel1: d(0.58, 6, { max: 2, jitter: 0.02 }),
+  driftLevel2: d(0.68, 6, { max: 2, jitter: 0.02, duck: [0.12, 0.2] }),
+  driftLevel3: d(0.78, 7, { max: 2, jitter: 0.02, duck: [0.24, 0.26] }),
   boostSmall: d(0.62, 6, { max: 3 }),
   boostMedium: d(0.72, 6, { max: 3 }),
   boostBig: d(0.85, 7, { max: 3 }),

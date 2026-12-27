@@ -233,12 +233,12 @@ def _(i):
 def _lvl(notes, w, z):
     s = sparkle(notes, .045, 'glock', .7, .8) ; c = sparkle(notes, .045, 'chime', .6, .7); n = whoosh(.35, 2500, 8500, 5000, .3, .9, 0)
     x = mix([(mono(norm(s, -4)), .02, 0), (mono(norm(c, -6)), .02, -3), (n, 0, w), (norm(pick(EV(264420, thr=-20, lo=.03, hi=.2), z), -3), 0, -7), (norm(pick(EV(262635, lo=.005), z), -4), 0, -8)]); return fade(tail(x, .5, -20, 9000), .001, .25)
-@sfx('driftLevel1')
-def _(i): return mono(_lvl(['A5', 'D6'], -12, 0))
-@sfx('driftLevel2')
-def _(i): return mono(_lvl(['A5', 'D6', 'F#6'], -9, 1))
-@sfx('driftLevel3')
-def _(i): return mono(mix([(_lvl(['D6', 'F#6', 'A6', 'D7'], -6, 2), 0, 0), (fade(F(739487, 0, .8), .01, .3), 0, -9), (sub(.3, 180, 60, .08), 0, -8)]))
+@sfx('driftLevel1', 3)
+def _(i): return mono(_lvl((['A5', 'D6'], ['F#5', 'D6'], ['A5', 'E6'])[i], -12, i))
+@sfx('driftLevel2', 3)
+def _(i): return mono(_lvl((['A5', 'D6', 'F#6'], ['F#5', 'A5', 'F#6'], ['B5', 'E6', 'F#6'])[i], -9, 1 + i))
+@sfx('driftLevel3', 3)
+def _(i): return mono(mix([(_lvl((['D6', 'F#6', 'A6', 'D7'], ['A5', 'D6', 'F#6', 'D7'], ['E6', 'F#6', 'B6', 'D7'])[i], -6, 2 + i), 0, 0), (fade(F(739487, 0, .8), .01, .3), 0, -9), (sub(.3, 180, 60, .08), 0, -8)]))
 def _boost(i, big):
     fire = [F(260555, .05, 2.2), F(244926, .1, 2.6), F(739487, 0, 1.2)][i % 3]; d = (.7, 1.0, 1.5)[big]
     x = mix([(fade(norm(fire[:n_(d)], -2), .002, d * .5), 0, (-8, -4, -2)[big]), (whoosh(d, 350, (2200, 3000, 3800)[big], 500, .22), 0, -5), (fade(norm(pick(EV(187541, lo=.2, hi=.8), i), -2), .002, .2), 0, -7), (sub(d * .7, (120, 150, 170)[big], 38, .09), 0, (-9, -5, -2)[big])])
