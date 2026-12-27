@@ -311,7 +311,7 @@ export function propMaterial(o: PatchOpts): THREE.MeshStandardMaterial {
     if (f.metal) s = s.replace('#include <metalnessmap_fragment>', f.metal);
     if (f.emissive) s = s.replace('#include <emissivemap_fragment>', f.emissive);
     if (o.key === 'foliage' || o.key === 'impostor') s = s.replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColorBlended *= .35; material.specularColor *= .35; material.specularF90 = .35;');
-    if (o.key === 'water' && !o.bake) s = s.replace('#include <opaque_fragment>', '#include <opaque_fragment>\n gl_FragColor.a = .4;');   // mirrors the scene, see Pipeline
+    if (o.key === 'water' && !o.bake) s = s.replace('#include <opaque_fragment>', '#include <opaque_fragment>\n gl_FragColor.a = .55;');   // mirrors the scene, see Pipeline
     if (o.bake === 1) s = s.replace('#include <opaque_fragment>', 'gl_FragColor = vec4(diffuseColor.rgb, 1.);').replace('#include <tonemapping_fragment>', '').replace('#include <fog_fragment>', '');
     if (o.bake === 2) s = s.replace('#include <opaque_fragment>', 'gl_FragColor = vec4((vec4(normal, 0.) * viewMatrix).xyz * .5 + .5, 1.);').replace('#include <tonemapping_fragment>', '').replace('#include <colorspace_fragment>', '').replace('#include <fog_fragment>', '');
     if (o.bake === 3) s = s.replace('#include <opaque_fragment>', 'gl_FragColor = vec4(vec3(pSnow), 1.);').replace('#include <tonemapping_fragment>', '').replace('#include <colorspace_fragment>', '').replace('#include <fog_fragment>', '');

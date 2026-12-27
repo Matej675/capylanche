@@ -12,6 +12,7 @@ Choices made without asking, because the brief says to choose what makes the gam
 - **PeerJS for pairing**, the same approach as the owner's Mario project (ideas reused, that repo was not touched). Its free public server only introduces the two devices to each other. The game itself runs directly between tablet and phone.
 - **WebGL2, not WebGPU**, as the brief prefers reliability.
 - **Images are WebP, not GPU-compressed (KTX2).** The transcoder would add a download, a worker and a new way to fail, and texture memory stays under the budget without it (figures in `PROGRESS.md`).
+- **Reflections come from the finished picture itself.** Ice and hot water mark their pixels, and the last pass follows the mirrored line of sight through the depth buffer. No extra draw calls, and only pixels with ice cost anything. What is outside the screen cannot be mirrored. On Low quality it is off.
 - **Dynamic resolution** draws at most a capped share of the tablet's 2800 x 1752 pixels and adjusts to the measured frame time.
 
 ## Look
@@ -27,6 +28,11 @@ Choices made without asking, because the brief says to choose what makes the gam
 - **Rivals stay closer to the player.** Catch-up help is at most 5.5% and works within 95 metres. Before that change the player was often alone on the mountain.
 - **"Final stretch!" appears at the village**, 345 metres before the line. The faster music already starts earlier.
 
+- **The course rolls.** 28 crests and dips were added late, after critics called it flat. The height at every jump and side route stayed the same, so nothing else had to change.
+- **An avalanche gallery** (a wooden roof over the road) stands in the avalanche section, as on real mountain roads. It gives the run a landmark and a moment of cover.
+- **The avalanche has its own blue warning** at the bottom of the screen. The brief lists only the rocket warning there, but the danger comes from behind and could not be seen otherwise.
+- **Rivals take their places by race order.** If the player is last with nobody in sight, the nearest ones wait a little. That way there is always somebody to catch.
+- **Braking is a small show**: heels in the snow, a wave of powder and a coarse scraping sound, so the button is never mistaken for a fault.
 - **The avalanche stays 45 to 55 metres behind the player**, however fast they are, because further back it could not be seen or felt.
 - **Every rival has its own place around the player** (some a little ahead, some behind) that slowly drifts, so somebody is nearly always within reach.
 - **Blue dye lines and red and blue safety nets** mark the road, as on a real downhill course. White snow against white snow was hard to read.

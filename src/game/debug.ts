@@ -13,7 +13,7 @@ import { save } from '../ui/save';
 
 export function install(game: Game, ui: Ui, link: HostLink, audio: AudioEngine, q: URLSearchParams): void {
   const hooks = { autopilot: q.get('auto') === '1', noIntro: q.get('intro') === '0', seed: q.has('seed') ? Number(q.get('seed')) : undefined, fixedLevel: (q.get('q') as Quality | null) ?? undefined, frame };
-  game.debug = hooks; const times = new Float32Array(180); let at = 0, lastText = 0, worst = 0;
+  game.debug = hooks; game.applyQuality(); const times = new Float32Array(180); let at = 0, lastText = 0, worst = 0;
   const box = document.createElement('div'); box.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:50;font:12px/1.35 ui-monospace,monospace;color:#dff;background:#000a;padding:6px 8px;border-radius:6px;pointer-events:auto;touch-action:manipulation';
   const cv = document.createElement('canvas'); cv.width = 180; cv.height = 44; const g = cv.getContext('2d')!, text = document.createElement('pre'); text.style.cssText = 'margin:2px 0 4px'; const row = document.createElement('div'); row.style.cssText = 'display:flex;flex-wrap:wrap;gap:3px;max-width:330px';
   const btn = (label: string, f: () => void): void => { const b = document.createElement('button'); b.textContent = label; b.style.cssText = 'font:11px monospace;padding:3px 5px;background:#134;color:#dff;border:1px solid #377;border-radius:4px'; b.addEventListener('click', e => { e.stopPropagation(); f(); }); row.append(b); };

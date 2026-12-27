@@ -67,12 +67,14 @@ vec3 mirror(vec2 uv, vec3 col, float m) {
     a = b; b *= 1.5;
   }
   if (!hit) return col;
-  for (int i = 0; i < 5; i++) { float k = (a + b) * 0.5; vec3 q = P + R * k; u = onScreen(q); if (-q.z > eye(u)) b = k; else a = k; }
+  for (int i = 0; i < 6; i++) { float k = (a + b) * 0.5; vec3 q = P + R * k; u = onScreen(q); if (-q.z > eye(u)) b = k; else a = k; }
+  // a line of sight that only slips past behind something thin (a wire, a pole's edge) is no reflection
+  vec3 e = P + R * b; u = onScreen(e); float miss = smoothstep(0.05 + 0.012 * b, 0.10 + 0.03 * b, -e.z - eye(u)); if (miss > 0.99) return col;
   // the ice is not a perfect mirror: its own pattern bends the picture, and it blurs with height
   float l = dot(col, vec3(0.3333)); u.x += (l - 0.4) * 0.006; float s = 0.0015 + 0.012 * clamp(b * 0.12, 0.0, 1.0);
   vec4 h = texture2D(tColor, u * uScale) * 0.4 + texture2D(tColor, clamp(u + vec2(s * 0.3, s), 0.0, 1.0) * uScale) * 0.3 + texture2D(tColor, clamp(u - vec2(s * 0.3, s), 0.0, 1.0) * uScale) * 0.3;
   float f = 0.46 + 0.50 * pow(1.0 - clamp(dot(-V, uGround), 0.0, 1.0), 3.0), rim = smoothstep(0.0, 0.08, u.x) * smoothstep(0.0, 0.08, 1.0 - u.x) * smoothstep(0.0, 0.06, 1.0 - u.y);
-  return mix(col, min(h.rgb, vec3(6.0)), m * f * rim * smoothstep(0.4, 0.9, h.a));
+  return mix(col, min(h.rgb, vec3(2.5)), m * f * rim * (1.0 - miss) * smoothstep(0.4, 0.9, h.a));
 }
 #endif
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233)) + uTime) * 43758.5453); }
