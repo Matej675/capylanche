@@ -62,6 +62,10 @@ Choices made without asking, because the brief says to choose what makes the gam
 - **The launcher follows the shot.** The barrel points along the flight path, forwards or backwards, so you can see where it goes.
 - **Music changes with the place.** Two extra layers over the same chords for ice and village. They share the bar lines of the race theme, so they never sound switched on.
 - **The nearest nine spectators per pose get real fur,** the rest a painted one. Costs under 60,000 triangles, only at the finish.
+- **The avalanche takes two seconds, not the race.** Being caught costs time but always ends with a burst back onto the road, near its middle.
+- **The third drift level comes after 2.5 s.** It was so late that many good drivers never saw it.
+- **Mine boards are built in the game, not in the model.** Ready-made straight wall pieces left gaps in every bend.
+- **Ice blocks beside the jumps are only for the eye.** They stand hardly above the snow and never stop a sled.
 
 ## Sources
 - **Kenney.nl refuses automated downloads**, so it is not used. See `BLOCKED.md`.

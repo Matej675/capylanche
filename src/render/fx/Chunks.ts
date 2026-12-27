@@ -37,7 +37,7 @@ void main() {
   else if (vK.x > 1.5) { alb *= 0.92 + 0.2 * vnoise(vL.xy * 5.0 + vK.y * 77.0); sky += 0.35; tr = 0.42; }
   else alb *= 0.75 + 0.5 * vnoise(vL.xy * 5.0 + vK.y * 77.0);
   vec3 col = alb * (uSun * (d + tr) + uAmb * sky) + uSun * sp * 0.35;
-  { float q = vnoise(vL.xy * 4.0 + vK.y * 20.0) * 0.6 + vnoise(vL.zy * 6.5 + vK.y * 31.0) * 0.4, ember = smoothstep(0.11, 0.0, abs(q - 0.5)); col += vec3(6.0, 1.25, 0.10) * vC.a * (ember * ember + 0.05); }
+  { float q = vnoise(vL.xy * 4.0 + vK.y * 20.0) * 0.6 + vnoise(vL.zy * 6.5 + vK.y * 31.0) * 0.4, side = 0.5 + 0.5 * dot(normalize(vL), vec3(sin(vK.y * 43.0), 0.3, cos(vK.y * 43.0))), crack = smoothstep(0.035, 0.0, abs(q - 0.5)) * smoothstep(0.35, 0.8, side), hot = smoothstep(0.62, 1.0, side * 0.75 + q * 0.5); col += vec3(6.0, 1.25, 0.10) * vC.a * (hot * hot * 0.9 + crack * 0.35 + 0.02); }   // charred stone, still red-hot on one side
   gl_FragColor = vec4(col, 1.0);
   ${FOG_APPLY}
 }`;
