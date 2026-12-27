@@ -258,7 +258,7 @@ export class Session {
     }
     else if (vdt > 0) this.gloom *= Math.exp(-0.8 * vdt);
     const sp = me.speed / SPEED.base, boost = clamp01(me.boostT / 0.3), racing = this.phase === 'race' && !me.busy;
-    this.fx.snowfall(race.mountain.weather * (1 - w.inside), 2.2, 1.2); this.fx.speedLines(racing ? clamp01((sp - 1.12) * 1.8) * 0.7 + (me.slipT > 0 ? me.slipT * 0.6 : 0) : 0, boost > 0.1);
+    this.fx.snowfall(race.mountain.weather * (1 - w.inside), 2.2, 1.2); this.fx.speedLines(racing ? clamp01((sp - 1.12) * 1.8) * 0.7 + (me.slipT > 0 ? me.slipT * 0.6 : 0) + (!me.grounded && me.airTime > 0.2 ? 0.5 * clamp01((me.airTime - 0.2) * 3) : 0) : 0, boost > 0.1);
     if (vdt > 0) for (const g of race.mountain.groomers) if (Math.hypot(g.x - cam.position.x, g.z - cam.position.z) < 210) this.fx.groomer(g.x, g.y, g.z, g.yaw, g.speed / GROOMER.speed, vdt);
     { const v = this.views[this.watch].pos; this.fx.hero.set(v.x, this.phase === 'intro' || this.podium ? -1e5 : v.y + 0.75, v.z); }
     this.fx.update(vdt, cam);
@@ -387,8 +387,8 @@ export class Session {
   }
 
   private use(e: Extract<SimEvent, { type: 'itemUse' }>, v: RacerView): void {
-    const A = this.d.audio, fx = this.fx, at = (n: Parameters<AudioEngine['playAt']>[0]): void => A.playAt(n, e.x, e.y + 1, e.z), s = v.s, dir = e.back ? -1 : 1, dx = Math.sin(s.yaw) * dir, dz = Math.cos(s.yaw) * dir;
-    v.used(e.item);
+    const A = this.d.audio, fx = this.fx, at = (n: Parameters<AudioEngine['playAt']>[0]): void => A.playAt(n, e.x, e.y + 1, e.z), s = v.s, dir = e.back ? -1 : 1, aim = s.speed > 4 ? Math.atan2(s.vx, s.vz) : s.yaw, dx = Math.sin(aim) * dir, dz = Math.cos(aim) * dir;   // shots go where the sled travels, not where its nose points in a drift
+    v.used(e.item, e.back);
     switch (e.item) {
       case 'rpg': at('rpgLaunch'); v.muzzle(_v); fx.muzzle(_v.x, _v.y, _v.z, dx, 0, dz); v.emptyTube(); if (s.isPlayer) this.camera.shake(0.45); break;
       case 'harpoon': at('harpoonFire'); v.emptyTube(); break;

@@ -207,7 +207,7 @@ export class Effects {
         else { emit(PRE.spray, (92 + 70 * wild) * c, 0.62, 0.2, 1.5 + 2.6 * wild, 0.5, 1.7 + 2.2 * wild); emit(PRE.grains, (20 + 26 * wild) * c, 0.6, 1, 4, 1.4, 3.8 + 2 * wild); }
         P.tint(1, 1, 1, 1, this.big); emit(PRE.mist, (drifting ? 10 : 13) * c, 0.42, 0.3, drifting ? 2 : 1.1, 0.4, 1.3);
       } else if (surf === 'ice') {
-        P.tint(ds[0], ds[1], ds[2]); emit(PRE.iceChip, (16 + 60 * wild) * c, 0.6, 1, 4 + 3 * wild, 1.2, 4); P.tint(0.9 * ds[0], ds[1], 1.1 * ds[2], lit ? 0.75 : 0.5, 0.5); emit(PRE.powder, (8 + 26 * wild) * c, 0.6, 1, 3, 0.4, 1.8);
+        P.tint(ds[0], ds[1], ds[2]); emit(PRE.iceChip, (16 + 60 * wild) * c, 0.6, 1, 4 + 3 * wild, 1.2, 4); P.tint(0.9 * ds[0], ds[1], 1.1 * ds[2], lit ? 1.1 : 0.8, 0.8); emit(PRE.spray, (26 + 64 * wild) * c, 0.6, 0.5, 3, 0.4, 1.8);
       } else if (surf === 'rock') {
         P.tint(); emit(PRE.grit, 44 * c, 0.55, 1, 4, 1, 4); emit(PRE.dust, 16 * c, 0.4, 0.5, 2, 0.4, 1.5); emit(PRE.spark, 70 * c, 0.6, 1, 5, 0.8, 4.5);
       } else if (surf === 'wood') {
@@ -215,6 +215,13 @@ export class Effects {
       } else if (surf === 'water') {
         P.tint(1, 1, 1, 1, this.big); emit(PRE.water, 44 * c, 0.6, 2, 5, 2, 5); emit(PRE.drops, 40 * c, 0.6, 2, 6, 2.5, 6);
       }
+      P.tint();
+    }
+
+    // --- in the air: loose snow trickles off the runners and blows away behind the sled
+    if (!s.grounded && !s.grind && go > 0 && surf !== 'water') for (let k = 0; k < 2; k++) {
+      const r = k ? s.runnerR : s.runnerL, put = (p: Parameters<Particles['spawn']>[0], rate: number, keep: number, up: number): void => { const n = this.count(rate * lod * go, dt); for (let j = 0; j < n; j++) { const u = rnd() * dt, w = rnd() * 1.3; P.spawn(p, r.x - s.vx * u - fx * w, r.y - s.vy * u + 0.03, r.z - s.vz * u - fz * w, s.vx * keep + rs(0.9), s.vy * keep + rs(up), s.vz * keep + rs(0.9)); } };
+      const pc = P.pc; P.pc = -1e6; P.tint(1, 1, 1, 0.9, 0.75); put(PRE.spray, 46, 0.72, 0.6); P.tint(); put(PRE.grains, 34, 0.78, 0.8); P.tint(1, 1, 1, 0.8, 0.7); put(PRE.mist, 9, 0.6, 0.3); P.pc = pc;
       P.tint();
     }
 
@@ -345,7 +352,7 @@ export class Effects {
     const P = this.particles, c = this.c0; this.carry(x, y, z, 0.9, c); this.planeFrom(x, y, z);
     P.spawn(PRE.muzzle, x + dx * 0.9, y + dy * 0.9, z + dz * 0.9, c.x, c.y, c.z); P.tint(6, 3.4, 1.3, 1, 1.7); P.spawn(PRE.glow, x + dx * 0.6, y, z + dz * 0.6, c.x, c.y, c.z); P.tint();
     // back-blast of the launcher
-    for (let k = this.many(7); k > 0; k--) { const v = rr(6, 20), g = rr(1.5, 1.9), a = k % 2 ? 1 : -1; P.tint(g, g, g, 0.34, 0.62, 0.45); P.spawn(PRE.smokeTrail, x - dx * 1.6 + dz * a * 0.5, y - 0.5, z - dz * 1.6 - dx * a * 0.5, c.x * 0.25 - dx * v + dz * a * rr(2, 7), c.y * 0.4 - rr(0, 2), c.z * 0.25 - dz * v - dx * a * rr(2, 7)); }
+    for (let k = this.many(22); k > 0; k--) { const v = rr(3, 24), g = rr(1.5, 1.9), a = k % 2 ? 1 : -1; P.tint(g, g, g, 0.22, rr(0.28, 0.6), 0.5); P.spawn(PRE.smokeTrail, x - dx * 1.6 + dz * a * 0.5, y - 0.5, z - dz * 1.6 - dx * a * 0.5, c.x * 0.25 - dx * v + dz * a * rr(2, 7), c.y * 0.4 - rr(0, 2), c.z * 0.25 - dz * v - dx * a * rr(2, 7)); }
     for (let k = this.many(4); k > 0; k--) { P.tint(1.4, 1.4, 1.4, 0.45, 0.55, 0.45); P.spawn(PRE.smokeTrail, x + dx * 1.4, y + 0.2, z + dz * 1.4, c.x + dx * rr(4, 12) + rs(1.2), c.y + rr(1, 3), c.z + dz * rr(4, 12) + rs(1.2)); }
     P.tint();
     for (let k = this.many(16); k > 0; k--) P.spawn(PRE.spark, x - dx * 0.7, y, z - dz * 0.7, c.x * 0.8 - dx * rr(2, 12) + rs(3), rs(3), c.z * 0.8 - dz * rr(2, 12) + rs(3)); this.lightUp(x, y + 0.5, z, 1, 0.6, 0.25, 90, 0.16);

@@ -45,13 +45,13 @@ export class Structures {
         }
         const up = (s: number, d: number): number => ceilingAt(r, s, d, a, b, look === 'cave');
         if (look === 'cave') {
-          for (let s = a + 4; s < b - 3; s += 9) { const sd = rng.sign(), hw = r.at(r.hw, s); put(rng.chance(0.5) ? 'cave_crystal_a' : 'cave_crystal_b', P(r, s, sd * (hw + 1.0), -0.15), rng.range(0, 6), rng.range(0.6, 1.25), 0); this.glows.push({ p: P(r, s, sd * hw, 1.2), r: 0.1, g: 0.5, b: 0.85 }); }
+          for (let s = a + 4; s < b - 3; s += 9) { const sd = rng.sign(), hw = r.at(r.hw, s); put(rng.chance(0.5) ? 'cave_crystal_a' : 'cave_crystal_b', P(r, s, sd * (hw + 1.0), -0.15), rng.range(0, 6), rng.range(0.6, 1.25), 0); this.glows.push({ p: P(r, s, sd * hw, 1.2), r: 0.06, g: 0.62, b: 1.15 }); }
           // icicles in groups, rooted in the ceiling
           for (let s = a + 6; s < b - 4; s += rng.range(4, 9)) for (let k = 1 + rng.int(3); k > 0; k--) { const hw = r.at(r.hw, s), q = s + rng.range(-1.2, 1.2), d = rng.range(-1, 1) * hw * 0.95, sc = rng.range(0.4, 0.95); put(rng.chance(0.5) ? 'icicles_a' : 'icicles_b', P(r, q, d, Math.min(up(q, d - 0.7), up(q, d), up(q, d + 0.7)) + 0.12 * sc), rng.range(0, 6), sc); }
           // a fringe of icicles hides the edge of both mouths
           for (const s of [a + 0.4, b - 0.4]) for (let d = -r.at(r.hw, s) * 0.95; d <= r.at(r.hw, s) * 0.95; d += rng.range(1.1, 1.7)) { const h = Math.min(up(s, d - 0.6), up(s, d + 0.6)); if (h > 2.6) put(rng.chance(0.5) ? 'icicles_a' : 'icicles_b', P(r, s, d, h + 0.18), r.at(r.yaw, s) + (rng.chance(0.5) ? 0 : Math.PI) + rng.range(-0.3, 0.3), rng.range(0.3, 0.62)); }
           // lanterns on the outside of the bends, so that the way ahead can be read from afar
-          for (let s = a + 10, k = 0; s < b - 4; s += 19, k++) { const bend = r.at(r.k, s), side = Math.abs(bend) > 0.006 ? Math.sign(bend) : k % 2 ? 1 : -1, hw = r.at(r.hw, s), d = -side * hw * 0.72, p = P(r, s, d, up(s, d) + 0.05); put('mine_lamp', p, 0, 1.15); this.glows.push({ p: p.clone().setY(p.y - 1.1), r: 2.5, g: 1.5, b: 0.75 }); }
+          for (let s = a + 10, k = 0; s < b - 4; s += 19, k++) { const bend = r.at(r.k, s), side = Math.abs(bend) > 0.006 ? Math.sign(bend) : k % 2 ? 1 : -1, hw = r.at(r.hw, s), d = -side * hw * 0.72, p = P(r, s, d, up(s, d) + 0.05); put('mine_lamp', p, 0, 1.15); this.glows.push({ p: p.clone().setY(p.y - 1.1), r: 4.6, g: 2.5, b: 1.05 }); }
         } else {
           for (let s = a + 5; s < b - 2; s += 8) { put('mine_frame', P(r, s, 0, 0), r.at(r.yaw, s), Math.max(1, (r.at(r.hw, s) * 2 + 0.6) / 7)); }
           for (let s = a + 9, k = 0; s < b - 3; s += 16, k++) { const d = k % 2 ? 1.6 : -1.6, p = P(r, s, d, up(s, d) + 0.05); put('mine_lamp', p, 0, 1.1); this.glows.push({ p: p.clone().setY(p.y - 1), r: 4.2, g: 2.0, b: 0.7 }); }

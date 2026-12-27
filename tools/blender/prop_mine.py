@@ -17,11 +17,17 @@ def frame_set(z, lod, r=.24, sag=0., snow=False, seed=0, W=7., H=5.):
     return g
 def mine_frame(lod):
     """Tunnel support, clear opening 7 x 5 m, 0.6 m deep, with lagging boards that run on to the next frame."""
-    reseed(60); g = frame_set(0, lod, .25); r = np.random.default_rng(60); L = 7.4
-    for i in range(6 if lod == 0 else 4):
-        n = 6 if lod == 0 else 4; x = -3.7 + 7.4 * (i + .5) / n; g.add(box(7.4 / n * r.uniform(.42, .60), .06, L * r.uniform(.88, 1.02), .01 if lod == 0 else 0, 'timber', np.array(OLD2) * r.uniform(.7, 1.15), 2).move(x, 5.60 + r.uniform(-.01, .03), r.uniform(-.1, .1)))
+    reseed(60); g = frame_set(0, lod, .25); r = np.random.default_rng(60); L = 8.9
+    # frames stand 8 m apart: the boards meet halfway, and a slim post with a cross pole covers the joints
+    n = 9 if lod == 0 else 5
+    for i in range(n):
+        x = -3.95 + 7.9 * (i + .5) / n; g.add(box(7.9 / n * r.uniform(.86, .97), .07, L, .01 if lod == 0 else 0, 'timber', np.array(OLD2) * r.uniform(.62, 1.1), 2).move(x, 5.60 + r.uniform(-.015, .03), 0))
+    n = 6 if lod == 0 else 3
     for s in (-1, 1):
-        for i in range(5 if lod == 0 else 3): n = 5 if lod == 0 else 3; g.add(box(.06, .5 * r.uniform(.6, .9), L * r.uniform(.88, 1.02), .01 if lod == 0 else 0, 'timber', np.array(OLD2) * r.uniform(.7, 1.15), 2).move(s * (4.05 + .02 * i), .75 + i * 4.3 / n, r.uniform(-.1, .1)))
+        for i in range(n): g.add(box(.07, 3.0 / n * r.uniform(.88, .98), L, .01 if lod == 0 else 0, 'timber', np.array(OLD2) * r.uniform(.62, 1.1), 2).move(s * (4.02 + r.uniform(0, .035)), .16 + (i + .5) * 3.0 / n, 0))
+        for i in range(2): g.add(box(.07, .34 * r.uniform(.8, 1.1), L, .01 if lod == 0 else 0, 'timber', np.array(OLD2) * r.uniform(.62, 1.1), 2).move(s * 4.03, 3.75 + i * .95, 0))
+        g.add(tube([(s * 3.88, -.3, 4.), (s * 3.90, 2.6, 4.), (s * 3.88, 5.50, 4.)], .115, 7 if lod == 0 else 5, 'timber', np.array(OLD2) * r.uniform(.8, 1.0), vscale=1.2))
+    g.add(tube([(-4.0, 5.47, 4.), (0, 5.45, 4.), (4.0, 5.47, 4.)], .105, 7 if lod == 0 else 5, 'timber', np.array(OLD2) * .9, vscale=1.2))
     if lod == 0:
         for s in (-1, 1):
             for y in (4.95, 5.25): g.add(tube([(s * 3.72 + .27 * math.sin(a), y, .27 * math.cos(a)) for a in np.linspace(0, 2 * np.pi, 9)], .028, 4, 'rope', (.8, .75, .7), vscale=2.4))
@@ -61,7 +67,7 @@ def rail(lod):
         for i in range(n):
             a, b = pr[i], pr[(i + 1) % n]; 
             if a[1] < .001 and b[1] < .001: continue
-            nn = nz(np.array([b[1] - a[1], -(b[0] - a[0]), 0.])); top = a[1] > .14 and b[1] > .14; x0 = s * GAUGE / 2; P = [[x0 + a[0], .09 + a[1], -L / 2], [x0 + b[0], .09 + b[1], -L / 2], [x0 + b[0], .09 + b[1], L / 2], [x0 + a[0], .09 + a[1], L / 2]]; q = Geo(P, [[0, 2, 1], [0, 3, 2]], np.tile(nn, (4, 1)), [[a[1] * 2, 0], [b[1] * 2, 0], [b[1] * 2, 1.5], [a[1] * 2, 1.5]], layer='metal' if top else 'rust', color=(.75, .76, .78) if top else c, flags=FLAG_METAL, snow=0 if top else .5); f = q.fn(); q.F = q.F if (f @ nn)[0] > 0 else q.F[:, ::-1]; g.add(q)
+            nn = nz(np.array([b[1] - a[1], -(b[0] - a[0]), 0.])); top = a[1] > .14 and b[1] > .14; x0 = s * GAUGE / 2; P = [[x0 + a[0], .09 + a[1], -L / 2], [x0 + b[0], .09 + b[1], -L / 2], [x0 + b[0], .09 + b[1], L / 2], [x0 + a[0], .09 + a[1], L / 2]]; q = Geo(P, [[0, 2, 1], [0, 3, 2]], np.tile(nn, (4, 1)), [[a[1] * 2, 0], [b[1] * 2, 0], [b[1] * 2, 1.5], [a[1] * 2, 1.5]], layer='metal' if top else 'rust', color=(.17, .165, .165) if top else c, flags=FLAG_METAL, snow=0 if top else .5); f = q.fn(); q.F = q.F if (f @ nn)[0] > 0 else q.F[:, ::-1]; g.add(q)
     for i in range(5):
         z = -L / 2 + .3 + i * .6; g.add(box(1.9 + r.uniform(-.1, .1), .13, .22, .02 if lod == 0 else 0, 'timber', np.array(OLD2) * r.uniform(.8, 1.2), 0, jitter=.01 if lod == 0 else 0).ry(r.uniform(-.03, .03)).move(r.uniform(-.03, .03), .03, z))
         if lod == 0: [g.add(box(.17, .02, .15, 0, 'rust').move(s * GAUGE / 2, .10, z), box(.035, .035, .05, 0, 'rust').move(s * GAUGE / 2 + e * .07, .12, z)) for s in (-1, 1) for e in (-1, 1)]

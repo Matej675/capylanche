@@ -97,6 +97,9 @@ export class CapybaraView {
     this.hasL = !!left; this.hasR = !!right; if (left) this.gL.copy(left).multiplyScalar(1 / this.scale); if (right) this.gR.copy(right).multiplyScalar(1 / this.scale);
   }
 
+  /** Where a wrist is now, in world space (after update). */
+  wrist(left: boolean, out: THREE.Vector3): THREE.Vector3 { return (left ? this.rig.b.handL : this.rig.b.handR).getWorldPosition(out); }
+
   /** Snow on the coat 0..1. */
   setSnow(k: number): void { this.fur.uSnow.value = k; this.wear.setSnow(k); }
 

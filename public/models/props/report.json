@@ -317,18 +317,18 @@
 ],
 "sign_arrow_left": [
 {
-"solid": 584
+"solid": 524
 },
 {
-"solid": 361
+"solid": 340
 }
 ],
 "sign_arrow_right": [
 {
-"solid": 584
+"solid": 524
 },
 {
-"solid": 361
+"solid": 340
 }
 ],
 "sign_jump": [
@@ -439,10 +439,10 @@
 ],
 "mine_frame": [
 {
-"solid": 1352
+"solid": 1832
 },
 {
-"solid": 234
+"solid": 354
 }
 ],
 "rail_segment": [

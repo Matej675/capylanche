@@ -171,6 +171,9 @@ export function groundMaterial(tx: GroundTextures, look: GroundLook, sunDir: THR
           float fr = clamp(frost * 0.62, 0.0, 1.0);
           if (hang) { float x_ = p.x * 2.6; frost = 0.0; fr = smoothstep(0.55, 0.85, i1.y + col_ * 0.3) * 0.5; ic *= 0.55 + 0.75 * smoothstep(0.25, 0.75, col_); ic += vec3(0.30, 0.46, 0.55) * pow(0.5 + 0.5 * sin(x_ + 2.0 * sin(x_ * 0.37)), 5.0) * 0.5; }
           ic = mix(ic, cSnow * 0.9, fr);
+          #if defined(INSIDE) && !defined(ROAD)
+          fr *= 0.55; vec3 in2 = texture2D(tIceN, mat2(0.6, -0.8, 0.8, 0.6) * p * 0.37).xyz; in1.xy = in1.xy * 1.9 - 0.45 + (in2.xy - 0.5) * 1.5;   // clear, wavy ice: melt water has carved shallow cups into it
+          #endif
           vec3 inr = bend(N, (in1.xy - 0.5) * 0.5 + (sC.xy - 0.5) * 0.25 + (sA.xy - 0.5) * 0.9 * fr);
           float k = iceW * mix(1.0, edge, 0.7);
           alb = mix(alb, ic, k); nrm = normalize(mix(nrm, inr, k)); rough = mix(rough, mix(0.085, 0.55, fr), k); snowy *= 1.0 - k * (1.0 - fr); gIce = k * (1.0 - fr);

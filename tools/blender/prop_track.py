@@ -140,14 +140,14 @@ def sign(kind, lod):
     reseed(30 + len(kind)); g = Geo(); 
     if kind in ('left', 'right'):
         s = 1 if kind == 'right' else -1; W, H = 2.5, 1.12
-        for x in (-.72, .72): g.add(post((x, -.5, -.10), (x, 2.75, -.10), .085, lod, TIM, True, int(x * 5) + 8))
+        for x in (-.72, .72): g.add(post((x, -2.4, -.10), (x, 2.75, -.10), .085, lod, TIM, True, int(x * 5) + 8))
         b = np.array([(-W / 2, -H / 2), (W * .30, -H / 2), (W / 2 + .12, 0), (W * .30, H / 2), (-W / 2, H / 2), (-W / 2 + .26, 0)]) * [s, 1]; Y = 2.05; back = shape(b * 1.0, .10, 'cedar', (.78, .58, .42), bevel=.02 if lod == 0 else 0); fr = shape(b * [.93, .86], .135, 'paint', SRED, back=False, bevel=.012 if lod == 0 else 0); g.add(back.move(0, Y, 0), fr.move(0, Y, 0))
         for i in (-1, 0, 1):
             c = np.array([(-.30, -.36), (-.02, -.36), (.30, 0), (-.02, .36), (-.30, .36), (.02, 0)]) * [s, 1] + [s * (i * .62 - .02), 0]; g.add(tris_flat(c, WHT, .165).move(0, Y, 0))
         top = b[np.argsort(b[:, 1])[-2:]]; x0, x1 = sorted((top[0][0], top[1][0])); g.add(snow_pillow(x1 - x0 + .02, .24, .19, 3, 12 if lod == 0 else 5, 6).move((x0 + x1) / 2, Y + H / 2 - .015, .03))
     else:
         col, sh, items = pictogram(kind); S = 1.5; Y = 2.15; 
-        for x in ((-.42, .42) if sh == 'square' else (0,)): g.add(post((x, -.5, -.09), (x, 2.95 if sh == 'square' else 2.4, -.09), .075 if sh == 'square' else .10, lod, TIM, sh == 'square', int(x * 5) + 8))
+        for x in ((-.42, .42) if sh == 'square' else (0,)): g.add(post((x, -1.8, -.09), (x, 2.95 if sh == 'square' else 2.4, -.09), .075 if sh == 'square' else .10, lod, TIM, sh == 'square', int(x * 5) + 8))
         ol = roundrect(S, S, .14, 4 if lod == 0 else 1); 
         if sh == 'diamond': ol = ol @ rotZ(np.pi / 4)[:2, :2].T
         g.add(shape(ol, .10, 'cedar', (.78, .58, .42), bevel=.02 if lod == 0 else 0).move(0, Y, 0), shape(ol * .92, .13, 'paint', col, back=False, bevel=.012 if lod == 0 else 0).move(0, Y, 0))
@@ -156,7 +156,9 @@ def sign(kind, lod):
         if sh == 'square': g.add(snow_pillow(S - .06, .25, .20, 5, 9 if lod == 0 else 5, 6).move(0, Y + S / 2 - .015, .02))
         else:
             q = snow_field([shape(ol, .16, 'cedar')], .05, .16, .12, .4, target=90 if lod == 0 else 30, sink=.01, jump=.2, minarea=.001, smooth=.8); q.move(0, Y, -.01); g.add(q)
-    g.add(mound(.95 if kind in ('left', 'right') else .75, .55, .26, 3, 12 if lod == 0 else 7, 3 if lod == 0 else 2)); return finish(g, dist=1.)
+    # two posts often stand on a slope: long enough to reach the ground on both sides, and no heap of snow that would hang in the air there
+    if kind not in ('left', 'right'): g.add(mound(.75, .55, .26, 3, 12 if lod == 0 else 7, 3 if lod == 0 else 2))
+    return finish(g, dist=1.)
 # ---------------------------------------------------------------- ski lift
 def lift_tower(lod):
     """Steel mast 11 m, cross arm with sheave trains. Cable passes along Z at x = +-2.4, y = 11.05."""

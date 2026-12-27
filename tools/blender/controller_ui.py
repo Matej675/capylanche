@@ -1,6 +1,7 @@
 """UI textures in the controller's materials: 9-slice panels and buttons for the tablet menus, plus the phone's backdrop
 and "turn your phone" picture. Usage: python controller_ui.py [part ...]   (RES=0.5 SAMPLES=32 for a preview)
 Here 1 unit = 100 px."""
+from clean_shadow import clean
 import sys, os
 sys.path.insert(0, os.path.dirname(__file__))
 from controller_kit import *
@@ -38,6 +39,7 @@ def frame(w, h, margin=0.0, res=None):
 
 def done(name, w, h, folder=UI, q=88, fade=0.0):
     a = render(name, w, h)
+    if name.startswith(('button_', 'board_', 'sign', 'snow_cap')): a = clean(a)
     if fade: a = fade_border(a, fade)
     if SCALE == 1: save_webp(a, f'{folder}/{name}.webp', q)
 

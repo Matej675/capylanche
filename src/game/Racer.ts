@@ -34,7 +34,7 @@ export class RacerView {
   private readonly up = new THREE.Vector3(0, 1, 0);
   private roll = 0; private pitch = 0; private bounce = 0; private boosters = 0; private brake = 0; private drift = 0; private airK = 0; private aim = 0; private tuck = 0; private duck = 0; private look = 0; private angry = 0;
   private readonly throwA = new Act(0.55); private readonly sipA = new Act(1.25); private readonly hornA = new Act(1.5); private readonly waveA = new Act(1.7);
-  private heldId = ''; private held: THREE.Object3D | null = null; private useT = 0;
+  private heldId = ''; private held: THREE.Object3D | null = null; private useT = 0; private back = false; private swing = 0;
   private readonly shield: THREE.Object3D; private shieldK = 0;
   private readonly mark: THREE.Sprite;
   warned = false; ended = 0; flip = 0;
@@ -59,8 +59,8 @@ export class RacerView {
 
   // ---- reactions to simulation events
   landed(impact: number): void { this.bounce = Math.max(this.bounce, clamp(impact / 14, 0.15, 1)); }
-  used(item: ItemId): void {
-    this.useT = 0.45;
+  used(item: ItemId, back = false): void {
+    this.useT = 0.45; this.back = back; if (this.held && this.heldId === item && HELD[item]?.at === 'shoulder') this.barrel(1);
     if (item === 'grenade' || item === 'yuzu' && this.s.shieldT <= 0) this.throwA.start();
     else if (item === 'mate') this.sipA.start(); else if (item === 'yeti') this.hornA.start();
   }
@@ -101,6 +101,7 @@ export class RacerView {
     if (this.useT > 0) this.useT -= dt;
     this.hold(held && (this.useT <= 0 || held.at === 'shoulder') ? held : this.sipA.t >= 0 ? HELD.mate! : this.hornA.t >= 0 ? HELD.yeti! : this.useT > 0 && this.heldId && HELD[this.heldId as ItemId]?.at === 'shoulder' ? HELD[this.heldId as ItemId]! : null);
     this.aim += ((this.held && (this.heldId === 'rpg' || this.heldId === 'harpoon') ? 1 : 0) - this.aim) * k(12);
+    if (this.held && this.heldId && HELD[this.heldId as ItemId]?.at === 'shoulder') this.barrel(k(14)); else { this.swing = 0; }
     this.tuck += ((s.boostT > 0 && !s.busy ? 1 : 0) - this.tuck) * k(9); this.duck += ((this.warned ? 1 : 0) - this.duck) * k(10);
     // look at whoever drives alongside, otherwise into the turn
     let want = -(s.steer * 0.45 + this.drift * 0.5), glare = 0; const foe = race.rivalryOf(s.index);
@@ -128,8 +129,13 @@ export class RacerView {
 
   private hold(h: { model: ItemModelId; at: 'shoulder' | 'paw' } | null): void {
     const id = h ? (Object.keys(HELD) as ItemId[]).find(i => HELD[i] === h)! : ''; if (id === this.heldId) return;
-    this.held?.removeFromParent(); this.held = null; this.heldId = id;
+    this.held?.removeFromParent(); this.held = null; this.heldId = id; this.swing = 0;
     if (h) { this.held = makeItem(h.model, this.s.isPlayer ? 0 : 1); (h.at === 'shoulder' ? this.capy.shoulderMount : this.capy.rightPaw).add(this.held); if (h.at === 'paw' && h.model === 'grenade') this.held.scale.setScalar(1); }
+  }
+  /** The tube on the shoulder points where the shot goes: along the way the sled travels, not along its nose in a drift, and to the rear for a shot backwards. */
+  private barrel(k: number): void {
+    const s = this.s, slip = s.speed > 4 ? clamp(wrapPi(Math.atan2(s.vx, s.vz) - this.yaw), -0.75, 0.75) : 0, want = this.back && this.useT > 0 ? Math.PI : slip - clamp(this.look * 0.35, -0.35, 0.35) * this.aim;
+    this.swing += wrapPi(want - this.swing) * k; if (this.held) this.held.rotation.y = this.swing;
   }
   /** The tube is empty after the shot. */
   emptyTube(): void { const o = this.held?.getObjectByName('loaded'); if (o) o.visible = false; }

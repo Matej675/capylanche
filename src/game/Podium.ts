@@ -53,9 +53,10 @@ export class Podium {
       q.p.celebrate = q.place <= 3 ? 1 : 0.35 + 0.35 * Math.sin(q.t * 1.5); q.p.wave = q.place > 3 ? Math.max(0, Math.sin(q.t * 0.9 + q.place * 1.9)) : q.place === 3 ? clamp01(1.6 * Math.sin(q.t * 0.8 + 1.4)) : 0;
       // heads half turned: the eyes of a capybara sit on the sides, straight from the front they are hardly seen
       q.p.lookYaw = q.place > 3 ? 0.34 * Math.sin(q.t * 0.6 + q.place * 2.3) : [0.42 * Math.max(-1, Math.min(1, 1.8 * Math.sin(q.t * 0.55 + 0.9))), -0.46, 0.46][q.place - 1] + Math.sin(q.t * 0.5) * 0.1; q.p.lookPitch = q.place > 3 ? 0.2 : 0.1; q.p.sad = q.place === 8 ? 0.8 : 0; if (q.place === 8) { q.p.celebrate = 0; q.p.wave = 0; }
-      // the cup goes up and down in front of the winner's chest, both paws on it
-      if (q.place === 1) { const up = 0.5 + 0.5 * Math.sin(q.t * 3.6), w = 0.06 * Math.sin(q.t * 1.8), c = this.cup; c.position.set(w, 0.60 + 0.09 * up, 0.555); c.rotation.set(-0.12 + 0.1 * up, 0.25 * Math.sin(q.t * 0.9), -w * 2); this.hl.set(w + 0.235, 0.66 + 0.09 * up, 0.56); this.hr.set(w - 0.235, 0.66 + 0.09 * up, 0.56); q.v.setHands(this.hl, this.hr); }
+      // the winner holds the cup from below with both paws and lifts it a little. It sits where the paws really are, whatever build the winner has
+      if (q.place === 1) { const up = 0.5 + 0.5 * Math.sin(q.t * 3.6), w = 0.05 * Math.sin(q.t * 1.8), y = 0.60 + 0.08 * up; this.hl.set(w + 0.120, y, 0.52); this.hr.set(w - 0.120, y, 0.52); q.v.setHands(this.hl, this.hr); }
       q.v.update(dt, q.p);
+      if (q.place === 1) { const c = this.cup; q.o.updateMatrixWorld(true); q.o.worldToLocal(q.v.wrist(true, this.hl)); q.o.worldToLocal(q.v.wrist(false, this.hr)); c.position.set((this.hl.x + this.hr.x) / 2, (this.hl.y + this.hr.y) / 2 + 0.05, (this.hl.z + this.hr.z) / 2 + 0.062); c.rotation.set(-0.06, 0.2 * Math.sin(q.t * 0.9), Math.atan2(this.hl.y - this.hr.y, this.hl.x - this.hr.x)); }
     }
     for (const s of this.sleds) s.update(dt, { speed: 0, steer: 0, drift: 0, air: 0, bounce: 0, boosters: 0, time });
     this.fireworks(dt); this.party -= dt; if (this.party <= 0) { this.party = 1.6; for (const a of [-6.6, 6.6]) this.fx.confetti(r.position.x + Math.cos(yaw) * a + Math.sin(yaw) * 1.5, r.position.y + 0.8, r.position.z - Math.sin(yaw) * a + Math.cos(yaw) * 1.5, -Math.sign(a) * Math.cos(yaw), Math.sign(a) * Math.sin(yaw)); }
