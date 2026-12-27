@@ -19,7 +19,7 @@ function paint(): THREE.CanvasTexture {
 export function rampPaint(track: Track): THREE.Mesh | null {
   const pos: number[] = [], nor: number[] = [], uv: number[] = [], idx: number[] = [], col: number[] = [], p = { s: 0, d: 0 };
   const add = (r: Route, s0: number, s1: number, a: number, b: number, ice: boolean): void => {
-    const nx = 8, ns = Math.max(6, Math.round((s1 - s0) / 1)), base = pos.length / 3, y: number[] = [];
+    const nx = 6, ns = Math.max(6, Math.round((s1 - s0) / 1.5)), base = pos.length / 3, y: number[] = [];
     for (let j = 0; j <= ns; j++) for (let i = 0; i <= nx; i++) {
       const s = s0 + (s1 - 0.03 - s0) * j / ns, d = a + (b - a) * i / nx, x = r.at(r.x, s) - r.at(r.fz, s) * d, z = r.at(r.z, s) + r.at(r.fx, s) * d; p.s = s; p.d = d;
       const h = track.ground(r, x, z, p); y.push(h); pos.push(x, (h === -Infinity ? r.at(r.y, s) : h) + 0.05, z); nor.push(0, 1, 0); uv.push(i / nx, j / ns); if (ice) col.push(0.75, 1.0, 1.1, 0.34); else col.push(1, 1, 1, 1);

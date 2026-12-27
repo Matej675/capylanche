@@ -5,6 +5,7 @@ import { STEP, type Route, type Track } from '../../sim/track';
 import type { SurfaceId } from '../../tuning';
 import type { Terrain } from './terrain';
 
+const SHADE_MAT = new THREE.MeshBasicMaterial();
 const OUTER = 15;               // how far the fine road mesh reaches beyond the road edge
 
 function weights(surf: SurfaceId): [number, number, number, number] {
@@ -83,6 +84,15 @@ export function roadMeshes(track: Track, terrain: Terrain, r: Route, material: T
     if (!idx.length) continue;
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('aW', new THREE.BufferAttribute(w, 4)); g.setAttribute('aRoad', new THREE.BufferAttribute(rd, 3)); g.setIndex(idx); g.computeBoundingSphere();
     const m = new THREE.Mesh(g, material); m.receiveShadow = true; m.matrixAutoUpdate = false; m.name = `road:${r.id}:${Math.round(rows[a])}`; out.push(m);
+    // its shadow comes from a coarser copy: every second row, fewer columns on the road itself, a little lower so it never darkens its own snow
+    if (!tunnel && idx.length > 600) {
+      const cs: number[] = []; for (let c = 0; c < cols; c++) if (c < half || c >= half + road.length || (c - half) % 5 === 0) cs.push(c);
+      const ri: number[] = []; for (let i = 0; i < n; i++) if (i === 0 || i === n - 1 || i % 2 === 0 || cuts.some(q => Math.abs(q - rows[a + i]) < 0.1)) ri.push(i);
+      const sp = new Float32Array(ri.length * cs.length * 3), si: number[] = []; ri.forEach((i, y) => cs.forEach((c, x) => { const o = (y * cs.length + x) * 3, q = (i * cols + c) * 3; sp[o] = pos[q]; sp[o + 1] = pos[q + 1] - 0.12; sp[o + 2] = pos[q + 2]; }));
+      for (let y = 0; y < ri.length - 1; y++) { const at = (rows[a + ri[y]] + rows[a + ri[y + 1]]) / 2; if (r.gaps.some(q => q.kind !== 'lake' && at > q.s0 && at < q.s1)) continue; for (let x = 0; x < cs.length - 1; x++) { const q = y * cs.length + x, w2 = q + cs.length; si.push(q, q + 1, w2, q + 1, w2 + 1, w2); } }
+      const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(sp, 3)); sg.setIndex(si); sg.computeBoundingSphere();
+      const sm = new THREE.Mesh(sg, SHADE_MAT); sm.matrixAutoUpdate = false; sm.name = `roadShade:${r.id}`; sm.userData.shade = true; m.userData.coarse = true; out.push(sm);
+    }
   }
   return out;
 }

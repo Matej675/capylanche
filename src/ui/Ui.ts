@@ -293,7 +293,7 @@ export class Ui implements UiApi {
     if (summary.config.mode === 'tutorial') return;
     this.phase = 'podium';
     this.closeOverlay();
-    this.hudView.hide();
+    this.hudView.hide(true);
     this.link.setState({ screen: 'menu', item: null, itemReady: false });
     this.go(new PodiumScreen(this, summary));
   }

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { shadeOnly } from '../shadows';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { impostorDims, propDepthMaterial, propMaterial, propUniforms, setPropTextures, LAYERS, type MatKey, type PropTextures } from './propMaterials';
 
@@ -106,8 +107,8 @@ class Batch {
       const g = new THREE.InstancedBufferGeometry(); g.index = p.geo.index; for (const k in p.geo.attributes) g.setAttribute(k, p.geo.attributes[k]!); g.setAttribute('iA', a); g.setAttribute('iB', b); g.instanceCount = 0;
       const m = new THREE.Mesh(g, propMaterial({ key: p.key, inst: true })); m.name = label; m.frustumCulled = false; m.matrixAutoUpdate = false; m.visible = false; m.receiveShadow = receive; m.castShadow = shadowOnly;
       if (shadowOnly) {
-        // Drawn into the shadow map only: the colour pass sees zero instances.
-        m.customDepthMaterial = propDepthMaterial(p.key, true); m.onBeforeShadow = () => { g.instanceCount = this.n; }; m.onBeforeRender = () => { g.instanceCount = 0; };
+        // Drawn into the sharp shadow map only: the camera does not see this layer.
+        m.customDepthMaterial = propDepthMaterial(p.key, true); shadeOnly(m, true, false);
       }
       root.add(m); this.geos.push(g); this.meshes.push(m);
     }
@@ -147,7 +148,7 @@ export class PropField {
     defs.forEach((d, k) => {
       const n = counts[k]!; const size = Math.hypot(d.radius, d.height * .5); const imp = d.impostor >= 0 && quad ? d.impostor : -1; if (imp >= 0) trees += n;
       const near = Math.min(n, 1200); const tree = d.impostor >= 0 || d.extra.impostor === true;
-      const cull = tree ? 1100 : (d.name === 'fence' ? 165 : d.name === 'chalet' ? 360 : d.extra.cull as number | undefined) ?? Math.min(1100, 55 + size * 75); const d0 = tree ? 26 + d.height * 1.7 : (size > 6 ? 9 + size * 2.5 : 14 + size * 5.5);
+      const cull = tree ? 1100 : (d.name === 'fence' ? 135 : d.name === 'chalet' ? 360 : d.extra.cull as number | undefined) ?? Math.min(1100, 55 + size * 75); const d0 = tree ? 26 + d.height * 1.7 : (size > 6 ? 9 + size * 2.5 : 14 + size * 5.5);
       const lods = d.lods.map((p, l) => new Batch(l === 0 ? near : n, p, this.object, false, l === 0 || !tree, `${d.name}.${l}`));
       const sp = d.lods[Math.min(1, d.lods.length - 1)]!.filter((p) => p.key !== 'water');
       this.kinds.push({ def: d, lods, shadow: this.hasShadow && d.extra.noShadow !== true ? new Batch(Math.min(n, 900), sp, this.object, true, false, `${d.name}.shadow`) : null, imp: null, impRow: imp, d0, d1: tree ? 58 + d.height * 4.2 : Infinity, cull, size });

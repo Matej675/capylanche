@@ -71,7 +71,7 @@ export class Hud {
     this.lane.replaceChildren(this.slide);
     this.heads.clear();
     this.s = { place: 0, item: null, spin: false, armed: false, count: -1, final: false, banner: '', boost: false, warn: false, kind: '', av: -1, none: false };
-    this.el.className = `hud ${cfg.mode}`;
+    this.el.className = `hud ${cfg.mode}`; this.el.style.transition = '';
     this.itemBox.className = 'item';
     for (const p of this.pics.values()) p.classList.remove('on');
     this.big.className = 'big';
@@ -81,7 +81,8 @@ export class Hud {
     this.delta.textContent = '';
     this.on = false;
   }
-  hide(): void { this.on = false; this.el.classList.remove('on'); }
+  /** now = without the short fade, for hard picture cuts */
+  hide(now = false): void { this.on = false; this.el.style.transition = now ? 'none' : ''; this.el.classList.remove('on'); }
   veil(v: boolean): void { this.el.classList.toggle('veiled', v); }
 
   /** 3, 2, 1, 0 = GO, -1 = nothing. */
@@ -125,7 +126,7 @@ export class Hud {
       if (on !== e.on) { e.on = on; e.el.classList.toggle('on', on); }
       if (!on) return;
       if (e.capy !== c.capy) { e.capy = c.capy; e.el.replaceChildren(h('i'), head(c.capy)); e.el.style.setProperty('--k', c.color); }
-      e.el.style.transform = `translateX(${(c.x * 30).toFixed(1)}vw) scale(${(0.62 + c.near * 0.5).toFixed(2)})`;
+      e.el.style.transform = `translateX(${(c.x * 23).toFixed(1)}vw) scale(${(0.62 + c.near * 0.5).toFixed(2)})`;
     });
     const av = h0.avalanche < 0 ? -1 : Math.round(h0.avalanche * 500);
     if (av !== s.av) { s.av = av; this.slide.classList.toggle('on', av >= 0); if (av >= 0) this.slide.style.height = `${av / 5}%`; }

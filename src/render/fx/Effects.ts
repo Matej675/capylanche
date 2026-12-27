@@ -521,7 +521,8 @@ export class Effects {
         const n = this.count(17 * (1 - u * 0.75), dt); for (let i = 0; i < n; i++) { const a = rnd() * 6.28, r = rnd() * 1.3 * k, g = rr(0.75, 1.5); P.tint(g, g, g, 1, k * rr(0.7, 1.0) * this.big, 1 - u * 0.25); P.spawn(PRE.smokeCol, e.x + Math.cos(a) * r, e.y + rr(0.2, 1.8) * k, e.z + Math.sin(a) * r, e.vx + rs(1.2), rr(3.0, 6.4) * k * (1 - u * 0.35), e.vz + rs(1.2)); }
       } else if (e.kind === E_TRAIL) {
         e.vy -= 17 * dt; e.x += e.vx * dt; e.y += e.vy * dt; e.z += e.vz * dt; if (e.y < e.pa * e.x + e.pb * e.z + e.pc) { e.kind = 0; continue; }
-        let n = this.count(30, dt); for (let i = 0; i < n; i++) { const s = 0.62 * k * (1 - u * 0.5), g = rr(0.28, 0.42); P.tint(g, g, g, 1, s, 0.8); P.spawn(PRE.smokeTrail, e.x, e.y, e.z, e.vx * 0.12, e.vy * 0.12, e.vz * 0.12); }
+        // puffs by distance, not by time: a closed ribbon of smoke instead of beads on a string
+        let n = Math.min(6, this.count(Math.hypot(e.vx, e.vy, e.vz) * 4.6, dt)); for (let i = 0; i < n; i++) { const b = dt * (i + rnd()) / n, s = 0.95 * k * (1 - u * 0.5), g = rr(0.28, 0.42); P.tint(g, g, g, 0.55, s, 0.75); P.spawn(PRE.smokeTrail, e.x - e.vx * b + rs(0.05), e.y - e.vy * b + rs(0.05), e.z - e.vz * b + rs(0.05), e.vx * 0.12, e.vy * 0.12, e.vz * 0.12); }
         n = this.count(44 * (1 - u), dt); P.tint(1, 1, 1, 1, 0.62 * k, 1, 1.1); for (let i = 0; i < n; i++) P.spawn(PRE.flame, e.x, e.y, e.z, e.vx * 0.6, e.vy * 0.6, e.vz * 0.6);
       } else if (e.kind === E_GEYSER) {
         const f = 1 - u * u * 0.6; let n = this.count(46 * f, dt); for (let i = 0; i < n; i++) { P.tint(1, 1, 1, 1, 1.5); P.spawn(PRE.water, e.x + rs(0.5), e.y + 0.2, e.z + rs(0.5), rs(1.5), rr(11, 18) * f, rs(1.5)); }

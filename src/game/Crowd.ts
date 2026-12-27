@@ -1,6 +1,7 @@
 // The cheering crowd at the finish: many capybaras from one baked, simplified model, drawn as copies in a few calls.
 // They bounce in the vertex shader, so a full grandstand costs no animation time.
 import * as THREE from 'three';
+import { shadeOnly } from '../render/shadows';
 import { CAPYS, COLORS } from '../shared/roster';
 import { Rng } from '../sim/math';
 import { CapybaraView } from '../render/capybara/CapybaraView';
@@ -88,7 +89,7 @@ export class Crowd {
       plain.setColorAt(0, color); const n0 = list.length; this.sets.push({ body, wear, plain, m: body.instanceMatrix.array.slice(0, n0 * 16) as Float32Array, c: body.instanceColor!.array.slice(0, n0 * 3) as Float32Array, w: wear.instanceColor!.array.slice(0, n0 * 3) as Float32Array });
       for (const q of [body, wear, plain]) { q.frustumCulled = false; q.receiveShadow = true; q.name = 'crowd'; this.meshes.push(q); this.group.add(q); }
       // the shadows come from plain capsules, they are only seen as soft blobs
-      const shade = new THREE.InstancedMesh(CAPSULE, SHADE, list.length); shade.instanceMatrix = new THREE.InstancedBufferAttribute((body.instanceMatrix.array as Float32Array).slice(), 16); shade.castShadow = true; shade.computeBoundingSphere(); this.meshes.push(shade); this.group.add(shade);
+      const shade = new THREE.InstancedMesh(CAPSULE, SHADE, list.length); shade.instanceMatrix = new THREE.InstancedBufferAttribute((body.instanceMatrix.array as Float32Array).slice(), 16); shadeOnly(shade, true, false); shade.computeBoundingSphere(); this.meshes.push(shade); this.group.add(shade);
     }
     this.group.visible = false; world.scene.add(this.group);
   }

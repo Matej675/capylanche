@@ -30,6 +30,8 @@ export async function createTitleStage(onProgress: (p: number) => void): Promise
   bather(0, -0.35, 0.35, 0.32, 0); bather(1, 1.55, -1.15, -0.35, 1); if (save().stats.races >= 0) bather(2, -1.95, -1.05, 0.9, 1);
   const fruit = [[0.95, 1.35], [-1.35, 1.5], [0.4, -1.7], [2.1, 0.6]].map(([x, z], i) => { const o = makeItem('yuzu'); o.scale.setScalar(0.75); o.position.set(x, water, z); o.rotation.set(i, i * 2, 0); root.add(o); return o; });
   const glow = new THREE.PointLight(0xffa558, 26, 16, 1.6); glow.position.set(-3.6, 2.5, 1.6); const glow2 = new THREE.PointLight(0xffa558, 20, 16, 1.6); glow2.position.set(4.0, 2.4, -1.8); d.scene.add(glow, glow2);
+  // a lantern's worth of light from the viewer's side, so the hero's face and eyes are not lost against the low sun
+  const face = new THREE.PointLight(0xffc793, 13, 9, 1.5); face.position.set(0.9, water + 1.5, 3.3); d.scene.add(face);
   d.snowing(0.5); d.focus.set(0, 0.6, 0); onProgress(1);
   let from: View = VIEWS.title, to: View = from, k = 1, nod = 0; const pos = new THREE.Vector3(...from.p), look = new THREE.Vector3(...from.l), a = new THREE.Vector3(), b = new THREE.Vector3(); let fov = from.f;
   return {

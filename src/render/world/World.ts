@@ -5,7 +5,7 @@ import type { Race } from '../../sim/race';
 import { Track, type Route, type TrackDef } from '../../sim/track';
 import { fogUniforms } from '../fog';
 import { Sky, buildEnvironment, loadSky, type SkyAssets } from '../Sky';
-import { Sun, installCascades } from '../shadows';
+import { Sun, installCascades, shadeOnly } from '../shadows';
 import { loadTexture } from '../textures';
 import { propUniforms, type PropField, type PropLibrary } from '../props/PropLibrary';
 import { farMountains, loadFar, type FarAssets } from './far';
@@ -30,11 +30,14 @@ function poleMesh(poles: Dressing['poles']): THREE.InstancedMesh {
   // one profile turned round: snow heaped at the foot, orange pole with a dark and a reflecting band, a cap of snow
   const V = (x: number, y: number): THREE.Vector2 => new THREE.Vector2(x, y), O = 0xf2551c, W = 0xf4f8ff, K = 0x20242c, B = 0xfff6dc;
   const prof: [number, number, number][] = [[0.52, -0.12, W], [0.36, 0.10, W], [0.20, 0.24, W], [0.075, 0.30, W], [0.062, 0.30, O], [0.060, 1.02, O], [0.061, 1.02, K], [0.060, 1.16, K], [0.064, 1.16, B], [0.064, 1.36, B], [0.059, 1.36, O], [0.057, 1.80, O], [0.088, 1.80, W], [0.082, 1.87, W], [0.0, 1.93, W]];
-  const g = new THREE.LatheGeometry(prof.map(([x, y]) => V(x, y)), 7), n = g.getAttribute('position').count, c = new Float32Array(n * 3), k = new THREE.Color();
+  const g = new THREE.LatheGeometry(prof.map(([x, y]) => V(x, y)), 6), n = g.getAttribute('position').count, c = new Float32Array(n * 3), k = new THREE.Color();
   for (let i = 0; i < n; i++) { k.set(prof[i % prof.length][2]); c.set([k.r, k.g, k.b], i * 3); } g.setAttribute('color', new THREE.BufferAttribute(c, 3));
   const m = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55 }), poles.length), M = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(1.15, 1.1, 1.15), v = new THREE.Vector3(), e = new THREE.Euler();
-  poles.forEach((o, i) => { e.set(Math.sin(i * 12.9) * 0.07, 0, Math.sin(i * 7.7) * 0.07); m.setMatrixAt(i, M.compose(v.set(o.x, o.y, o.z), q.setFromEuler(e), s)); }); m.castShadow = true; m.computeBoundingSphere(); m.name = 'poles'; nearFade(m, 1.75); return m;
+  poles.forEach((o, i) => { e.set(Math.sin(i * 12.9) * 0.07, 0, Math.sin(i * 7.7) * 0.07); m.setMatrixAt(i, M.compose(v.set(o.x, o.y, o.z), q.setFromEuler(e), s)); }); m.computeBoundingSphere(); m.name = 'poles'; nearFade(m, 1.75);
+  // the shadow comes from a plain post
+  const post = shadeOnly(new THREE.InstancedMesh(POST, POST_MAT, poles.length), true, false); post.instanceMatrix = m.instanceMatrix; post.boundingSphere = m.boundingSphere; post.name = 'poles'; m.add(post); return m;
 }
+const POST = new THREE.CylinderGeometry(0.07, 0.07, 1.95, 4, 1, true).translate(0, 0.95, 0), POST_MAT = new THREE.MeshBasicMaterial();
 
 export class World {
   readonly scene = new THREE.Scene();
@@ -61,7 +64,7 @@ export class World {
     const lvl = opt.level, mk = (road: boolean, inside: THREE.Vector4 | null = null): GroundMaterial => { const m = groundMaterial(tx, th.ground, this.sun.dir, col, road, lvl, inside); this.mats.push(m); return m; };
     const road = mk(true), land = mk(false), cave = new THREE.Vector4(0.10, 0.42, 0.72, 0.34), mine = new THREE.Vector4(0.012, 0.008, 0.005, 0.2);
     const caveWall = mk(false, cave), mineWall = mk(false, mine), caveRoad = mk(true, cave), mineRoad = mk(true, mine); caveWall.side = mineWall.side = THREE.DoubleSide;
-    const add = (l: THREE.Mesh[]): void => { for (const m of l) { m.castShadow = true; if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere(); s.add(m); this.roads.push(m); } };
+    const add = (l: THREE.Mesh[]): void => { for (const m of l) { if (m.userData.shade) shadeOnly(m, true, true); else if (!m.userData.coarse) m.castShadow = true; if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere(); s.add(m); this.roads.push(m); } };
     for (const r of track.routes) {
       const c = covered(r), look = r.side?.look;
       if (!c) add(roadMeshes(track, this.terrain, r, road));
@@ -69,7 +72,7 @@ export class World {
       add(gapMeshes(r, track, road));
     }
     this.structures = new Structures(track, this.terrain, props, { land, cave: caveWall, mine: mineWall }); s.add(this.structures.group);
-    this.land = terrainMeshes(this.terrain, land, this.structures.holeAt); for (const b of this.land) for (const m of [b.near, b.far]) if (m) { m.castShadow = true; s.add(m); }
+    this.land = terrainMeshes(this.terrain, land, this.structures.holeAt); for (const b of this.land) { for (const m of [b.near, b.far]) if (m) s.add(m); if (b.far) { const q = shadeOnly(new THREE.Mesh(b.far.geometry, POST_MAT), !!b.near, true); q.position.y = -1.2; q.updateMatrixWorld(); q.matrixWorldAutoUpdate = false; q.name = 'terrainShade'; s.add(q); } }
     s.add(farMountains(this.terrain, farA, tx, th.far.base, th.ground.snow, th.ground.rock));
     this.paint = rampPaint(track); if (this.paint) s.add(this.paint);
     this.nets = nets(track, this.terrain); s.add(this.nets);

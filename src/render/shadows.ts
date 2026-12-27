@@ -2,6 +2,10 @@
 // only refreshed now and then. The lighting chunk is patched once, so every lit material (ours and the workers') blends them.
 import * as THREE from 'three';
 
+/** Layers for things that only throw shadows: cheap stand-ins the camera never sees. NEAR = the sharp map, FAR = the wide one. */
+export const SHADE_NEAR = 5, SHADE_FAR = 6;
+export function shadeOnly<T extends THREE.Object3D>(o: T, near: boolean, far: boolean): T { o.layers.disableAll(); if (near) o.layers.enable(SHADE_NEAR); if (far) o.layers.enable(SHADE_FAR); o.castShadow = true; o.receiveShadow = false; return o; }
+
 let done = false;
 export function installCascades(): void {
   if (done) return; done = true;
@@ -56,11 +60,12 @@ export class Sun {
   private readonly lastFar = new THREE.Vector3(1e9, 0, 0); private farAge = 0;
   constructor(readonly nearSize = 64, readonly farSize = 340) {
     for (const [l, half, range] of [[this.near, nearSize, 220], [this.far, farSize, 900]] as const) {
-      l.castShadow = true; const s = l.shadow, c = s.camera; c.left = c.bottom = -half; c.right = c.top = half; c.near = 1; c.far = range * 2;
+      l.castShadow = true; const s = l.shadow, c = s.camera; c.left = c.bottom = -half; c.right = c.top = half; c.near = 1; c.far = range * 2; c.updateProjectionMatrix();   // three.js only does this for shadow maps it made itself
       s.bias = l === this.near ? -0.0004 : -0.0012; s.normalBias = l === this.near ? 0.06 : 0.6; s.radius = l === this.near ? 2.2 : 1.6; s.mapSize.set(l === this.near ? 2048 : 1024, l === this.near ? 2048 : 1024);
       l.matrixAutoUpdate = true; this.lean(l);
     }
     this.far.shadow.autoUpdate = false;
+    this.near.shadow.camera.layers.enable(SHADE_NEAR); this.far.shadow.camera.layers.set(SHADE_FAR);
   }
   addTo(scene: THREE.Scene): void { scene.add(this.near, this.near.target, this.far, this.far.target); }
   set(dir: THREE.Vector3, color: THREE.ColorRepresentation, intensity: number): void { this.dir.copy(dir).normalize(); this.near.color.set(color); this.near.intensity = intensity; this.far.color.set(0); this.far.intensity = 0; this.refresh(); }

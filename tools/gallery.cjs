@@ -14,6 +14,8 @@ const SHOTS = [
   // an explosion step by step, ahead of the player
   ['bang1', [T(1500)[0], 0.5, 'blast(17)', 0.067]], ...[[2, 0.066], [3, 0.1], [4, 0.134], [5, 0.2], [6, 0.3]].map(([n, t]) => ['bang' + n, [t]]),
   // the piste machine: from the sled, then close from the front and from behind
+  // the same picture with and without sun shadows
+  ...['shade1', 'shade0'].map((n, i) => [n, [T(1330)[0], 0.7, `steer(0, false); game.session.d.world.sun.near.shadow.intensity = game.session.d.world.sun.far.shadow.intensity = ${1 - i}`, 0.35]]),
   ['crev', [T(1985)[0], 'camAt(2012 - game.session.race.track.finish, -4, 2.8, 2028 - game.session.race.track.finish, -5, -1.5)', 0.1]], ['crevb', [T(1985)[0], 'camAt(2017 - game.session.race.track.finish, 3, 2.2, 2027 - game.session.race.track.finish, -5, -1)', 0.1]],
   ['groomer', [T(2662)[0], 0.7]], ...[['groomera', 9, 5, 2.6], ['groomerb', -8, -5.5, 3.2]].map(([n, ds, dd, up]) => [n, [`{ const R = game.session.race, g = R.mountain.groomers[0], F = R.track.finish; camAt(g.s - F + ${ds}, g.d + ${dd}, ${up}, g.s - F, g.d, 1.3); }`, 0.034]]),
   // braking in front of the avalanche: it breaks over the sled and moves on
