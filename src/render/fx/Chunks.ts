@@ -37,7 +37,7 @@ void main() {
   else if (vK.x > 1.5) { alb *= 0.92 + 0.2 * vnoise(vL.xy * 5.0 + vK.y * 77.0); sky += 0.35; tr = 0.18; }
   else alb *= 0.75 + 0.5 * vnoise(vL.xy * 5.0 + vK.y * 77.0);
   vec3 col = alb * (uSun * (d + tr) + uAmb * sky) + uSun * sp * 0.35;
-  col += vec3(5.0, 1.1, 0.12) * vC.a * smoothstep(0.35, 0.75, vnoise(vL.xy * 3.0 + vK.y * 20.0));
+  { float q = vnoise(vL.xy * 4.0 + vK.y * 20.0) * 0.6 + vnoise(vL.zy * 6.5 + vK.y * 31.0) * 0.4, ember = smoothstep(0.11, 0.0, abs(q - 0.5)); col += vec3(6.0, 1.25, 0.10) * vC.a * (ember * ember + 0.05); }
   gl_FragColor = vec4(col, 1.0);
   ${FOG_APPLY}
 }`;

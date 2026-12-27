@@ -287,9 +287,9 @@ export class Effects {
     P.tint(6, 3.2, 1.2, 0.8, size * 1.15); P.spawn(PRE.streak, x, y + 0.6 * k, z, 0, 0, 0);
     this.lightUp(x, y + 1.6 * k, z, 1, 0.56, 0.22, 620 * k * k, 0.75);
     // rolling fire: one big ball in the middle, smaller ones thrown out around it
-    P.tint(1, 1, 1, 1, k * 0.98, 1, 1.15); P.spawn(PRE.fireball, x, y + 1.3 * k, z, c.x, 1.4, c.z);
+    P.tint(1, 1, 1, 1, k * 0.98, 1, 1.4); P.spawn(PRE.fireball, x, y + 1.3 * k, z, c.x, 1.4, c.z);
     const n = this.q === 0 ? 4 : this.q === 1 ? 5 : 7; const a0 = rnd() * 6.28;
-    for (let i = 0; i < n; i++) { const a = a0 + i / n * 6.2832 + rs(0.3), e = rr(0.15, 0.9), v = rr(6, 11) * k; P.tint(1, 1, 1, 1, k * rr(0.75, 1.08), rr(0.85, 1.1), 1.2); P.spawn(PRE.fireRoll, x + Math.cos(a) * 0.7 * k, y + 0.7 * k + e * 0.5, z + Math.sin(a) * 0.7 * k, Math.cos(a) * v * (1 - e * 0.5) + c.x, v * e + 1, Math.sin(a) * v * (1 - e * 0.5) + c.z); }
+    for (let i = 0; i < n; i++) { const a = a0 + i / n * 6.2832 + rs(0.3), e = rr(0.15, 0.9), v = rr(6, 11) * k; P.tint(1, 1, 1, 1, k * rr(0.75, 1.08), rr(0.85, 1.1), 1.45); P.spawn(PRE.fireRoll, x + Math.cos(a) * 0.7 * k, y + 0.7 * k + e * 0.5, z + Math.sin(a) * 0.7 * k, Math.cos(a) * v * (1 - e * 0.5) + c.x, v * e + 1, Math.sin(a) * v * (1 - e * 0.5) + c.z); }
     P.tint(1, 1, 1, 1, k);
     this.ball(PRE.bigSpark, 46, x, y + 0.6 * k, z, 0.5, 8 * k, 24 * k, 6, c.x, 0, c.z); this.ball(PRE.ember, 16, x, y + 1.6 * k, z, 1.6 * k, 1, 5, 2.5, c.x, 0, c.z);
     this.debris(CHUNK.stone, 14, x, y + 0.3, z, 0.7 * k, 4 * k, 12 * k, 6, 15, 0.06, 0.24, 2.2, [0.075, 0.066, 0.06], 0.9, c.x, c.z);

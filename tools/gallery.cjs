@@ -11,8 +11,10 @@ const SHOTS = [
   ['brake', [T(700)[0], 1.2, 'steer(0, false); hold[3] = true', 0.45]], ['brakeice', [T(2420)[0], 1.2, 'steer(0.1, false); hold[3] = true', 0.45]], ['boost', [T(900)[0], 0.8, 'game.session.race.player.boost({ time: 1.6, power: 1.42, kick: 4 }, "drift", 3)', 0.35]],
   // the same from the side: camera beside the player
   ...[['brakeside', 1330, 'steer(0, false); hold[3] = true'], ['rideside', 1330, 'steer(0, false)']].map(([n, at, act]) => [n, [T(at)[0], 0.7, act, 0.35, '{ const R = game.session.race, m = R.player, F = R.track.finish; camAt(m.p.s - F + 4.2, m.p.d + 3.2, 1.3, m.p.s - F + 1.2, m.p.d, 0.7); }', 0.034]]),
+  // an explosion step by step, ahead of the player
+  ['bang1', [T(1500)[0], 0.5, 'blast(17)', 0.067]], ...[[2, 0.066], [3, 0.1], [4, 0.134], [5, 0.2], [6, 0.3]].map(([n, t]) => ['bang' + n, [t]]),
   ['shed', [T(4432)[0], 0.35]], ['shed2', [T(4464)[0], 0.3]],
-  ['podium', [T(5020)[0], 3, "until(() => ui.current && /podium/.test(ui.current.el.className))", 5, 'nap']], ['results', ['game.skip()', 1.5, 'nap']],
+  ['podium', [T(5020)[0], 3, "until(() => ui.current && /podium/.test(ui.current.el.className))", 5, 'nap']], ['results', ['game.skip()', 1.5, 'nap', 0.3, 'nap', 0.3, 'nap']],
   // one uninterrupted race: x<second>
   ...(process.env.XS ? process.env.XS.split(',').map(Number) : [5, 11, 18, 26, 34, 42, 50, 58, 66, 74, 82, 90, 98, 106, 114, 122, 130, 138]).map((t, i, a) => ['x' + t, [t - (a[i - 1] ?? -4)]]),
 ];
