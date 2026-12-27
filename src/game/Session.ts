@@ -105,7 +105,7 @@ export class Session {
   private readonly contact: Contact;
   /** Capybaras along the finish straight and in the village spring. */
   private spectators(): void {
-    this.many = new Crowd(this.d.world, this.d.assets, [0.45, 0.75, 1][this.d.level]);
+    this.many = new Crowd(this.d.world, this.d.assets, [0.45, 0.75, 1][this.d.level], this.d.level);
     const w = this.d.world, t = w.track, m = t.main, n = [2, 4, 6][this.d.level], pool = this.pool = springAt(t);
     for (let i = 0; i < n; i++) {
       const s = t.finish - 9 + i * 3.4 + (i % 3) * 0.6, side = i % 2 ? 1 : -1, dd = side * (m.at(m.hw, s) + 2.4 + (i % 3) * 0.7), p = t.pointOn(m, s, dd, 0), c = CAPYS[(i * 3) % 8], o = CAPYS[(i * 5 + 2) % 8].outfit;
