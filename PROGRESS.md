@@ -1,6 +1,6 @@
 # PROGRESS
 
-**Start time: 2026-12-27 01:55 UTC** (earliest end 08:55 UTC, latest end 11:55 UTC)
+**Start time: 2026-12-27 01:55 UTC** (earliest end 08:55 UTC. The owner lifted the 10-hour limit at 12:44 UTC: "ignore the previous time limit, keep working until the game is fully finished, take your time to really polish it")
 
 Current phase: critique and polish loops on Thunder Peak, automated checks, finishing documents.
 
