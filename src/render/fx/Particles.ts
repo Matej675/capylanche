@@ -46,8 +46,8 @@ export interface Preset {
 
 const VERT = /* glsl */`
 precision highp float;
-attribute vec4 a0, a1, a2, a3, a4;
-uniform vec3 uSunDir, uHero;
+attribute vec4 a0, a1, a2, a3, a4, a5;
+uniform vec3 uSunDir, uHero; uniform float uVeil;
 varying vec2 vUv; varying vec4 vCol; varying vec3 vW, vU; varying float vG;
 flat varying vec4 vF;   // layer, mode, grid, frame
 flat varying vec4 vP;   // additive, heat, erode, back light
@@ -61,7 +61,7 @@ void main() {
   vec2 c = position.xy; float al = a1.a * near;
   { // powder between the camera and the driver turns thin, so it never hides the sled
     vec3 h = (viewMatrix * vec4(uHero, 1.0)).xyz; float gap = mv.z - h.z;
-    if (mode < 1.5 && gap > 0.2 && h.z < -1.0) al *= mix(0.22, 1.0, max(smoothstep(0.35, 1.0 + size * 1.0, distance(mv.xy * (h.z / min(mv.z, -0.1)), h.xy)), 1.0 - smoothstep(0.2, 0.9, gap)));
+    if (mode < 1.5 && gap > 0.2 && h.z < -1.0) al *= mix(0.22 * (1.0 - 0.8 * uVeil), 1.0, max(smoothstep(0.35, 1.0 + size * 1.0, distance(mv.xy * (h.z / min(mv.z, -0.1)), h.xy)), 1.0 - smoothstep(0.2, 0.9, gap)));
   }
   vec2 r, u; vec3 axis = mat3(viewMatrix) * a3.xyz; float len = length(a3.xyz);
   float hu = size;
@@ -72,7 +72,7 @@ void main() {
   } else { float s = sin(a2.x), k = cos(a2.x); r = vec2(k, s); u = vec2(-s, k); }
   mv.xy += r * c.x * size + u * c.y * hu;
   vec3 wp = transpose(mat3(viewMatrix)) * mv.xyz + cameraPosition;
-  vG = a4.z > 0.0 ? (wp.y - a4.x) / a4.z : 9.0;
+  vG = a4.z > 0.0 ? (wp.y - a4.x - dot(a5.xy, wp.xz - a0.xz)) / max(a4.z, size * a5.z) : 9.0;   // height above the slope, not above a level floor
   vec3 sv = mat3(viewMatrix) * uSunDir; vec3 l = vec3(dot(sv.xy, r), dot(sv.xy, u), sv.z);
   vW = max(vec3(dot(l, vec3(0.7071, 0.4082, 0.5774)), dot(l, vec3(-0.7071, 0.4082, 0.5774)), dot(l, vec3(0.0, -0.8165, 0.5774))), 0.0); vW *= vW;
   vec3 uv3 = mat3(viewMatrix) * vec3(0.0, 1.0, 0.0), k = normalize(vec3(dot(uv3.xy, r), dot(uv3.xy, u), uv3.z + 0.35)); vU = max(vec3(dot(k, vec3(0.7071, 0.4082, 0.5774)), dot(k, vec3(-0.7071, 0.4082, 0.5774)), dot(k, vec3(0.0, -0.8165, 0.5774))), 0.0); vU *= vU;   // light of the sky, from above
@@ -123,7 +123,7 @@ void main() {
   ${FOG_APPLY}
 }`.replace('void main() {', 'float thinf(float a) { float t = 1.0 - a; return t * t; }\nvoid main() {');
 
-const STRIDE = 20, BUCKETS = 1024;
+const STRIDE = 24, BUCKETS = 1024;
 
 export class Particles {
   readonly mesh: THREE.Mesh;
@@ -152,6 +152,8 @@ export class Particles {
   windX = 0; windZ = 0;
   /** Middle of the watched driver, far below the ground when there is none. */
   readonly hero = new THREE.Vector3(0, -1e5, 0);
+  /** 1 = the driver is inside the avalanche: clouds between camera and driver get thinner still, so a shape stays visible. */
+  readonly veil = { value: 0 };
 
   constructor(assets: FxAssets, light: FxLight, max: number) {
     this.max = max;
@@ -164,11 +166,11 @@ export class Particles {
     this.ib = new THREE.InstancedInterleavedBuffer(this.buf, STRIDE, 1); this.ib.setUsage(THREE.DynamicDrawUsage);
     const g = this.geo = new THREE.InstancedBufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
-    for (let i = 0; i < 5; i++) g.setAttribute(`a${i}`, new THREE.InterleavedBufferAttribute(this.ib, 4, i * 4));
+    for (let i = 0; i < 6; i++) g.setAttribute(`a${i}`, new THREE.InterleavedBufferAttribute(this.ib, 4, i * 4));
     g.instanceCount = 0;
     this.mat = new THREE.ShaderMaterial({
       vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false, fog: true, premultipliedAlpha: true, side: THREE.DoubleSide, toneMapped: false,
-      uniforms: { ...fogUniforms(), ...lightUniforms(light), tAtlas: { value: assets.atlas }, tMotion: { value: assets.motion }, uHero: { value: this.hero } },
+      uniforms: { ...fogUniforms(), ...lightUniforms(light), tAtlas: { value: assets.atlas }, tMotion: { value: assets.motion }, uHero: { value: this.hero }, uVeil: this.veil },
     });
     this.mat.name = 'fx-particles'; this.mat.forceSinglePass = true;
     const m = this.mesh = new THREE.Mesh(g, this.mat); m.frustumCulled = false; m.renderOrder = 30; m.matrixAutoUpdate = false; m.name = 'fx-particles';
@@ -264,6 +266,7 @@ export class Particles {
       } else { o[w + 12] = 0; o[w + 13] = 0; o[w + 14] = 0; }
       o[w + 15] = p.add ?? 0;
       o[w + 16] = this.ga[i] * this.x[i] + this.gb[i] * this.z[i] + this.gc[i]; o[w + 17] = this.heat[i]; o[w + 18] = sf; o[w + 19] = p.near ?? 1.1;
+      o[w + 20] = this.ga[i]; o[w + 21] = this.gb[i]; o[w + 22] = p.mode === 0 ? 0.3 : 0; o[w + 23] = 0;
       w += STRIDE;
     }
     this.geo.instanceCount = w / STRIDE; this.mesh.visible = w > 0;

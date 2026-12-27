@@ -2,7 +2,7 @@
 
 **Start time: 2026-12-27 01:55 UTC** (earliest end 08:55 UTC. The owner lifted the 10-hour limit at 12:44 UTC: "ignore the previous time limit, keep working until the game is fully finished, take your time to really polish it")
 
-Current phase (17:00 UTC): second polishing stretch without a time limit. Loop 8 is worked in; loop 9 with new pictures is next. Repeat until all scores are 8 or more, then all tests again on the final build.
+Current phase (16:05 UTC): second polishing stretch without a time limit. Loop 8 is worked in; loop 9 with new pictures is next. Repeat until all scores are 8 or more, then all tests again on the final build.
 
 ## State (07:30 UTC)
 - The whole game is playable from the title to the podium with only the phone (`tests/e2e.cjs`, built version under a subpath).

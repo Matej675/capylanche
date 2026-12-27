@@ -7,7 +7,7 @@ import { Screen } from '../Screen';
 import type { Ui } from '../Ui';
 
 const TIPS = [
-  'Hold a drift until the sparks turn purple. Then let go. Then breathe.',
+  'Hold a drift until the snow turns purple. Then let go. Then breathe.',
   'Capybaras can hold their breath for five minutes. An avalanche takes about one.',
   'If something explodes, stay seated. It is usually over quickly.',
   'Swipe down on the item button to send it backwards. Someone back there is waiting for it.',

@@ -47,7 +47,7 @@ Things nobody could test without your tablet and phone. Do them in this order.
 | 2 | **Joystick.** Small and large movements | The sled does what you mean, straight ahead is easy | Settings, **Joystick size** |
 | 1 | **Delay.** Flick the stick left and right | Sled follows at once | Same Wi-Fi, no VPN on either device, router close by |
 | 1 | **Buttons without looking.** Drift, item, brake | The thumb finds all three | Settings, **Button size** |
-| 1 | **Drift and jump.** Stick to a side and hold the big button until the sparks turn orange, let go. Tap it on a painted jump | A clear push after both | See the table below |
+| 1 | **Drift and jump.** Stick to a side and hold the big button until the snow behind the sled turns orange, let go. Tap it on a painted jump | A clear push after both | See the table below |
 | 2 | **Sound.** Music, sled, explosion, avalanche | Nothing drowns the rest, nothing hurts | Settings: **Music**, **Effects**, **Voices** |
 | 1 | **Reconnect.** Lock the phone in the middle of a race, unlock it | Race pauses and goes on | Scan the code again |
 | 1 | **Difficulty.** Quick race on Normal | You have to work for a place on the podium | Easy or Hard, or the table below |
@@ -66,6 +66,8 @@ All gameplay numbers are in one file: <https://github.com/Matej675/capylanche/bl
 | Tighter drifts | `DRIFT.rateIn` | 1.52 | 1.4 to 1.7 |
 | Quicker drift boost | `DRIFT.chargeTimes` | 0.75, 1.65, 2.85 | 0.6, 1.4, 2.4 |
 | Easier or harder rivals | `RIVALS`, value `pace` | 0.925 / 0.965 / 1.0 | steps of 0.01 |
+| Rivals closer around you | `RIVALS`, value `company` (metres ahead or behind you) | see file | smaller numbers |
+| Failed tricks cost less | `AIR.trickFail` | 0.88 | 0.8 to 0.95 |
 | Avalanche closer | `AVALANCHE.heels` | 44 | 30 to 60 |
 | Rockets that follow better or worse | `ITEM.rpg.homing` | 1.5 | 1.0 to 2.0 |
 | Camera further away | `CAMERA.dist` | 4.75 | 4.5 to 6 |

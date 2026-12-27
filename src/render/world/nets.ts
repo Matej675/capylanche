@@ -1,6 +1,7 @@
 // Safety nets like on a real downhill course: red and blue panels on posts, along the outside of bends, on top of the bank where no sled can reach them.
 // They show from far away where the road goes, and they rush past.
 import * as THREE from 'three';
+import '../nearFade';
 import type { Route, Track } from '../../sim/track';
 import type { Terrain } from './terrain';
 
@@ -39,7 +40,7 @@ export function netRuns(track: Track): [number, number, number][] {
 }
 
 export function nets(track: Track, terrain: Terrain): THREE.Group {
-  const G = new THREE.Group(), tex = picture(), mat = new THREE.MeshStandardMaterial({ map: tex, transparent: true, alphaTest: 0.04, depthWrite: true, roughness: 0.75, side: THREE.DoubleSide }), m = track.main; G.name = 'nets';
+  const G = new THREE.Group(), tex = picture(), mat = new THREE.MeshStandardMaterial({ map: tex, transparent: true, alphaTest: 0.04, depthWrite: true, roughness: 0.75, side: THREE.DoubleSide }), m = track.main; G.name = 'nets'; mat.defines = { ...mat.defines, NEAR_FADE: '1.90' };   // gone at 4 m: a net next to the camera would hide the driver
   const P = (r: Route, s: number, d: number): [number, number] => [r.at(r.x, s) - r.at(r.fz, s) * d, r.at(r.z, s) + r.at(r.fx, s) * d];
   // one mesh per stretch of road, so that only what is near is drawn
   const parts = new Map<number, { pos: number[]; nor: number[]; uv: number[]; idx: number[] }>();

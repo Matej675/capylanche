@@ -258,7 +258,8 @@ export class Effects {
     // --- after a hit: thin smoke from the fur
     if (s.singed > 0.02) { const n = this.count(17 * s.singed * lod, dt); P.tint(1, 1, 1, 0.5 + 0.5 * s.singed); for (let j = 0; j < n; j++) P.spawn(PRE.smokeThin, s.x + rs(0.2), s.y + rr(0.7, 1.15), s.z + rs(0.2), s.vx * 0.72 + rs(0.4), s.vy * 0.72 + rr(0.4, 1.4), s.vz * 0.72 + rs(0.4)); P.tint(); }
     // --- inside the avalanche
-    if (s.buried > 0.02) { const n = this.count(24 * s.buried * lod, dt); P.tint(1, 1, 1, 0.8, 0.9); for (let j = 0; j < n; j++) P.spawn(PRE.burst, s.x + rs(1.6), s.y + rr(0, 1.0), s.z + rs(1.6), s.vx * 0.9 + rs(3), s.vy * 0.9 + rr(0, 4), s.vz * 0.9 + rs(3)); P.tint(); }
+    if (s.isPlayer) P.veil.value = s.buried;
+    if (s.buried > 0.02) { const n = this.count(20 * s.buried * lod, dt); P.tint(1, 1, 1, 0.8, 0.9); for (let j = 0; j < n; j++) { const e = rnd() < 0.5 ? -rr(0.9, 2.2) : rr(0.9, 2.2); P.spawn(PRE.burst, s.x + lx * e + fx * rs(1.4), s.y + rr(0, 1.0), s.z + lz * e + fz * rs(1.4), s.vx * 0.9 + rs(3), s.vy * 0.9 + rr(0, 4), s.vz * 0.9 + rs(3)); } P.tint(); }
   }
 
   /** level 0 = item boost (warm gold), 1..3 drift colours */

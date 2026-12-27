@@ -41,7 +41,7 @@ The build is fully static and uses relative paths, so it runs under any subpath.
 | `src/ui`, `src/stage` | Menus, HUD and the 3D scenes behind them |
 | `src/net`, `src/controller` | Pairing, and the phone page |
 | `src/audio` | Sound engine and list of sounds |
-| `tools` | Blender and sound scripts, race simulations, screenshot tools |
+| `tools` | Blender, effect and sound scripts, race simulations, screenshot tools (`gallery.cjs` for races, `screens.cjs` for menus) |
 | `tests` | Automated browser checks |
 
 `docs/ARCHITECTURE.md` goes deeper. Adding `?debug=1` to the address opens a hidden panel with a frame-time graph, autopilot, any item, teleport to a section and a fixed random seed.
@@ -51,6 +51,10 @@ The build is fully static and uses relative paths, so it runs under any subpath.
 npx tsx tools/simulate.ts 60 peak normal     # fast races without graphics
 npx tsx tools/routes.ts peak hard            # what each side route gains
 npx tsx tools/open.ts                        # a way down is always open
+npx tsx tools/company.ts 12 normal 0.96      # how many rivals are around the player
+npx tsx tools/bends.ts                       # length and radius of every bend
+NODE_PATH=$(npm root -g) node tools/cost.cjs 5000 high     # draw calls and triangles at a place on the course
+NODE_PATH=$(npm root -g) node tools/memory.cjs high        # graphics memory
 NODE_PATH=$(npm root -g) node tests/pairing.cjs     # also: controller, cosmetics, ghost, e2e, soak
 ```
 The browser checks need Playwright. `e2e` starts its own server and plays the built game from a subfolder, so run `npm run build` first. All others, and the picture tools, need `npm run dev` running.
