@@ -20,6 +20,8 @@ const SHOTS = [
   ['groomer', [T(2662)[0], 0.7]], ...[['groomera', 9, 5, 2.6], ['groomerb', -8, -5.5, 3.2]].map(([n, ds, dd, up]) => [n, [`{ const R = game.session.race, g = R.mountain.groomers[0], F = R.track.finish; camAt(g.s - F + ${ds}, g.d + ${dd}, ${up}, g.s - F, g.d, 1.3); }`, 0.034]]),
   // braking in front of the avalanche: it breaks over the sled and moves on
   ['caught', [T(4225)[0], 1.4, 'steer(0, false); hold[3] = true', 'until(r => r.player.buried > 0.5)', 0.1]], ['caught2', ['steer(0, false)', 0.8]], ['caught3', ['steer(0, false)', 1.6]],
+  // ... the whole of it, step by step
+  ['cw1', [T(4225)[0], 1.4, 'steer(0, false); hold[3] = true', 'until(r => r.player.buried > 0.5)', 0.1]], ['cw2', ['steer(0, false)', 0.4]], ...[3, 4, 5, 6].map(n => ['cw' + n, [n < 5 ? 0.5 : 0.8]]),
   ['shed', [T(4432)[0], 0.35]], ['shed2', [T(4464)[0], 0.3]],
   ['podium', [T(5020)[0], 3, "until(() => ui.current && /podium/.test(ui.current.el.className))", 5, 'nap']], ['results', ['game.skip()', 1.5, 'nap', 0.3, 'nap', 0.3, 'nap']],
   // one uninterrupted race: x<second>

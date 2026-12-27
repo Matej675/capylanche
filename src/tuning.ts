@@ -42,7 +42,7 @@ export const DRIFT = {
   response: 9.5,           // 1/s, how quickly the drift radius follows the stick
   slip: 0.52,              // how far the tail hangs out
   slipIn: 0.2,             // extra tail when steering in
-  chargeTimes: [0.75, 1.65, 2.85],   // seconds of drifting for blue, orange, purple
+  chargeTimes: [0.72, 1.55, 2.5],   // seconds of drifting for blue, orange, purple
   chargeIn: 1.18,          // charging is faster when steering in...
   chargeOut: 0.8,          // ...and slower when steering out
   speedKeep: 0.985,        // target speed multiplier while drifting
@@ -189,13 +189,14 @@ export const RIVALS: Record<Difficulty, {
   routeSkill: number;      // 0..1 willingness to take side routes
   catchUp: number;         // biggest speed help when far behind the player
   holdBack: number;        // biggest speed reduction when far ahead of the player
+  wait: number;            // how much firmer that gets when far out of the player's sight
   company: number[];       // metres ahead (+) or behind (-) of the player where the first rivals like to be; the others race freely
   free: number;            // the free ones are only helped or slowed when further than this (m) from the player
   settle: number;          // metres by which these places move back over the last third, so good driving is rewarded (0 on hard: nothing is given away)
 }> = {
-  easy:   { pace: 0.925, steerNoise: 1.0, driftSkill: 0.45, boostSkill: 0.3, itemDelay: [2.5, 7], aggression: 0.25, mistakes: 2.2, routeSkill: 0.25, catchUp: 0.05, holdBack: 0.07, company: [36, 22, 11, -4, -20], settle: 22, free: 55 },
-  normal: { pace: 0.965, steerNoise: 0.6, driftSkill: 0.75, boostSkill: 0.6, itemDelay: [1.5, 5], aggression: 0.55, mistakes: 1.1, routeSkill: 0.5, catchUp: 0.05, holdBack: 0.06, company: [48, 32, 18, 6], settle: 18, free: 55 },
-  hard:   { pace: 1.0, steerNoise: 0.3, driftSkill: 0.97, boostSkill: 0.9, itemDelay: [0.7, 3], aggression: 0.85, mistakes: 0.4, routeSkill: 0.8, catchUp: 0.05, holdBack: 0.05, company: [58, 36, 16], settle: 0, free: 55 },
+  easy:   { pace: 0.925, steerNoise: 1.0, driftSkill: 0.45, boostSkill: 0.3, itemDelay: [2.5, 7], aggression: 0.25, mistakes: 2.2, routeSkill: 0.25, catchUp: 0.05, holdBack: 0.07, wait: 0.9, company: [32, 20, 10, -4, -20], settle: 22, free: 55 },
+  normal: { pace: 0.965, steerNoise: 0.6, driftSkill: 0.75, boostSkill: 0.6, itemDelay: [1.5, 5], aggression: 0.55, mistakes: 1.1, routeSkill: 0.5, catchUp: 0.05, holdBack: 0.06, wait: 0.9, company: [36, 22, 11, 2], settle: 18, free: 55 },
+  hard:   { pace: 1.0, steerNoise: 0.3, driftSkill: 0.97, boostSkill: 0.9, itemDelay: [0.7, 3], aggression: 0.85, mistakes: 0.4, routeSkill: 0.8, catchUp: 0.05, holdBack: 0.05, wait: 0.25, company: [58, 36, 16], settle: 0, free: 55 },
 };
 /** Distance (m) from the wanted place at which this help is at its maximum. */
 export const CATCH_UP_DISTANCE = 50;
@@ -230,10 +231,10 @@ export const AVALANCHE = {
   gain: 0.42,              // extra speed per metre when it is further behind than that
   ease: 0.16,              // less speed per metre when it is closer: the last metres are won slowly
   paceMin: 28.5, paceMax: 46,
-  caughtTime: 1.9,         // swallowed: seconds of tumbling along ...
+  caughtTime: 2.1,         // swallowed: seconds of tumbling along ...
   caughtSlow: 0.45,        // ... at this share of the normal speed. Costs about two seconds
-  caughtWhite: 0.9,        // seconds in the thick of it before the wave starts to fall back
-  caughtRest: 3.4,         // seconds the wave needs to gather itself again after breaking over the player
+  caughtWhite: 1.45,       // seconds in the thick of it before the wave starts to fall back
+  caughtRest: 3.95,        // seconds the wave needs to gather itself again after breaking over the player
   lookBack: 1.55,          // seconds the camera looks back when it breaks loose (the sled steers itself meanwhile)
   pushSpeed: 24,           // speed of a sled swallowed by the snow (you are carried along, never stopped)
 };

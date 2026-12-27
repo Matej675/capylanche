@@ -175,6 +175,8 @@ export class Mountain {
         // carried along: never stopped, but no faster than the snow
         const r = q.route, fx = r.at(r.fx, q.p.s), fz = r.at(r.fz, q.p.s), f = q.vx * fx + q.vz * fz, want = Math.max(AVALANCHE.pushSpeed, a.speed);
         if (q.boostT <= 0 && q.slowT <= 0) { const k = Math.min(1, 2.5 * dt); q.vx += fx * (want - f) * k; q.vz += fz * (want - f) * k; }
+        // and swept back towards the middle of the road
+        const hw = r.at(r.hw, q.p.s), out = Math.abs(q.p.d) - hw * 0.55; if (out > 0) { const push = -Math.sign(q.p.d) * Math.min(6, out * 1.6), side = q.vx * -fz + q.vz * fx, k = Math.min(1, 3 * dt); q.vx += -fz * (push - side) * k; q.vz += fx * (push - side) * k; }
       } else q.buried = Math.max(0, q.buried - dt * 1.5);
     }
   }

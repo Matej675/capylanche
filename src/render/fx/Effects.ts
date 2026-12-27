@@ -497,17 +497,17 @@ export class Effects {
   }
 
   /** Powder blown past the camera on both sides while the avalanche is close. fx fz = driving direction, v = speed of the sled. */
-  avalancheAir(fx: number, fz: number, v: number, slope: number, amount: number, dt: number): void {
-    if (dt <= 0 || amount <= 0.02) return; const P = this.particles, c = this.cam, n = this.count(105 * amount, dt);
+  avalancheAir(fx: number, fz: number, v: number, slope: number, amount: number, dt: number, inside = 0): void {
+    if (dt <= 0 || amount <= 0.02) return; const P = this.particles, c = this.cam, n = this.count(105 * amount + 90 * inside, dt);
     for (let i = 0; i < n; i++) {
-      const side = rnd() < 0.5 ? -1 : 1, off = side * rr(6.2, 15), back = rr(1, 24), q = v * rr(1.25, 1.7), x = c.x - fz * off + fx * back, z = c.z + fx * off + fz * back, g = this.planeFrom(x, c.y, z); if (g < -1e5) continue;
+      const side = rnd() < 0.5 ? -1 : 1, off = side * rr(6.2 - 3.4 * inside, 15 - 5 * inside), back = rr(1, 24), q = v * rr(1.25, 1.7), x = c.x - fz * off + fx * back, z = c.z + fx * off + fz * back, g = this.planeFrom(x, c.y, z); if (g < -1e5) continue;
       // the ground plane follows the slope of the run, the puff travels along it
       const f = fx * P.pa + fz * P.pb, e = (f + slope) * 0.5; P.plane(e * fx, e * fz, g - e * (fx * x + fz * z)); P.tint(1, 1, 1, 0.45 + 0.3 * amount, rr(0.8, 1.7) * this.big); P.spawn(PRE.gust, x, g + rr(0.6, 2.8), z, fx * q, e * q + rr(0.4, 2.2), fz * q);
     }
     // lumps of snow overtake you, tumbling down the slope on both sides of the view
-    const m = this.count(15 * amount * amount, dt);
+    const m = this.count(15 * amount * amount + 30 * inside, dt);
     for (let i = 0; i < m; i++) {
-      const side = rnd() < 0.5 ? -1 : 1, off = side * rr(3.4, 10), x = c.x - fz * off + fx * rr(-2, 4), z = c.z + fx * off + fz * rr(-2, 4), g = this.planeFrom(x, c.y, z); if (g < -1e5) continue;
+      const side = rnd() < 0.5 ? -1 : 1, off = side * rr(3.4 - 1.2 * inside, 10 - 3 * inside), x = c.x - fz * off + fx * rr(-2, 4), z = c.z + fx * off + fz * rr(-2, 4), g = this.planeFrom(x, c.y, z); if (g < -1e5) continue;
       const q = v * rr(1.35, 1.75), s = mixN(0.16, 0.62, rnd() ** 2); this.chunks.add(CHUNK.snow, x, g + rr(0.6, 2.6), z, fx * q - fz * side * -1.5, slope * q + rr(1.5, 5.5), fz * q + fx * side * -1.5, s, s * rr(0.75, 1.05), s, rr(1.1, 1.9), 0.9, 0.94, 1, 0, P.pa, P.pb, P.pc);
     }
     P.tint();

@@ -32,7 +32,7 @@ export class RacerView {
   readonly pos = new THREE.Vector3(); yaw = 0;
   private readonly sp: SledPose = { speed: 0, steer: 0, drift: 0, air: 0, bounce: 0, boosters: 0, time: 0 };
   private readonly up = new THREE.Vector3(0, 1, 0);
-  private roll = 0; private pitch = 0; private bounce = 0; private boosters = 0; private brake = 0; private drift = 0; private airK = 0; private aim = 0; private tuck = 0; private duck = 0; private look = 0; private angry = 0;
+  private roll = 0; private pitch = 0; private bounce = 0; private boosters = 0; private brake = 0; private drift = 0; private airK = 0; private aim = 0; private tuck = 0; private duck = 0; private look = 0; private angry = 0; private frost = 0;
   private readonly throwA = new Act(0.55); private readonly sipA = new Act(1.25); private readonly hornA = new Act(1.5); private readonly waveA = new Act(1.7);
   private heldId = ''; private held: THREE.Object3D | null = null; private useT = 0; private back = false; private swing = 0;
   private readonly shield: THREE.Object3D; private shieldK = 0;
@@ -114,7 +114,7 @@ export class RacerView {
     p.throwT = this.throwA.step(dt); p.sipT = this.sipA.step(dt); p.hornT = this.hornA.step(dt); const w = this.waveA.step(dt); p.wave = w < 0 ? 0 : Math.sin(Math.PI * w) ** 0.4;
     p.hit = s.hit ? 1 : this.flip ? 0.7 : s.stallT > 0 ? 0.4 : 0; p.singed = s.singed; p.lookYaw = this.look; p.lookPitch = this.airK * -0.15; p.duck = this.duck; p.brake = this.brake; p.angry = this.angry;
     if (s.finished) { this.ended = Math.min(1, this.ended + dt * 1.2); p.celebrate = s.place <= 3 ? this.ended : 0; p.sad = s.place > 5 ? this.ended * 0.7 : 0; }
-    this.capy.setSnow(clamp01(s.buried * 0.9)); this.capy.update(dt, p);
+    this.frost = Math.max(this.frost - dt / 4.5, s.buried); this.capy.setSnow(clamp01(this.frost * 1.4) * 0.92); this.capy.update(dt, p);
     // ---- glowing yuzu circling the sled
     this.shieldK += ((s.shieldT > 0 ? 1 : 0) - this.shieldK) * k(8); this.shield.visible = this.shieldK > 0.02;
     if (this.shield.visible) { const a = time * 3.1 + s.index; this.shield.position.set(Math.sin(a) * 1.35, 0.85 + Math.sin(time * 4.3) * 0.14, Math.cos(a) * 1.45); this.shield.rotation.set(a, a * 1.3, 0); this.shield.scale.setScalar(this.shieldK * (s.shieldT < 2.5 ? 1 + 0.16 * Math.sin(time * 18) : 1)); }

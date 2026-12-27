@@ -278,7 +278,7 @@ export class Rival {
       const lead = this.sled.progress - player.progress, own = k < slots.length ? slots[k] - this.cfg.settle * late : clamp(lead, -this.cfg.free, slots[slots.length - 1]);
       const slot = own + 9 * Math.sin(this.race.time * 0.13 + this.sled.index * 1.7 + this.shuffle);
       // gentle while the player can see it, a little firmer once a rival is out of sight. Waiting for the player may be a bit stronger than catching up
-      const off = player.progress + slot - this.sled.progress, gap = clamp(off / CATCH_UP_DISTANCE, -1, 1) * (1 + (off > 0 ? 0.2 : 0.25) * clamp01((Math.abs(off) - CATCH_UP_DISTANCE) / 70));
+      const off = player.progress + slot - this.sled.progress, gap = clamp(off / CATCH_UP_DISTANCE, -1, 1) * (1 + (off > 0 ? 0.2 : this.cfg.wait) * clamp01((Math.abs(off) - CATCH_UP_DISTANCE) / 70));
       // you lead: the two best pursuers try a little harder until they are on your heels, so the last third is never lonely
       if (k < 2 && lead < 0) p *= 1 + CHASE.help * clamp01((-lead - CHASE.near - k * 9) / CHASE.over);
       p *= gap > 0 ? 1 + this.cfg.catchUp * gap : 1 + this.cfg.holdBack * gap;

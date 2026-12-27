@@ -248,7 +248,7 @@ export class Session {
     if (a.active && !a.stopped && vdt > 0) {
       { const q = this.front[6]; this.camera.behind.set(q.x, q.y, q.z); } const hw = m.at(m.hw, a.front) + 9; for (let i = 0; i < 13; i++) { const d = (i / 12 * 2 - 1) * hw, p = race.track.pointOn(m, a.front + 6 * (1 - (d / hw) ** 2), d, 0), f = this.front[i]; f.x = p.x; f.y = p.y; f.z = p.z; }
       this.fx.avalancheFront(this.front, hw * 2, clamp01(0.35 + a.t / 1.2), vdt); const gap = me.progress - a.front, near = gap > -10 ? clamp01(1.2 - gap / 62) : 0; if (near > 0) this.camera.shake(0.18 * near + 0.05);
-      if (near > 0 && this.camera.rear <= 0) { const sp = Math.max(14, me.speed); this.fx.avalancheAir(this.camera.fwd.x, this.camera.fwd.z, sp, me.vy / sp, near, vdt); }
+      if (near > 0 && this.camera.rear <= 0) { const sp = Math.max(14, me.speed); this.fx.avalancheAir(this.camera.fwd.x, this.camera.fwd.z, sp, me.vy / sp, near, vdt, me.buried); }
       if (near > 0) {
         const L = this.arms, lead = 26 + 34 * near; for (let i = 0; i < L.length; i++) { const f = L[i], side = i % 2 ? 1 : -1, s = Math.min(m.length - 6, Math.max(a.front, me.progress - 22) + (i >> 1) / (L.length / 2 - 1) * lead), p = race.track.pointOn(m, s, side * (m.at(m.hw, s) + 9 + (i % 3) * 4), 0); f.x = p.x; f.y = p.y; f.z = p.z; f.fx = m.at(m.fx, s); f.fz = m.at(m.fz, s); f.slope = m.at(m.grade, s); f.side = side; }
         this.fx.avalancheArms(L, Math.max(22, me.speed), near, vdt);

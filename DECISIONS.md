@@ -58,6 +58,11 @@ Choices made without asking, because the brief says to choose what makes the gam
 - **Banked bends pull gently.** The bank looked steep but felt flat. The pull only works across the road, so nobody gains speed from it.
 - **Drift clouds stay almost white.** The cloud is almost white, the sparks at the runners show the charge. A strongly coloured cloud hid the sled.
 
+- **The thumb may roll between buttons.** Sliding from DRIFT onto the item or the brake presses that button too, so no thumb has to be lifted. The three buttons and their places stay as the brief describes them.
+- **The launcher follows the shot.** The barrel points along the flight path, forwards or backwards, so you can see where it goes.
+- **Music changes with the place.** Two extra layers over the same chords for ice and village. They share the bar lines of the race theme, so they never sound switched on.
+- **The nearest nine spectators per pose get real fur,** the rest a painted one. Costs under 60,000 triangles, only at the finish.
+
 ## Sources
 - **Kenney.nl refuses automated downloads**, so it is not used. See `BLOCKED.md`.
 - **Drift radius follows the road.** Most bends have a radius of 50 to 125 m, the hairpins about 25 m. A drift with the stick in the middle now runs at about 45 to 50 m, steered out at more than 100 m, steered in as tight as before. So the stick is free in both directions.
