@@ -14,13 +14,15 @@ import { Puffs } from './puff';
 import { readStick, TRAVEL } from './stick';
 
 type PartName = 'big' | 'item' | 'brake' | 'pause';
-interface Held { part: PartName | 'stick' | null; role: string; x0: number; y0: number; done: boolean }
+interface Held { part: PartName | 'stick' | null; role: string; x0: number; y0: number; y: number; done: boolean }
 interface Part { el: HTMLElement; faces: Map<string, [HTMLCanvasElement, HTMLCanvasElement]>; role: string; circle: Circle }
 
 /** How far outside its drawn edge a button still answers, in px. The nearest button wins. */
 const REACH: Record<PartName, number> = { big: 40, item: 24, brake: 20, pause: 14 };
 /** The joystick can be grabbed anywhere within this many base radii. */
 const STICK_REACH = 1.95;
+/** A still finger on the item throws it forward after this long, in ms. Quick taps throw on lifting, slides go backward. */
+const ITEM_REST = 160;
 const PULSE_COLORS: Record<PulseKind, string> = { drift1: '#4db8ff', drift2: '#ff9a2e', drift3: '#c05cff', boost: '#fff3cf', hit: '#ff4b3a', land: '#ffffff', ready: '#ffffff' };
 
 const div = (cls: string, parent: HTMLElement): HTMLElement => { const d = document.createElement('div'); d.className = cls; parent.append(d); return d; };
@@ -299,7 +301,7 @@ export class Pad {
 
   private down(id: number, x: number, y: number): void {
     const part = this.hit(x, y);
-    const h: Held = { part, role: part && part !== 'stick' ? this.parts[part].role : '', x0: x, y0: y, done: false };
+    const h: Held = { part, role: part && part !== 'stick' ? this.parts[part].role : '', x0: x, y0: y, y, done: false };
     // A second finger on something already held does nothing.
     for (const o of this.held.values()) if (part && o.part === part) h.part = null;
     this.held.set(id, h);
@@ -319,6 +321,7 @@ export class Pad {
     if (h.role === 'brake') this.link.input.brakeHeld = true;
     // Everything fires on touch, except the item: there we wait to see whether it becomes a swipe.
     if (h.role !== 'item') this.fire(h.role === 'play' ? 'pause' : h.role as Button);
+    else setTimeout(() => this.rest(id, h), ITEM_REST);
     this.tick(h.part === 'big' ? 14 : 10);
   }
 
@@ -327,6 +330,7 @@ export class Pad {
     if (!h) return;
     if (h.part === 'stick') { this.moveStick(x, y); return; }
     if (h.role !== 'item' || h.done) return;
+    h.y = y;
     const dx = x - h.x0, dy = y - h.y0;
     if (dy > Math.max(20, this.parts.item.circle.d * 0.24) && dy > Math.abs(dx) * 0.8) {
       h.done = true;
@@ -334,6 +338,13 @@ export class Pad {
       this.throwItem(1);
       this.tick(18);
     }
+  }
+
+  /** A finger that rests on the item without sliding down means "forward": no need to wait until it is lifted. */
+  private rest(id: number, h: Held): void {
+    if (h.done || this.held.get(id) !== h) return;
+    if (h.y - h.y0 > 4) return; // already sliding: the end of the swipe decides
+    h.done = true; this.fire('item'); this.throwItem(-1);
   }
 
   private up(id: number, cancelled: boolean): void {

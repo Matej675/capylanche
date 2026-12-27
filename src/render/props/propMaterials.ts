@@ -163,11 +163,12 @@ vec4 sT = texture(uSolidD, vec3(vPW.xz * .42, 0.)), sM = texture(uSolidN, vec3(v
   pSnow = max(pSnow, smoothstep(.50, .64, amt) * smoothstep(.2, .6, vPC.a));
 }
 vec3 pBase = pA.rgb * pTint * vPI.rgb;
-diffuseColor.rgb = mix(pBase, uSnowTint * (sT.rgb / .80) * mix(vec3(1.), pTint, .45), pSnow);
+vec2 sR = (sM.xy * 2. - 1.) * .9 + (texture(uSolidN, vec3(vPW.xz * .13 + .3, 0.)).xy * 2. - 1.) * 1.1; float pRelief = clamp(.96 + dot(sR, vec2(.62, .38)) * .55, .72, 1.12) * mix(.80, 1., smoothstep(.15, .85, pWN.y));
+diffuseColor.rgb = mix(pBase, uSnowTint * (sT.rgb / .80) * pRelief * mix(vec3(1.), pTint, .45), pSnow);
 `;
 const ROCK_NORMAL = /* glsl */`
 {
-  vec2 nX = (mX.xy * 2. - 1.) * vec2(1., -1.), nZ = (mZ.xy * 2. - 1.) * vec2(1., -1.); vec2 nS = (sM.xy * 2. - 1.) * .8;
+  vec2 nX = (mX.xy * 2. - 1.) * vec2(1., -1.), nZ = (mZ.xy * 2. - 1.) * vec2(1., -1.); vec2 nS = (sM.xy * 2. - 1.) * .8 + (texture(uSolidN, vec3(vPW.xz * .13 + .3, 0.)).xy * 2. - 1.) * .9;
   vec3 g = vPObjN; vec3 oN = vec3(nZ.x * rW.y * 1.25, -(nX.y * rW.x + nZ.y * rW.y) * 1.25, nX.x * rW.x * 1.25) * vec3(1., 1., 1.);
   vec3 dW = mix(oN, vec3(nS.x, 0., nS.y), pSnow);
   normal = normalize(normal + (viewMatrix * vec4(propFragRot(dW), 0.)).xyz);
@@ -214,13 +215,16 @@ vec3 ip = iq * .6 + iR; float c1 = dot((texture(uSolidD, vec3(ip.zy + .37, 16.))
 float iF = pow(1. - clamp(dot(pWN, iV), 0., 1.), 2.5); float iD = vPD.y / 255.;
 vec3 deep = vec3(.018, .17, .34), mid = vec3(.10, .45, .66), rim = vec3(.62, .84, .95);
 vec3 iC = mix(deep, mid, smoothstep(.05, .55, c1)); iC = mix(iC, rim, clamp(iF * .8 + smoothstep(.35, .8, dot(c0.rgb, vec3(.33))) * .55, 0., 1.));
-float amt = pWN.y + (uSnow - .5) * .7 + (texture(uSolidD, vec3(vPW.xz * .4, 0.)).a - .5) * .5;
+vec4 sT = texture(uSolidD, vec3(vPW.xz * .42, 0.)), sM = texture(uSolidN, vec3(vPW.xz * .42, 0.)), sB = texture(uSolidN, vec3(vPW.xz * .13 + .3, 0.));
+float amt = pWN.y + (uSnow - .5) * .7 + (sT.a - .5) * .5;
 pSnow = vPD.x < .5 ? 1. : smoothstep(.62, .80, amt) * smoothstep(.35, .75, vPC.a);
+vec2 sR = (sM.xy * 2. - 1.) * .9 + (sB.xy * 2. - 1.) * 1.1; float pRelief = clamp(.96 + dot(sR, vec2(.62, .38)) * .55, .72, 1.12) * mix(.80, 1., smoothstep(.15, .85, pWN.y));
 vec3 iGlow = (iC * iC * 1.2 + deep * .35) * (1. - pSnow);
-diffuseColor.rgb = mix(iC * pTint * vPI.rgb, uSnowTint * mix(vec3(1.), pTint, .4), pSnow);
+diffuseColor.rgb = mix(iC * pTint * vPI.rgb, uSnowTint * (sT.rgb / .80) * pRelief * mix(vec3(1.), pTint, .45), pSnow);
 `;
 const ICE_NORMAL = /* glsl */`
-{ vec3 n0 = texture(uSolidN, vec3(iq.xy * 1.7 + iq.zy * .6, 1.)).xyz * 2. - 1.; normal = normalize(normal + (viewMatrix * vec4(n0.x, n0.y, -n0.x, 0.)).xyz * mix(.22, .05, pSnow)); }`;
+{ vec3 n0 = texture(uSolidN, vec3(iq.xy * 1.7 + iq.zy * .6, 1.)).xyz * 2. - 1.; normal = normalize(normal + (viewMatrix * vec4(n0.x, n0.y, -n0.x, 0.)).xyz * .22 * (1. - pSnow));
+  vec2 nS = sR * pSnow; normal = normalize(normal + (viewMatrix * vec4(nS.x, 0., nS.y, 0.)).xyz); }`;
 
 const WATER_MAP = /* glsl */`
 propFade(vPI.w);

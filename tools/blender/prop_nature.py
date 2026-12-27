@@ -121,7 +121,7 @@ if __name__ == '__main__':
      'cave_crystal_a': lambda: crystals(3, 11, 1.9, .62), 'cave_crystal_b': lambda: crystals(9, 16, 3.2, 1.15, (.92, 1, 1.08)),
     }
     def ice_boulder():
-        d = rock('namaqualand_boulder_05', 2.4, .3, seed=9, tris=(900, 220), thick=.18, layer='ice'); return dict(lods=[{'ice': l['rock']} for l in d['lods']])
+        d = rock('namaqualand_boulder_05', 2.4, .3, seed=9, tris=(1700, 420), thick=.20, layer='ice'); return dict(lods=[{'ice': l['rock']} for l in d['lods']])
     for k, f in S.items():
         if only and k not in only: continue
         pr[k] = f(); print(k, flush=True)
