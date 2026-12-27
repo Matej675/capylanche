@@ -38,6 +38,8 @@ export class World {
   private readonly mats: GroundMaterial[] = []; private readonly poles: THREE.InstancedMesh[] = []; private readonly roads: THREE.Mesh[] = []; private readonly land: LandBlock[]; private readonly inInfo: InsideInfo = { kind: null, amount: 0 };
   /** 0 outside .. 1 in a tunnel, smoothed */
   inside = 0; insideKind: 'cave' | 'mine' = 'cave'; private weather = 0;
+  /** 0 day .. 1 sunset, rises on the last third of the mountain */
+  dusk = 0;
   private constructor(readonly track: Track, readonly def: TrackDef, tx: GroundTextures, sky: SkyAssets, farA: FarAssets, readonly props: PropLibrary, readonly opt: WorldOptions) {
     const th = this.theme = theme(def.id), dir = sunVector(th), col = new THREE.Color(th.sunColor), s = this.scene;
     installCascades();
@@ -76,21 +78,24 @@ export class World {
   }
   /** Fog, light and sky for the weather of the moment and for tunnels. */
   private applyMood(): void {
-    const th = this.theme, w = this.weather, i = this.inside, f = fogUniforms;
-    f.uFogSun.value.copy(this.sun.dir); f.uFogSunColor.value.set(th.fogSun).multiplyScalar(1 - 0.75 * w); f.uFogTop.value.set(th.fogTop).lerp(_grey.set(0x9fb0c6), w * 0.7);
+    const th = this.theme, D = th.dusk, k = D ? this.dusk : 0, w = this.weather * (1 - 0.62 * k), i = this.inside, f = fogUniforms, mix = (c: THREE.Color, a: number, b: number): THREE.Color => c.set(a).lerp(_to.set(b), k);
+    f.uFogSun.value.copy(this.sun.dir); mix(f.uFogSunColor.value as THREE.Color, th.fogSun, D?.fogSun ?? 0).multiplyScalar((1 - 0.75 * w) * (1 + 0.5 * k)); mix(f.uFogTop.value as THREE.Color, th.fogTop, D?.fogTop ?? 0).lerp(_grey.set(0x9fb0c6), w * 0.7);
     f.uFogParams.value.set(th.fogDensity * (1 + w * 3.4), th.fogFalloff * (1 - 0.5 * w), th.fogBase, 0.94);
-    (this.scene.fog as THREE.FogExp2).color.set(th.fogColor).lerp(_grey.set(0xb4c2d4), w * 0.7);
-    this.sky.cloud = w * 0.75; this.sun.near.intensity = th.sunPower * (1 - 0.42 * w); this.scene.environmentIntensity = th.ambient * (1 - 0.72 * i) * (1 + 0.1 * w);
-    propUniforms.uSnow.value = 0.5 + 0.18 * w; propUniforms.uNight.value = th.night + 0.35 * w + i * 0.6;
+    mix((this.scene.fog as THREE.FogExp2).color, th.fogColor, D?.fogColor ?? 0).lerp(_grey.set(0xb4c2d4), w * 0.7);
+    mix(this.sun.near.color, th.sunColor, D?.sunColor ?? 0); const t = this.sky.material.uniforms.uTint.value as THREE.Color, T = D?.skyTint ?? th.skyTint; t.setRGB(...th.skyTint).lerp(_to.setRGB(...T), k);
+    this.sky.cloud = w * 0.75; this.sun.near.intensity = th.sunPower * (1 - 0.42 * w) * (1 + 0.12 * k); this.scene.environmentIntensity = th.ambient * (1 - 0.72 * i) * (1 + 0.1 * w) * (1 - 0.2 * k);
+    propUniforms.uSnow.value = 0.5 + 0.18 * w; propUniforms.uNight.value = th.night + 0.35 * w + i * 0.6 + 0.6 * k;
   }
   /** Follows a new simulation of the same mountain. */
-  reset(): void { this.structures.reset(); this.weather = this.inside = 0; this.sun.refresh(); }
+  reset(): void { this.structures.reset(); this.weather = this.inside = this.dusk = 0; this.sun.refresh(); }
   /** focus = the watched sled; route/s = where it is */
   update(dt: number, time: number, camera: THREE.PerspectiveCamera, focus: THREE.Vector3, forward: THREE.Vector3, race: Race | null = null, route: Route | null = null, s = 0): void {
     for (const m of this.mats) m.ground.uTime.value = time;
     const r = route && this.track.routes[route.index] || null, q = r ? this.structures.inside(r, s, this.inInfo) : this.inInfo; if (!r) { q.kind = null; q.amount = 0; }
     if (q.kind) this.insideKind = q.kind; const k = dt > 0 ? 1 - Math.exp(-6 * dt) : 1; this.inside += (q.amount - this.inside) * k;
-    const w = race ? race.mountain.weather : 0; this.weather += (w - this.weather) * (dt > 0 ? 1 - Math.exp(-0.8 * dt) : 1); this.applyMood();
+    const w = race ? race.mountain.weather : 0; this.weather += (w - this.weather) * (dt > 0 ? 1 - Math.exp(-0.8 * dt) : 1); 
+    if (r) { const at = r.at(r.mainS, s), u = Math.min(1, Math.max(0, (at / this.track.finish - 0.76) / 0.18)); this.dusk += (u * u * (3 - 2 * u) - this.dusk) * (dt > 0 ? 1 - Math.exp(-1.2 * dt) : 1); }
+    this.applyMood();
     const cave = this.insideKind === 'cave'; this.lamp.color.set(cave ? 0x58c4ff : 0xffa04a); this.lamp.intensity = this.inside * (cave ? 60 : 75) * (cave ? 1 : 0.9 + 0.1 * Math.sin(time * 13) * Math.sin(time * 7.3)); this.lamp.position.copy(focus).addScaledVector(forward, 5); this.lamp.position.y += 3.4;
     // detail by distance
     const cp = camera.position; for (const b of this.land) if (b.near && b.far) { const dx = Math.max(b.x0 - cp.x, 0, cp.x - b.x1), dz = Math.max(b.z0 - cp.z, 0, cp.z - b.z1), n = dx * dx + dz * dz < 190 * 190; b.near.visible = n; b.far.visible = !n; }
@@ -101,4 +106,4 @@ export class World {
   }
   dispose(): void { this.field.dispose(); this.structures.dispose(); for (const p of this.poles) { p.geometry.dispose(); (p.material as THREE.Material).dispose(); p.dispose(); } this.sun.dispose(); this.sky.dispose(); this.scene.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh && (m.name.startsWith('road') || m.name.startsWith('terrain'))) m.geometry.dispose(); if (m.name === 'far') { m.geometry.dispose(); (m.material as THREE.Material).dispose(); } }); for (const m of this.mats) m.dispose(); this.scene.clear(); }
 }
-const _grey = new THREE.Color();
+const _grey = new THREE.Color(), _to = new THREE.Color();

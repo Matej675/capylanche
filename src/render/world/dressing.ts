@@ -28,6 +28,8 @@ function choose(m: Mix, q: number): string { let t = 0; for (const [, w] of m) t
 
 export interface Dressing { items: PropItem[]; poles: { x: number; y: number; z: number; right: boolean }[]; lanterns: { x: number; y: number; z: number }[] }
 
+/** The steaming pool with the cheering bathers, right behind the finish line. */
+export function springAt(track: Track): { x: number; y: number; z: number; yaw: number } { const m = track.main, s = track.finish + 13, p = track.pointOn(m, s, m.at(m.hw, s) + 5.6, 0); return { x: p.x, y: m.at(m.y, s) - 0.1, z: p.z, yaw: m.at(m.yaw, s) }; }
 export function dress(track: Track, terrain: Terrain, lib: PropLibrary, density: number): Dressing {
   const items: PropItem[] = [], poles: Dressing['poles'] = [], lanterns: Dressing['lanterns'] = [], rng = new Rng(track.def.seed * 977 + 5), m = track.main, missing = new Set<string>();
   const put = (name: string, x: number, y: number, z: number, yaw: number, scale = 1, tilt = 0, tint?: number): void => { if (!lib.has(name)) { missing.add(name); return; } items.push({ name, x, y, z, yaw, scale, tilt, tint }); };
@@ -60,13 +62,18 @@ export function dress(track: Track, terrain: Terrain, lib: PropLibrary, density:
     }
     beside('church', track.finish - 34, -46, Math.PI / 2, 1.15, 0.3); { const p = P(m, track.finish - 34, -46); keep.push({ x: p.x, z: p.z, r: 15 }); }
     for (let s = v0 + 6, k = 0; s < track.finish - 6; s += 15, k++) { const side = k % 2 ? 1 : -1, d = side * (m.at(m.hw, s) + 1.7), p = P(m, s, d), y = terrain.height(p.x, p.z); put('lantern_post', p.x, y - 0.05, p.z, m.at(m.yaw, s) - side * Math.PI / 2 + Math.PI, 1); lanterns.push({ x: p.x, y: y + 3.4, z: p.z }); }
+    // light strings across the street, hung from flag poles
+    for (let s = v0 + 16; s < track.finish - 14; s += 33) {
+      const hw = m.at(m.hw, s) + 1.6, a = P(m, s, hw), b = P(m, s, -hw), ya = terrain.height(a.x, a.z), yb = terrain.height(b.x, b.z), yaw = m.at(m.yaw, s);
+      put('flag_a', a.x, ya, a.z, yaw, 1.3); put('flag_a', b.x, yb, b.z, yaw + Math.PI, 1.3); put('string_lights', (a.x + b.x) / 2, (ya + yb) / 2 + 7.1, (a.z + b.z) / 2, yaw, hw / 3);
+    }
     for (let s = v0 + 40; s < track.finish - 30; s += 47) for (const side of [-1, 1]) beside(rng.next() < 0.5 ? 'hay_bale' : 'barrel', s, side * (m.at(m.hw, s) + 2.2), rng.range(0, 6));
   }
   // --- start and finish gates
   for (const [n, s] of [['banner_arch_start', track.start + 3], ['banner_arch_finish', track.finish]] as const) { const p = P(m, s, 0); if (lib.has(n)) put(n, p.x, m.at(m.y, s) - 0.1, p.z, m.at(m.yaw, s) + Math.PI, clamp((m.at(m.hw, s) * 2 + 3) / 21, 0.9, 1.6)); }
   for (const [s0, s1, step] of [[2, track.start + 40, 9], [track.finish - 60, track.finish + 60, 11]] as const) for (let s = s0; s < s1; s += step) for (const side of [-1, 1]) beside('flag_a', s, side * (m.at(m.hw, s) + 2.6), rng.range(-0.4, 0.4), rng.range(0.9, 1.15));
   // --- finish: hot spring for the crowd, stands
-  { const s = track.finish + 34, p = P(m, s, m.at(m.hw, s) + 15); put('hot_spring_pool', p.x, m.at(m.y, s) - 0.1, p.z, m.at(m.yaw, s) + Math.PI / 2, 1.15); keep.push({ x: p.x, z: p.z, r: 16 }); for (const k of [-26, 8, 26]) beside('grandstand', s + k, -(m.at(m.hw, s) + 6.5), Math.PI / 2, 1, 0.1); }
+  { const p = springAt(track); put('hot_spring_pool', p.x, p.y, p.z, p.yaw + Math.PI / 2, 1.15); keep.push({ x: p.x, z: p.z, r: 16 }); const s = track.finish + 30; for (const k of [-32, 0, 22]) beside('grandstand', s + k, -(m.at(m.hw, s) + 6.5), Math.PI / 2, 1, 0.1); }
 
   // --- fences, nets, arrows by edge kind and bend
   for (const [side, edge] of [[-1, m.left], [1, m.right]] as const) {

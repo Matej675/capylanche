@@ -3,7 +3,7 @@ const { chromium } = require('playwright'), fs = require('node:fs');
 const T = (s, run = 1.6) => [`game.session.teleport(${s})`, run], R = (id, s, run) => [`{ const r = game.session.race, t = r.track, m = r.player, q = t.route('${id}'); game.session.teleport(q.entry?.s ?? 2800); window.onRoute('${id}', ${s}); }`, run];
 const SHOTS = [
   ['start', [0.4]], ['launch', [4.3]], ['forest', T(620, 3)], ['drift', [T(960)[0], 1.2, "steer(1, true)", 1.25]], ['glacier', T(1720, 1.4)], ['canyon', T(1770, 3.2)], ['lake', T(2420, 1.5)], ['split', T(2800, 1.2)],
-  ['cave', R('cave', 120, 1)], ['mine', R('mine', 120, 1)], ['icewall', T(3560, 1.5)], ['halfpipe', T(3800, 2)], ['avalanche', [T(4230)[0], "game.session.race.mountain.startAvalanche?.()", 5]], ['village', T(4800, 2)],
+  ['cave', R('cave', 120, 1)], ['mine', R('mine', 120, 1)], ['icewall', T(3560, 1.5)], ['halfpipe', T(3800, 2)], ['avalanche', [T(4230)[0], 4]], ['village', T(4800, 4)], ['finish', T(4985, 2.6)], ['spring', ["camAt(-14, 4, 2.4, 13, 14, 0.8)", 0.05]],
   ['rpg', [T(700)[0], 0.6, "game.session.give('rpg')", 0.8, "game.session.press('item')", 0.25]], ['boom', [T(1200)[0], 0.5, "blast(16)", 0.22]], ['boom2', [0.55]], ['boosters', [T(560)[0], 0.4, "game.session.give('boosters')", 0.3, "game.session.press('item')", 0.9]], ['yeti', [T(1100)[0], 0.5, 'yeti()', 'steer(0, false)', "until(r => r.items.yeti?.phase === 'chase' && r.items.yeti.gap < 3.4)", 0.05]], ['swat', ['steer(0, false)', "until(r => r.items.yeti?.phase === 'swat')", 0.25]],
 ];
 (async () => {
@@ -14,6 +14,7 @@ const SHOTS = [
   await p.evaluate(async () => {
     game.manual = true; const c = quick(); c.player.outfit = { hat: 'bobble', scarf: 'long', color: 'cherry' }; c.difficulty = 'normal'; ui.root.classList.remove('noscene'); await ui.startRace(c);
     const r = game.pipe.render; window.adv = s => { const n = Math.max(1, Math.round(s * 30)); for (let i = 0; i < n; i++) { game.pipe.render = i === n - 1 ? r : () => {}; if (window.hold) { const k = game.session.race.player.ctl; k.steer = hold[0]; k.drift = hold[1]; if (hold[2]) { k.driftPress = true; hold[2] = false; } } game.tick(1 / 30); } game.pipe.render = r; };
+    window.camAt = (s, d, u, s2, d2, u2) => { const R = game.session.race, T = R.track, F = T.finish, a = T.pointOn(T.main, F + s, d, u), b = T.pointOn(T.main, F + s2, d2, u2), c = game.session.camera, f = c.update; c.update = function (...q) { f.apply(c, q); c.cam.position.set(a.x, a.y, a.z); c.cam.lookAt(b.x, b.y, b.z); }; };
     window.until = f => { game.pipe.render = () => {}; for (let i = 0; i < 400 && !f(game.session.race); i++) { game.tick(1 / 30); const y = game.session.race.items.yeti; if (i % 15 === 0) (window.YL ??= []).push(y ? `${y.phase} ${y.gap.toFixed(1)} t${y.target} esc${y.escaped}` : 'none'); } game.pipe.render = r; };
     window.steer = (x, d) => { window.hold = [x, d, d]; game.debug.autopilot = false; };
     window.onRoute = (id, s) => { const R = game.session.race, m = R.player, q = R.track.route(id), a = q.at ? R.track.pointOn(q, s, 0, 0) : null; m.route = q; m.p.s = s; m.p.d = 0; m.x = m.px = a.x; m.y = m.py = a.y + 0.1; m.z = m.pz = a.z; m.yaw = q.at(q.yaw, s); m.speed = 22; m.vx = Math.sin(m.yaw) * 22; m.vz = Math.cos(m.yaw) * 22; m.vy = 0; game.session.camera.snap(); };

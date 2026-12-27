@@ -11,6 +11,8 @@ export interface Theme {
   ground: GroundLook; look: Partial<Look>; night: number;
   far: { id: string; base: number };
   snowTint: [number, number, number];
+  /** the evening light that slowly takes over on the last part of the descent */
+  dusk?: { sunColor: number; skyTint: [number, number, number]; fogColor: number; fogTop: number; fogSun: number };
 }
 export const THEMES: Record<string, Theme> = {
   peak: {
@@ -18,6 +20,7 @@ export const THEMES: Record<string, Theme> = {
     fogColor: 0xa9c0dc, fogTop: 0x86a9d6, fogSun: 0xffb877, fogDensity: 0.00052, fogFalloff: 0.0036, fogBase: 60,
     ground: { snow: 0xeff4fb, snowShade: 0xb9cbe6, rock: 0xb4aaa4, iceDeep: 0x0a4f86, iceLight: 0x7fd0ee, sparkle: 1.3, sss: 0.10 },
     look: { exposure: 1.5, bloom: 0.45, vignette: 0.16 }, night: 0.3, far: { id: 'peak', base: -260 }, snowTint: [0.82, 0.88, 0.95],
+    dusk: { sunColor: 0xffb27a, skyTint: [1.12, 0.80, 0.92], fogColor: 0xc3a6c0, fogTop: 0x8a86c2, fogSun: 0xff8a45 },
   },
 };
 export const theme = (id: string): Theme => THEMES[id] ?? THEMES.peak;

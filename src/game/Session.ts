@@ -15,6 +15,7 @@ import type { HostLink } from '../net/HostLink';
 import type { Assets } from './assets';
 import type { HudState, RaceConfig, RaceSummary, UiApi } from './types';
 import { RacerView } from './Racer';
+import { springAt } from '../render/world/dressing';
 import { ChaseCamera } from './ChaseCamera';
 import { Projectiles } from './Projectiles';
 import { Podium } from './Podium';
@@ -50,6 +51,7 @@ export class Session {
   private summary: RaceSummary | null = null; private podium: Podium | null = null;
   private readonly stats = { tricks: 0, driftBoosts: 0, hitsGiven: 0, hitsTaken: 0, routes: new Set<string>(), topKmh: 0 };
   private near = 0; private readonly rec: GhostRecorder | null = null; private readonly ghost: GhostPlayer | null = null; private readonly lesson: Lesson | null = null;
+  private pool = { x: 0, y: 0, z: 0, yaw: 0 };
   private crowd: { v: CapybaraView; pose: import('../render/capybara/types').DriverPose; o: THREE.Object3D; t: number }[] = [];
   private sentItem: ItemId | null | undefined; private sentReady = false; private fireworkT = 0; private readonly front: { x: number; y: number; z: number }[] = Array.from({ length: 13 }, () => ({ x: 0, y: 0, z: 0 }));
   private readonly focus = new THREE.Vector3(); private roulTick = 0; private warnBeep = 0; private lastPlace = 0; private lastHit = -9; private avOn = false;
@@ -89,11 +91,15 @@ export class Session {
 
   /** Capybaras along the finish straight and in the village spring. */
   private spectators(): void {
-    const w = this.d.world, t = w.track, m = t.main, n = [5, 9, 12][this.d.level];
+    const w = this.d.world, t = w.track, m = t.main, n = [6, 11, 16][this.d.level], pool = this.pool = springAt(t);
     for (let i = 0; i < n; i++) {
-      const s = t.finish - 34 + i * 6.2 + (i % 3), side = i % 2 ? 1 : -1, dd = side * (m.at(m.hw, s) + 2.6 + (i % 3) * 0.5), p = t.pointOn(m, s, dd, 0), c = CAPYS[(i * 3) % 8], o = CAPYS[(i * 5 + 2) % 8].outfit;
+      const s = t.finish - 26 + i * 2.3 + (i % 3) * 0.6, side = i % 2 ? 1 : -1, dd = side * (m.at(m.hw, s) + 2.4 + (i % 3) * 0.7), p = t.pointOn(m, s, dd, 0), c = CAPYS[(i * 3) % 8], o = CAPYS[(i * 5 + 2) % 8].outfit;
       const v = new CapybaraView(this.d.assets.capys, c.id, o, { lod: 1, shells: 0 }), g = new THREE.Group(); g.position.set(p.x, w.terrain.height(p.x, p.z), p.z); g.rotation.y = m.at(m.yaw, s) + side * Math.PI / 2 + 0.35 * side; g.add(v.root); w.scene.add(g); g.visible = false;
       this.crowd.push({ v, pose: { ...this.views[0].pose, mode: i % 3 ? 'stand' : 'crowd' }, o: g, t: i * 0.37 });
+    }
+    for (let i = 0; i < [2, 3, 4][this.d.level]; i++) {
+      const a = pool.yaw + 2.6 + i * 1.15, c = CAPYS[(i * 3 + 1) % 8], v = new CapybaraView(this.d.assets.capys, c.id, { ...c.outfit, hat: 'yuzu', scarf: 'none' }, { lod: 1, shells: 0 }), g = new THREE.Group();
+      g.position.set(pool.x + Math.sin(a) * 2.1, pool.y + 0.42 * 1.15 - 0.62, pool.z + Math.cos(a) * 2.1); g.rotation.y = pool.yaw + Math.PI + 0.5 * (i - 1.5); g.add(v.root); w.scene.add(g); g.visible = false; this.crowd.push({ v, pose: { ...this.views[0].pose, mode: 'hotspring' }, o: g, t: i * 0.9 });
     }
   }
 
@@ -177,6 +183,7 @@ export class Session {
     this.drawYeti(vdt); if (this.ghost && race.time > 0) this.hud.ghostDelta = this.ghost.update(vdt, this.time, race.time, me.progress);
     if (this.rec && race.time > 0 && !me.finished) this.rec.add(race.time, me);
     const far = me.p.s < this.race.track.finish - 260 || me.route !== this.race.track.main; for (const c of this.crowd) { c.o.visible = !far; if (!far) { c.t += dt; c.pose.celebrate = 0.55 + 0.45 * Math.sin(c.t * 1.7); c.pose.lookYaw = Math.sin(c.t * 0.6) * 0.5; c.v.update(dt, c.pose); } }
+    if (!far) this.fx.steam(this.pool.x, this.pool.y + 0.55, this.pool.z, 3.6, 1, vdt);
   }
 
   /** Slapstick rescue: a big snowy hop back onto the road. */
