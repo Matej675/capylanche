@@ -1,0 +1,188 @@
+import * as THREE from 'three';
+
+/** Uniforms shared by the skin and the shell material of one capybara. */
+export interface FurUniforms {
+  uBase: { value: THREE.Color }; uBelly: { value: THREE.Color }; uSnout: { value: THREE.Color }; uDark: { value: THREE.Color }; uGrey: { value: THREE.Color };
+  /** grey, mask, freckles, dark ears */
+  uMarks: { value: THREE.Vector4 };
+  uSinge: { value: number }; uSnow: { value: number };
+  /** Fur displacement at the tips in root space, metres. */
+  uWind: { value: THREE.Vector3 };
+  uFurLen: { value: number };
+  /** Covered fur: plane in bind space (n, d) and x = half band width, y = remaining length, z = 1 whole cap / 0 band only, w = scarf squash. */
+  uHatPlane: { value: THREE.Vector4 }; uHat: { value: THREE.Vector4 };
+  /** Everything above the plane is hidden by a hat and may be dropped. */
+  uShells: { value: number };
+  uTime: { value: number };
+}
+
+export interface FurTextures { fur: THREE.Texture; normal: THREE.Texture; region: THREE.Texture; marks: THREE.Texture; skin: THREE.Texture; strand: THREE.Texture }
+
+export const furUniforms = (): FurUniforms => ({
+  uBase: { value: new THREE.Color() }, uBelly: { value: new THREE.Color() }, uSnout: { value: new THREE.Color() }, uDark: { value: new THREE.Color() }, uGrey: { value: new THREE.Color('#b9b2aa') },
+  uMarks: { value: new THREE.Vector4() }, uSinge: { value: 0 }, uSnow: { value: 0 }, uWind: { value: new THREE.Vector3() }, uFurLen: { value: 1 },
+  uHatPlane: { value: new THREE.Vector4(0, 1, 0, 99) }, uHat: { value: new THREE.Vector4(.05, 1, 0, 1) }, uShells: { value: 8 }, uTime: { value: 0 },
+});
+
+const VERT_PARS = /* glsl */`
+attribute vec4 aFlow; attribute vec4 aMisc;
+varying vec3 vMisc; varying vec3 vBind; varying float vLen;
+uniform vec3 uWind; uniform float uFurLen, uShells, uSinge, uTime; uniform vec4 uHatPlane, uHat;
+#ifdef FUR_SHELL
+attribute float aShell; varying float vH;
+#endif
+`;
+
+const VERT_MAIN = /* glsl */`
+vMisc = aMisc.xyz; vBind = position;
+float furLen = aFlow.w * .06 * uFurLen;
+{
+  float hs = dot(uHatPlane.xyz, position) - uHatPlane.w;
+  float cover = mix(1. - smoothstep(uHat.x - .012, uHat.x + .012, abs(hs)), smoothstep(-.016, .006, hs), uHat.z);
+  cover *= step(1.0, position.y + .38 * position.z + .06);
+  furLen *= mix(1., uHat.y, cover);
+  // the scarf ring presses the coat down
+  float sc = position.y + .30 * position.z - .815; furLen *= mix(1., uHat.w, 1. - smoothstep(.05, .10, abs(sc)));
+}
+vLen = furLen;
+#ifdef FUR_SHELL
+  vH = (aShell + 1.) / uShells;
+  vec3 fl = aFlow.xyz;
+  #ifdef USE_SKINNING
+    fl = (skinMatrix * vec4(fl, 0.)).xyz;
+  #endif
+  float bend = vH * vH;
+  // coarse guard hair: rises first, then lies down along the coat; wind and inertia bend the tips
+  transformed += normalize(objectNormal) * furLen * vH * (.80 - .22 * vH) + fl * furLen * bend * .95 + uWind * bend * (furLen * 22.);
+#endif
+`;
+
+const FRAG_PARS = /* glsl */`
+varying vec3 vMisc; varying vec3 vBind; varying float vLen;
+uniform sampler2D tFur, tRegion, tMarks, tSkin, tStrand;
+uniform vec3 uBase, uBelly, uSnout, uDark, uGrey; uniform vec4 uMarks; uniform float uSinge, uSnow, uShells, uTime;
+#ifdef FUR_SHELL
+varying float vH;
+#endif
+float furAO, furRough, furEye, furBare, furRim; vec3 furEyeN;
+`;
+
+const FRAG_COLOR = /* glsl */`
+{
+  vec3 fur = texture2D(tFur, vUvF).rgb; vec3 reg = texture2D(tRegion, vUvF).rgb; vec3 mk = texture2D(tMarks, vUvF).rgb; vec2 sk = texture2D(tSkin, vUvF).rg;
+  furEye = step(.75, vMisc.x); furBare = sk.g; furAO = fur.b;
+  float lum = fur.r / .72, hue = fur.g;
+  #ifdef FUR_SHELL
+    vec4 st = texture2D(tStrand, vUvF * STRAND_TILE);
+    float tip = st.r;
+    if (tip < vH * .96 + .02 || vLen < .0012) discard;
+    lum = mix(lum, (.52 + .72 * vH) * (.74 + .52 * st.g), .70); hue = mix(hue, st.b, .55);
+    furAO *= mix(.55, 1.06, vH);
+  #else
+    furAO *= mix(1., .80, smoothstep(.004, .02, vLen));
+  #endif
+  // region borders break up along the hairs
+  reg = clamp(reg + (hue - .5) * 1.5 * reg * (1. - reg), 0., 1.);
+  vec3 c = mix(uBase, uBelly, reg.r); c = mix(c, uSnout, reg.g * .92);
+  float ear = step(1.17, vBind.y) * step(vBind.z, -.02);
+  float dk = clamp(reg.b * (1. + .35 * ear * uMarks.w), 0., 1.); c = mix(c, mix(uDark, uDark * .55, ear * uMarks.w), dk * .94);
+  float gr = mk.r * uMarks.x; c = mix(c, uGrey, clamp(gr * (.62 + .75 * (hue - .3)), 0., .92) * (1. - .8 * reg.b));
+  c = mix(c, uDark * .55, clamp(mk.g * uMarks.y * (1. + (hue - .5) * .5), 0., .96));
+  c = mix(c, uDark * .8, mk.b * uMarks.z * .85);
+  // agouti: every hair is banded, some run red, some run grey-yellow
+  c *= mix(vec3(1.20, 1.0, .76), vec3(.86, 1.0, 1.14), smoothstep(.15, .85, hue)) * (.86 + .30 * smoothstep(.62, .95, hue));
+  c *= mix(lum, .85 + .3 * (lum - .75), furBare * .6);
+  furRough = mix(.86, mix(.62, .30, sk.r), max(furBare * .7, sk.r));
+  if (furEye > .5) {
+    float r = vMisc.y; vec3 iris = mix(vec3(.050, .020, .009), vec3(.115, .050, .020), smoothstep(.10, .42, r));
+    c = mix(vec3(.004), iris, smoothstep(.17, .21, r)); c = mix(c, vec3(.012, .007, .005), smoothstep(.42, .56, r));
+    furRough = .045; furAO = 1.;
+  }
+  #ifdef USE_NORMALMAP
+  #endif
+  // soot: uneven, darkest on the tips
+  float s = uSinge * smoothstep(.95, .25, hue * .55 + .45 * fur.r - uSinge * .55 + .10) * (1. - furEye);
+  c = mix(c, vec3(.010, .009, .009) + c * .06, clamp(s, 0., .97)); furRough = mix(furRough, .97, s);
+  diffuseColor.rgb = c;
+}
+`;
+
+const FRAG_SNOW = /* glsl */`
+{
+  vec3 wn = inverseTransformDirection(normal, viewMatrix);
+  float fr = uSnow * smoothstep(.15, .95, wn.y * .75 + texture2D(tFur, vUvF).g * .55 - .10) * (1. - furEye) * (1. - .7 * furBare);
+  #ifdef FUR_SHELL
+    fr *= smoothstep(.25, .9, vH);
+  #else
+    fr *= .5;
+  #endif
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.82, .88, .95), clamp(fr, 0., .92)); furRim = 1. - fr;
+}
+`;
+
+/** After lighting: ambient occlusion, back-lit rim and the sheen of coarse hair; a steady catch-light in the eyes. */
+const FRAG_LIGHT = /* glsl */`
+{
+  float nv = saturate(dot(geometryNormal, geometryViewDir));
+  reflectedLight.indirectDiffuse *= furAO; reflectedLight.directDiffuse *= mix(1., furAO, .45); reflectedLight.indirectSpecular *= furAO * mix(.45, 1., furEye);
+  float rim = pow(1. - nv, 2.6) * (1. - furEye) * (1. - .75 * furBare) * (1. - uSinge * .8);
+  vec3 lit = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse;
+  reflectedLight.directDiffuse += lit * rim * .85 + rim * .06 * reflectedLight.indirectDiffuse;
+  if (furEye > .5) {
+    vec3 r = reflect(-geometryViewDir, geometryNormal);
+    float k = smoothstep(.962, .985, dot(r, normalize(vec3(.38, .62, .69)))) + .30 * smoothstep(.975, .992, dot(r, normalize(vec3(-.45, .18, .88))));
+    reflectedLight.directSpecular += vec3(1., .97, .92) * k * .9;
+  }
+}
+`;
+
+/** Hair scatters light around the terminator. */
+const WRAP_FROM = 'float dotNL = saturate( dot( geometryNormal, directLight.direction ) );';
+function wrapLights(): string {
+  const src = THREE.ShaderChunk.lights_physical_pars_fragment, at = src.indexOf('void RE_Direct_Physical('), i = src.indexOf(WRAP_FROM, at);
+  if (i < 0) return src;
+  return src.slice(0, i) + 'float dotNL = saturate( ( dot( geometryNormal, directLight.direction ) + FUR_WRAP ) / ( 1. + FUR_WRAP ) );' + src.slice(i + WRAP_FROM.length);
+}
+
+export function makeFurMaterial(tex: FurTextures, u: FurUniforms, shell: boolean, strandTile: number): THREE.MeshStandardMaterial {
+  const m = new THREE.MeshStandardMaterial({ roughness: .9, metalness: 0, normalMap: tex.normal });
+  m.normalScale.set(shell ? .35 : 1, shell ? .35 : 1);
+  m.name = shell ? 'capyShell' : 'capySkin';
+  m.defines = { ...(m.defines ?? {}), FUR_WRAP: shell ? '.30' : '.22', STRAND_TILE: strandTile.toFixed(2) };
+  if (shell) m.defines.FUR_SHELL = '';
+  m.onBeforeCompile = s => {
+    Object.assign(s.uniforms, u, { tFur: { value: tex.fur }, tRegion: { value: tex.region }, tMarks: { value: tex.marks }, tSkin: { value: tex.skin }, tStrand: { value: tex.strand } });
+    s.vertexShader = s.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec2 vUvF;' + VERT_PARS)
+      .replace('#include <uv_vertex>', '#include <uv_vertex>\nvUvF = uv;')
+      .replace('#include <displacementmap_vertex>', '#include <displacementmap_vertex>' + VERT_MAIN);
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec2 vUvF;' + FRAG_PARS)
+      .replace('#include <lights_physical_pars_fragment>', wrapLights())
+      .replace('#include <map_fragment>', FRAG_COLOR)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = furRough;')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>' + FRAG_SNOW)
+      .replace('#include <aomap_fragment>', '#include <aomap_fragment>' + FRAG_LIGHT);
+  };
+  m.customProgramCacheKey = () => 'capyFur' + (shell ? 'S' : 'B') + strandTile;
+  return m;
+}
+
+/** Tileable field of hairs seen from above: R = height of the hair at this texel (tapered), G/B = random per hair. */
+export function makeStrandTexture(size = 256, cells = 30): THREE.DataTexture {
+  const d = new Uint8Array(size * size * 4), top = new Float32Array(size * size);
+  let seed = 1234567; const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+  const px = size / cells;
+  for (let pass = 0; pass < 2; pass++) for (let cy = 0; cy < cells; cy++) for (let cx = 0; cx < cells; cx++) {
+    // long guard hairs and a shorter undercoat between them
+    const x0 = (cx + rnd()) * px, y0 = (cy + rnd()) * px, h = pass ? .30 + .45 * rnd() : .62 + .38 * rnd(), r = px * (pass ? .55 : .78) * (.8 + .4 * rnd()), a = rnd() * 255, b = rnd() * 255;
+    for (let y = Math.floor(y0 - r); y <= y0 + r; y++) for (let x = Math.floor(x0 - r); x <= x0 + r; x++) {
+      const q = Math.hypot(x + .5 - x0, y + .5 - y0) / r; if (q >= 1) continue;
+      const v = h * Math.pow(1 - q, .75), i = ((y + size) % size) * size + ((x + size) % size);
+      if (v > top[i]) { top[i] = v; d[i * 4] = Math.min(255, v * 270); d[i * 4 + 1] = a; d[i * 4 + 2] = b; }
+    }
+  }
+  for (let i = 0; i < size * size; i++) d[i * 4 + 3] = 255;
+  const t = new THREE.DataTexture(d, size, size, THREE.RGBAFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true;
+  return t;
+}

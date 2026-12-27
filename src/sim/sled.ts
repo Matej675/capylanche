@@ -157,7 +157,11 @@ export class Sled {
     this.endDrift(false); this.trick = -1; this.boostT = 0; this.boosterT = 0; this.hit = null; this.onRail = false;
     this.rescueT = RESCUE.time;
     // back onto the road, after the hole
-    const r = this.route; let s = this.p.s;
+    let r = this.route, s = this.p.s;
+    const hole = r.gaps.find(g => g.open && g.kind === 'bridge' && s > g.s0 - 6 && s < g.s1 + 10);
+    if (hole) { // missed the bridge: back to the road around the gorge
+      const main = this.track.main, side = r; s = lerp(side.forkS1, side.mergeS0, 0.36); this.route = r = main;
+    }
     for (const g of r.gaps) if (g.open && s > g.s0 - 6 && s < g.s1 + 4) s = g.s1 + 7;
     if (r !== this.track.main && s > r.length - 6) s = r.length - 6;
     let d = clamp(r.at(r.line, s), -r.at(r.hw, s) + 2, r.at(r.hw, s) - 2);
@@ -223,7 +227,7 @@ export class Sled {
     this.speed = Math.hypot(this.vx, this.vz);
     this.progress = this.route.at(this.route.mainS, this.p.s);
     this.surface = this.track.surface(this.route, this.p.s, this.p.d);
-    if (this.speed < 4 && !this.busy) { this.stuckT += dt; if (this.stuckT > 1.8) { this.stuckT = 0; this.startRescue('stuck'); } } else this.stuckT = 0;
+    if (this.speed < 4 && !this.busy && !this.finished) { this.stuckT += dt; if (this.stuckT > 1.8) { this.stuckT = 0; this.startRescue('stuck'); } } else this.stuckT = 0;
     if (this.stuckT > this.maxStuck) this.maxStuck = this.stuckT;
     c.driftPress = false;
   }
@@ -401,6 +405,7 @@ export class Sled {
       }
     }
     this.airTime += dt;
+    if (this.leftGround && this.airTime > 0.09) { this.leftGround = false; this.emit({ type: 'jump', id: this.index, x: this.x, y: this.y, z: this.z, speed: this.vy }); }
     this.vy -= AIR.gravity * dt;
     this.y += this.vy * dt;
     if (g !== -Infinity && this.y <= g) {
@@ -414,15 +419,16 @@ export class Sled {
 
   private leaveGround(): void {
     this.grounded = false; this.airTime = 0; this.hop = false; this.vy = this.groundVy;
-    this.emit({ type: 'jump', id: this.index, x: this.x, y: this.y, z: this.z, speed: this.vy });
+    this.leftGround = true;
     if (this.trickArmed > 0) { this.trickArmed = 0; this.startTrick(); }
   }
+  private leftGround = false;
 
   private land(g: number): void {
     const wasHop = this.hop, air = this.airTime;
     const slopeV = this.vx * this.gx + this.vz * this.gz;
     const impact = Math.max(0, slopeV - this.vy);
-    this.y = g; this.grounded = true; this.hop = false; this.groundVy = clamp(slopeV, -30, 30); this.vy = this.groundVy;
+    this.y = g; this.grounded = true; this.hop = false; this.leftGround = false; this.groundVy = clamp(slopeV, -30, 30); this.vy = this.groundVy;
     if (this.hit === 'tumble') { if (this.hitT < this.hitLen * 0.6 && impact > 3) { this.vy = impact * 0.32; this.grounded = false; this.y += 0.05; } this.emit({ type: 'land', id: this.index, impact, air, x: this.x, y: g, z: this.z }); return; }
     if (this.hit) return;
     if (!wasHop && air > 0.14) this.emit({ type: 'land', id: this.index, impact, air, x: this.x, y: g, z: this.z });
@@ -541,7 +547,7 @@ export class Sled {
     this.yaw = this.yaw + wrapPi(r.at(r.yaw, p.s) - this.yaw) * (1 - Math.exp(-14 * dt));
     const gap = this.track.gapAt(r, p.s, p.d);
     const ry = r.at(r.y, p.s) + this.track.profile(r, p.s, 0) ;
-    if (this.grounded && gap) { this.grounded = false; this.airTime = 0; this.vy = this.groundVy; this.emit({ type: 'jump', id: this.index, x: this.x, y: this.y, z: this.z, speed: this.vy }); if (this.trickArmed > 0) this.startTrick(); }
+    if (this.grounded && (gap || ry - this.y < -0.6)) { this.grounded = false; this.airTime = 0; this.vy = this.groundVy; this.emit({ type: 'jump', id: this.index, x: this.x, y: this.y, z: this.z, speed: this.vy }); if (this.trickArmed > 0) this.startTrick(); }
     if (this.grounded) {
       this.railY = damp(this.railY, 0, 12, dt); const y = ry + this.railY;
       this.groundVy = damp(this.groundVy, (y - this.y) / dt, 20, dt); this.y = y; this.vy = this.groundVy;

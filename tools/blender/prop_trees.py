@@ -6,7 +6,7 @@ from prop_common import *
 
 def tile_uv(i, u, v):
     """u, v in 0..1 with v up. Atlas is 4 x 2 with row 0 on top."""
-    y, x = divmod(i, 4); m = .006; u = m + (1 - 2 * m) * np.asarray(u, float); v = m + (1 - 2 * m) * np.asarray(v, float); return np.stack([(x + u) / 4, 1 - (y + 1 - v) / 2], -1)
+    y, x = divmod(i, 4); m = .006; u = m + (1 - 2 * m) * np.asarray(u, float); v = m + (1 - 2 * m) * np.asarray(v, float); return np.stack([(x + u) / 4, (y + 1 - v) / 2], -1)
 def fgeo(PG, UVG, C, wind, Nr, flip=False):
     """Card grid with custom normals. C (n, m) occlusion, wind (n, m) flutter weight, Nr (n, m, 3) normals."""
     n, m, _ = PG.shape; i = np.arange((n - 1) * m).reshape(n - 1, m)[:, :-1].ravel(); F = np.vstack([np.column_stack([i, i + 1, i + m + 1]), np.column_stack([i, i + m + 1, i + m])])

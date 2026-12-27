@@ -38,7 +38,7 @@ class Twigs:
             for f in ((0, 1, 2), (0, 2, 3), (0, 3, 4), (0, 4, 1), (1, 5, 2), (2, 5, 3), (3, 5, 4), (4, 5, 1)): s.F += np.column_stack([q(f[0]), q(f[1]), q(f[2])]).tolist()
             s.o += 6 * m
         if snow:
-            k = max(2, int(L / .012)); t = np.linspace(.02, 1, k) * L; pos = np.stack([np.interp(t, cum, pts[:, j]) for j in range(3)], 1)
+            k = max(2, int(L / .005)); t = np.linspace(.02, 1, k) * L; pos = np.stack([np.interp(t, cum, pts[:, j]) for j in range(3)], 1)
             s.skel.append(np.column_stack([pos[:, :2], snow * np.clip(1.08 - (t / L) ** 1.7, 0, 1) * r.uniform(.75, 1.2) * np.ones(k), pos[:, 2]]))
 def render(tw, name, cx=.5, cy=.5, span=1.):
     sc = bpy.context.scene
@@ -63,9 +63,9 @@ def render(tw, name, cx=.5, cy=.5, span=1.):
 def snowmap(tw, seed, rscale=1., cx=.5, cy=.5, span=1.):
     """Soft union of round clumps along the twigs, seen from the camera."""
     if not tw.skel: return np.zeros((S, S)), np.full((S, S), -1.)
-    sk = np.vstack(tw.skel); t = cKDTree(sk[:, :2]); yy, xx = np.mgrid[0:S, 0:S]; px = np.column_stack([(xx.ravel() + .5) / S * span + cx - span / 2, (S - yy.ravel() - .5) / S * span + cy - span / 2])
+    sk = np.vstack(tw.skel); sk = sk[sk[:, 2] * rscale > .0075]; t = cKDTree(sk[:, :2]); yy, xx = np.mgrid[0:S, 0:S]; px = np.column_stack([(xx.ravel() + .5) / S * span + cx - span / 2, (S - yy.ravel() - .5) / S * span + cy - span / 2])
     n1 = noise3.fbm(np.column_stack([px * 6, np.full(len(px), seed * 1.7)]), 3); n2 = noise3.fbm(np.column_stack([px * 26, np.full(len(px), seed * 2.3)]), 2)
-    d, i = t.query(px, k=16); rr = sk[i, 2] * rscale * np.clip(1 + .75 * n1 + .22 * n2, .05, 2)[:, None]
+    d, i = t.query(px, k=28); rr = sk[i, 2] * rscale * np.clip(1 + .75 * n1 + .22 * n2, .05, 2)[:, None]
     f = np.clip(1.25 - (d / np.maximum(rr, 1e-4)) ** 2, -1.5, 2); k = 6.; F = np.log(np.exp(k * f).mean(1)) / k + .10
     F = F.reshape(S, S); H = np.sqrt(np.clip(F, 0, None)) * sk[:, 2].mean() * rscale
     return H, F

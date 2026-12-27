@@ -38,3 +38,12 @@ Read `CAPYLANCHE_PROMPT.md` first: it is the brief. This file says how the parts
 - Assets: CC0 preferred, CC BY only with exact credit. Never anything ripped, non-commercial or unclear. No logins. kenney.nl refuses downloads, skip it. Give source URL + author + licence for each asset in your final report, and write them to `docs/credits/<area>.md`.
 - Look at your own output (screenshots, spectrograms) and be harsh. "Good enough for a prototype" is a failure. Iterate until it would pass in a released game.
 - Never hang: timeouts on everything. Be honest in the report about what was not tested.
+
+## Rendering pipeline (`src/render/Pipeline.ts`)
+`Pipeline` owns the `WebGLRenderer`, HDR target with MSAA, bloom and the final grading pass. Scenes never set `renderer.toneMapping`; output is linear HDR and graded in the post pass (AgX-like). Usage: `pipeline.render(scene, camera, look)` where `look` (see `src/render/look.ts`) has exposure, bloom, vignette, radial blur, tint.
+Menu scenes and races share one pipeline and one canvas (`#view`). DOM (HUD, menus) lies above in `#ui`.
+Fog: `src/render/fog.ts` patches three's fog chunks globally with height fog + sun glow, so every material that supports fog matches.
+
+## Game flow
+`src/main.ts` creates Pipeline, HostLink, AudioEngine, the asset library and the UI. The UI (`src/ui`) owns the flow title -> pairing -> mode -> capybara -> sled -> track -> race -> results and calls `GameApi`; the race session (`src/game`) calls `UiApi`. Contracts are in `src/game/types.ts`.
+`src/game/assets.ts`: `getAssets()` returns the shared loaded capybaras, sleds, items and props.

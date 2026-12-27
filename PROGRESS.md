@@ -1,14 +1,21 @@
 # PROGRESS
 
-**Start time: 2026-12-27 01:55 UTC**
+**Start time: 2026-12-27 01:55 UTC** (earliest end 08:55 UTC, latest end 11:55 UTC)
 
-Current phase: 0, preflight.
+Current phase: 1-4 in parallel. Main session: world renderer (`src/render/world`, `Pipeline.ts`, `src/game`, `src/main.ts`).
+
+## How the work is split
+Seven background workers (names for SendMessage): `phone` (src/net, src/controller), `capy` (src/render/capybara), `sleds` (src/render/sled, src/render/items, item icons), `props` (src/render/props), `audio` (src/audio), `fx` (src/render/fx), `ui` (src/ui, src/stage, index.html). They do not run git; the main session commits. Contracts: `docs/ARCHITECTURE.md`, `src/game/types.ts`.
 
 ## Done
-- (nothing yet)
+- Preflight
+- Simulation core: track builder, Thunder Peak, sled physics, 8 items, 7 rivals, avalanche, slabs, ice wall, bridge, lake, icicles (`src/sim`)
+- Tools: `tools/map.sh peak` (map picture), `npx tsx tools/simulate.ts 30 peak normal` (fast races), `npx tsx tools/routes.ts peak hard` (gain per side route)
 
 ## Next
-- Finish the preflight, then phase 1 (grey-box slope, handling, phone controller, pairing)
+- Renderer: pipeline, sky, fog, terrain, snow/ice, tunnels, bridge, cable, lake
+- Game session: camera, input, HUD state, podium, ghost, tutorial
+- Integrate workers' parts, then critique loops
 
 ## Known bugs
-- none yet
+- none noted

@@ -408,6 +408,6 @@ if __name__ == '__main__':
         reset(); RNG.seed(hash_ := sum(map(ord, i))); M = ALL[i]()
         if '--preview' in a or '--draft' in a:
             build(M, draft=True); S = SCRATCH + '/shots/'
-            preview(S + i + '_a.png'); 
-            if '--draft' not in a: preview(S + i + '_b.png', (0, 2.2, -5.2), (0, .5, 0), 60)
+            preview(S + i + '_a.png', res=(720, 480), spp=12); 
+            if '--draft' not in a: preview(S + i + '_b.png', (0, 2.2, -5.2), (0, .5, 0), 60, res=(720, 480), spp=12)
         else: build(M, spp=spp, out=f'{OUT}/{i}.glb')
