@@ -403,7 +403,7 @@ export class MusicPlayer {
   private cur: Playing | null = null;
   private wanted: MusicId | null = null;
   private wantOpts: MusicOpts = {};
-  private first = false; private final = false; private aval = 0;
+  private first = false; private final = false; private aval = 0; private ice = 0; private village = 0;
   private sting: AudioBufferSourceNode | null = null;
   private stingGain: GainNode | null = null;
 
@@ -414,7 +414,7 @@ export class MusicPlayer {
   play(track: MusicId, opts: MusicOpts = {}) {
     if (this.wanted === track && !opts.restart) return;
     this.wanted = track; this.wantOpts = opts;
-    if (track === 'peak' || track === 'aurora' || track === 'smoking') { this.first = this.final = false; this.aval = 0; }
+    if (track === 'peak' || track === 'aurora' || track === 'smoking') { this.first = this.final = false; this.aval = this.ice = this.village = 0; }
     this.kick();
   }
 
@@ -448,9 +448,13 @@ export class MusicPlayer {
   }
 
   private level(n: StemName): number {
+    const deep = Math.max(0, this.ice - 0.5) * 2;   // inside a cave drums and tune step back behind the ice layer
     switch (n) {
-      case 'lead': return this.final ? 1 : 1 - 0.25 * this.aval;
-      case 'intense': return this.final ? 1 : this.first ? 0.72 : 0;
+      case 'base': return 1 - 0.5 * deep;
+      case 'ice': return this.ice * (1 - 0.6 * this.aval);
+      case 'village': return this.village * (1 - 0.6 * this.aval);
+      case 'lead': return this.final ? 1 : (1 - 0.25 * this.aval) * (1 - 0.45 * deep);
+      case 'intense': return this.final ? 1 : this.first ? 0.72 * (1 - 0.6 * deep) : 0;
       case 'avalanche': return this.aval;
       default: return 1;
     }
@@ -477,13 +481,14 @@ export class MusicPlayer {
     return ((p.pos + Math.max(0, ctx.currentTime - p.startAt) * p.rate) * (m?.bpm ?? 120)) / 60;
   }
 
-  setState(s: { first: boolean; final: boolean; avalanche: number }) {
+  /** `ice` 0.5 = out on the glacier, 1 = inside an ice cave; `village` 0..1 = among the houses. */
+  setState(s: { first: boolean; final: boolean; avalanche: number; ice?: number; village?: number }) {
     const av = clamp(finite(s.avalanche, 0), 0, 1);
-    const q = Math.round(av * 20) / 20;
-    if (s.first === this.first && s.final === this.final && q === this.aval) return;
+    const q = Math.round(av * 20) / 20, ice = Math.round(clamp(finite(s.ice ?? 0, 0), 0, 1) * 10) / 10, village = Math.round(clamp(finite(s.village ?? 0, 0), 0, 1) * 10) / 10;
+    if (s.first === this.first && s.final === this.final && q === this.aval && ice === this.ice && village === this.village) return;
     const finalOn = s.final !== this.final;
     const barFade = s.first !== this.first || finalOn;
-    this.first = s.first; this.final = s.final; this.aval = q;
+    this.first = s.first; this.final = s.final; this.aval = q; this.ice = ice; this.village = village;
     const ctx = this.e._ctx, p = this.cur;
     if (!ctx || !p) return;
     const m = MUSIC[p.id], now = ctx.currentTime;
@@ -500,6 +505,7 @@ export class MusicPlayer {
       g.cancelScheduledValues(0);
       g.setValueAtTime(g.value, now);
       if (n === 'avalanche') g.setTargetAtTime(v, now, 0.25);
+      else if (n === 'ice' || n === 'village') g.setTargetAtTime(v, now, 0.4);
       else g.linearRampToValueAtTime(v, tEnd);
     }
     if (finalOn && m?.stems.intense) {
@@ -739,7 +745,7 @@ export class AudioEngine {
           const data = datas[i];
           if (!data) continue;
           // Quiet background layers are decoded at a lower rate: a third less memory, no audible loss.
-          const buf = await this.decode(data.slice(0), names[i] === 'avalanche' ? 32000 : 0);
+          const buf = await this.decode(data.slice(0), names[i] === 'avalanche' || names[i] === 'ice' || names[i] === 'village' ? 32000 : 0);
           if (buf) out[names[i]] = buf;
           onProgress?.(0.75 + (0.25 * (i + 1)) / names.length);
         }

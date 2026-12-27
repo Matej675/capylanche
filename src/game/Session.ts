@@ -284,7 +284,7 @@ export class Session {
     if (!this.hud.finalText && p > t.finish - 345 && this.phase === 'race') { this.hud.finalText = true; A.play('finalCue'); }
     { const g = race.mountain.groomers[0]; if (g) { const d = Math.hypot(g.x - me.x, g.z - me.z); amb('groomer', d < 190 ? 0.55 + 0.45 * g.speed / GROOMER.speed : 0, g); } }
     const a = race.mountain.avalanche; if (a.active) { const q = t.pointOn(t.main, Math.min(a.front, t.main.length - 1), 0, 2); amb('avalanche', a.stopped ? 0 : clamp01(a.t), q); }
-    const av = a.active && !a.stopped ? clamp01(1 - (p - a.front) / 160) : 0; A.music.setState({ first: me.place === 1, final: this.hud.finalStretch, avalanche: av });
+    const av = a.active && !a.stopped ? clamp01(1 - (p - a.front) / 160) : 0; A.music.setState({ first: me.place === 1, final: this.hud.finalStretch, avalanche: av, ice: inside && w.insideKind === 'cave' ? 1 : sec === 'glacier' || sec === 'lake' ? 0.5 : 0, village: clamp01((p - (t.finish - 370)) / 70) });
   }
 
   // ------------------------------------------------------------------ HUD and phone

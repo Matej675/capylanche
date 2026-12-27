@@ -150,6 +150,6 @@ export type LoopName = keyof typeof LOOPS;
 export type TrackMusic = 'peak' | 'aurora' | 'smoking';
 export type MusicId = 'menu' | 'podium' | 'results' | TrackMusic;
 export type StingerName = 'countdown' | 'win' | 'finish' | 'record';
-export type StemName = 'full' | 'base' | 'lead' | 'intense' | 'avalanche';
+export type StemName = 'full' | 'base' | 'lead' | 'intense' | 'avalanche' | 'ice' | 'village';
 export type Surface = 'snow' | 'powder' | 'ice' | 'rock' | 'wood' | 'rail';
 export type Space = 'open' | 'forest' | 'cave' | 'mine';

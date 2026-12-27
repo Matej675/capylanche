@@ -57,10 +57,14 @@ for line in re.findall(r"^  \w+: \{ bpm: .*$", src, re.M):
         j, step, ins = seam(v); tp = truepeak(v); l = lufs(v); print(f'music {k:8s} {n:10s} {len(v) / SR:6.2f}s {l:6.1f} LUFS peak {tp:5.1f} seam {j:.2f} step {step:.1f}/{ins:.1f}')
         if tp > -.3: fail(f'{k} {n}: true peak {tp:.1f}')
         if j > 2.5 or step > ins + 3: fail(f'{k} {n}: audible seam')
-    full = sum(v for n, v in x.items() if n != 'avalanche'); l = lufs(full); tp = truepeak(full); print(f'music {k:8s} together            {l:6.1f} LUFS peak {tp:5.1f}')
+    full = sum(v for n, v in x.items() if n not in ('avalanche', 'ice', 'village')); l = lufs(full); tp = truepeak(full); print(f'music {k:8s} together            {l:6.1f} LUFS peak {tp:5.1f}')
     if not -19 <= l <= -13.5: fail(f'{k}: mix at {l:.1f} LUFS')
     if tp > 0: fail(f'{k}: mix clips ({tp:.1f})')
-    if k == 'peak': peak_mix = full
+    if k == 'peak':
+        peak_mix = full
+        for nm, mix in (('in the ice cave', .5 * x['base'] + .55 * x['lead'] + x['ice']), ('on the glacier', x['base'] + x['lead'] + .5 * x['ice']), ('in the village', full + x['village'])):
+            l = lufs(mix); tp = truepeak(mix); print(f'music {k:8s} {nm:18s}  {l:6.1f} LUFS peak {tp:5.1f}')
+            if not -19 <= l <= -12.5 or tp > 1.5: fail(f'{k} {nm}: mix at {l:.1f} LUFS, peak {tp:.1f}')
 if peak_mix is not None:
     # a wild moment: leading player drifting on snow with wind, two explosions, rocket, voices; volumes as in the engine's tables
     n = 12 * SR; y = st(peak_mix[20 * SR:20 * SR + n]) * db(-6); r = np.random.default_rng(1)
@@ -72,5 +76,5 @@ if peak_mix is not None:
     print(f'busy race mix before the master limiter: {lufs(y):.1f} LUFS, peak {truepeak(y):.1f} dB')
     if truepeak(y) > 9: fail('race mix needs more than 9 dB of limiting')
 print(f'total {total / 1e6:.2f} MB')
-if total > 14e6: fail('public/audio is larger than 14 MB')
+if total > 17e6: fail('public/audio is larger than 17 MB')
 print('OK' if not bad else f'{len(bad)} problems'); sys.exit(bool(bad))

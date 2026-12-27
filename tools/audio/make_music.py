@@ -1,5 +1,5 @@
 """Composes, plays and mixes all music. Original tunes; the instruments are CC0 sample sets (docs/credits/audio.md).
-Usage: make_music.py [menu|podium|results|peak|stingers ...]   without names: everything."""
+Usage: make_music.py [menu|podium|results|peak|places|stingers ...]   without names: everything."""
 import sys, json, zlib, time
 from orch import *
 import dsp
@@ -216,6 +216,47 @@ def peak():
     av = (ap + at) * db(-14.5 - lufs(drums + bass + comp_ + gtr + pad_ + lead + ctr + ip + it) + 1); m['avalanche'] = limit(np.concatenate([av, av]), -2)[len(av):]
     return s, m, {'base': 3, 'lead': 3, 'intense': 2, 'avalanche': 1.5}
 
+def places():
+    """Two more layers for the race theme, bar by bar over the same chords: 'ice' for the glacier and the caves (glass, bells, harp), 'village' for the last street
+    (sleigh bells, church bell, claps, accordion). Rendered on their own, so the other layers stay as they are."""
+    s = Song(160, 72, tail=5, name='places'); P, T = s.play, s.tune
+    secs = [('in', 0, ['D', 'D', 'G', 'A']), ('A', 4, Ac), ('A', 12, Ac), ('B', 20, Bc), ('Y', 28, Yc), ('C', 36, Cc), ('A', 52, Ac), ('A', 60, Ac), ('T', 68, ['Bm', 'G', 'Em7', 'A7'])]
+    for nm, b0, cs in secs:
+        for i, c in enumerate(cs):
+            b = b0 + i; v = voice(c, 74, 5); up = (0, 2, 1, 3, 2, 4, 3, 2) if i % 2 == 0 else (4, 2, 3, 1, 2, 0, 1, 2)
+            # ice: a harp and glockenspiel ripple that wanders left and right, bowed glasses, a slow bell tune, drops of water
+            for k in range(8):
+                pn = .55 * math.sin((b * 8 + k) * .39); P('ice_b', 'harp', b, k / 2, v[up[k]] - 12, .9, .75 if k % 2 == 0 else .55, 0, pn)
+                if k % 2 == 0: P('ice_b', 'glock', b, k / 2, v[up[k]] + (12 if v[up[k]] < 84 else 0), .9, .5 if k else .7, -5, -pn)
+                P('ice_b', 'vibes', b, k / 2 + .25, v[up[(k + 3) % 8]] - 12, .45, .42, -9, -pn)
+            if i % 2 == 0:
+                for m, pn in zip(voice(c, 62, 3), (-.5, .5, 0)): P('ice_p', 'glass', b, 0, m, 7.6, .7, 0, pn)
+            for m, ins, pn in zip(voice(c, 55, 2), ('vc_trem', 'vla_sus'), (.4, -.4)): P('ice_p', ins, b, 0, m, 3.95, .5, -6, pn)
+            P('ice_b', 'chime', b, 0, v[0], 3, .8, -1, .2); P('ice_b', 'chime', b, 2.5, v[2], 1.5, .55, -5, -.35)
+            if i % 4 == 3: P('ice_b', 'triangle', b, 3, 0, 1, .6, -10, .5)
+            if i % 8 == 7: P('ice_b', 'belltree', b, 1, 0, 4, .6, -13, -.3)
+            P('ice_d', 'taiko', b, 0, 0, 1.5, .7, 0); P('ice_d', 'taiko', b, 2.5, 0, 1, .45, -3)
+            for k in range(8): P('ice_d', 'cabasa', b, k / 2, 0, .2, .6 if k % 2 else .35, -12, .35 if k % 2 else -.35)
+            # village: sleigh bells on every eighth, claps, a church bell, hearty accordion and tuba, the crowd stamping along
+            for k in range(8): P('vil_d', 'sleigh', b, k / 2, 0, .4, (.95, .5, .75, .5)[k % 4], -2, .25 if k % 2 else -.25)
+            for bt in (1, 3): P('vil_d', 'claps', b, bt, 0, .3, .95, -1, -.3); P('vil_d', 'claps', b, bt, 0, .3, .85, -3, .35); P('vil_d', 'tamb_hit', b, bt, 0, .3, .8, -8, .4)
+            for bt in (0, 2): P('vil_d', 'frame', b, bt, 0, .5, .9, -2)
+            if i % 2 == 0: P('vil_b', 'tubular', b, 0, root(c, 62), 6, .85, 0, .15)
+            for bt in (.5, 1.5, 2.5, 3.5):
+                for m in voice(c, 62, 3): P('vil_t', 'accordion', b, bt, m, .3, .8, -4, .3)
+            r = root(c, 38)
+            for bt, m in ((0, r), (2, r + 7 if r + 7 < 50 else r - 5)): P('vil_t', 'tuba_st', b, bt, m, .6, .9, -1)
+    # the tune once more: bells for the ice, glockenspiel, fiddle and recorder for the village
+    slow = lambda t: [(b, m, max(d, 1.4)) for b, m, d in parse(t) if b % 1 == 0]
+    for b0, t in ((4, A), (12, A), (20, B), (36, C), (52, A), (60, A)):
+        T('ice_b', 'chime', b0, slow(t), .7, -3, -.1); T('vil_t', 'glock', b0, t, .7, -6, -.35, tr=12); T('vil_t', 'recorder', b0, t, .75, -4, .2, tr=12 if t is not B else 0); T('vil_t', 'fiddle_spic', b0, t, .8, -4, -.2)
+    print('places notes', s.count, flush=True); H, R_ = ir('hall'), ir('room'); F = s.finish
+    ice = F('ice_b', -20, (('hp', 240), ('hs', 7000, 2)), -7, H) + F('ice_p', -25, (('hp', 150), ('pk', 2600, .8, -2)), -8, H) + F('ice_d', -29, (('hp', 50),), -8, H)
+    vil = F('vil_d', -22, (('hp', 90), ('hs', 9000, 1)), -17, R_) + F('vil_b', -27, (('hp', 170),), -9, H) + F('vil_t', -23, (('hp', 70), ('pk', 2600, .8, -1)), -16, R_)
+    m = {}
+    for k, x, l in (('ice', ice, -18.5), ('village', vil, -21)): x = x * db(l - lufs(x)); m[k] = limit(np.concatenate([x, x]), -3)[len(x):]
+    return s, m, {'ice': 2, 'village': 1.5}
+
 def tr(notes, k): return [(b, m + k, d) for b, m, d in parse(notes)]
 def menu():
     s = Song(98, 40, swing=.6, name='menu'); P = s.play; T = s.tune
@@ -341,11 +382,14 @@ def stingers():
     P('d', 'belltree', 0, 0, 0, 3, .8, -6); P('d', 'crash', 0, 4, 0, 4, .9, -4); P('d', 'taiko', 0, 4, 0, 1, .9, 0); one('st_record', s, {'d': (-2, -14), 't': (0, -9)}, -11.5, 4.0)
 
 if __name__ == '__main__':
-    os.makedirs(OUT + 'music', exist_ok=True); names = sys.argv[1:] or ['stingers', 'menu', 'podium', 'results', 'peak']
+    os.makedirs(OUT + 'music', exist_ok=True); names = sys.argv[1:] or ['stingers', 'menu', 'podium', 'results', 'peak', 'places']
     for k in names:
         t0 = time.time()
         if k == 'stingers': stingers(); continue
         s, stems, q = globals()[k]()
+        if k == 'places':   # joins the stems of the race theme
+            for n, x in stems.items(): write_ogg(f'{OUT}music/peak_{n}.ogg', x, q[n]); print(k, n, 'lufs %.1f peak %.1f' % (lufs(x), truepeak(x)), flush=True)
+            j = json.load(open(f'{OUT}music_peak.json')); assert abs(j['seconds'] - s.L / SR) < 1e-6; j['stems'] = [n for n in j['stems'] if n not in stems] + list(stems); json.dump(j, open(f'{OUT}music_peak.json', 'w')); continue
         for n, x in stems.items(): write_ogg(f'{OUT}music/{k}_{n}.ogg', x, q[n]); print(k, n, 'lufs %.1f peak %.1f' % (lufs(x), truepeak(x)), flush=True)
         json.dump(dict(bpm=s.bpm, beats=s.beats, seconds=s.L / SR, stems=list(stems)), open(f'{OUT}music_{k}.json', 'w')); full = sum(v for a, v in stems.items() if a != 'avalanche')
         X = np.abs(np.fft.rfft(mono(full))) ** 2; f = np.fft.rfftfreq(len(full), 1 / SR); tot = X.sum(); bands = [round(10 * math.log10(X[(f >= a) & (f < b)].sum() / tot), 1) for a, b in ((20, 80), (80, 250), (250, 800), (800, 2500), (2500, 6000), (6000, 16000))]
