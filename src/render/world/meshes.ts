@@ -62,7 +62,10 @@ export function roadMeshes(track: Track, terrain: Terrain, r: Route, material: T
       if (e === 'ice') ice = Math.max(ice, smoothstep(0.4, 1.6, x0) * 0.9 * (1 - smoothstep(9, 15, x0)));
       if (e === 'rock') { rock = Math.max(rock, smoothstep(0.6, 2, x0) * 0.6 * (1 - smoothstep(8, 15, x0))); pow *= 0.5; }
       // side roads grow out of the main road's snow instead of starting at a hard line
-      if (hide && track.partner(r, s)) { q2.s = track.partnerS(r, track.main, s); track.project(track.main, x, z, q2); const o = Math.abs(q2.d) - track.main.at(track.main.hw, q2.s), k = smoothstep(-0.5, 6, o); ice *= k; rock *= k; if (o < 0) P[c * 3 + 1] -= 0.25; }
+      if (hide && track.partner(r, s)) { q2.s = track.partnerS(r, track.main, s); track.project(track.main, x, z, q2); const o = Math.abs(q2.d) - track.main.at(track.main.hw, q2.s), k = smoothstep(-0.5, 6, o); ice *= k; rock *= k; if (o < 0) P[c * 3 + 1] -= 0.25;
+        // beside both roads the shoulders lie on top of each other: this one takes the look of the main road's
+        if (o > 0 && x0 > 0) { const M = track.main, mi = M.idx(q2.s), me = q2.d < 0 ? M.left[mi] : M.right[mi], t = smoothstep(0, 1.2, x0), f = 1 - smoothstep(0, 2.2, o), v = weights(M.surf[mi]);
+          ice += t * (Math.max(v[0] * f, me === 'ice' ? smoothstep(0.4, 1.6, o) * 0.9 * (1 - smoothstep(9, 15, o)) : 0) - ice); rock += t * (Math.max(v[1] * f, me === 'rock' ? smoothstep(0.6, 2, o) * 0.6 * (1 - smoothstep(8, 15, o)) : 0) - rock); } }
       W[c * 4] = ice; W[c * 4 + 1] = rock; W[c * 4 + 2] = pow; W[c * 4 + 3] = v[3] * fade;
       R[c * 3] = s; R[c * 3 + 1] = d; R[c * 3 + 2] = d / hw;
     }

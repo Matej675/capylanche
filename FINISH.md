@@ -67,7 +67,7 @@ All gameplay numbers are in one file: <https://github.com/Matej675/capylanche/bl
 | Quicker drift boost | `DRIFT.chargeTimes` | 0.75, 1.65, 2.85 | 0.6, 1.4, 2.4 |
 | Easier or harder rivals | `RIVALS`, value `pace` | 0.925 / 0.965 / 1.0 | steps of 0.01 |
 | Rivals closer around you | `RIVALS`, value `company` (metres ahead or behind you) | see file | smaller numbers |
-| Rivals helped or slowed less | `RIVALS`, values `catchUp` and `holdBack` | 0.05 / 0.05 to 0.075 | 0.03 to 0.08 |
+| Rivals helped or slowed less | `RIVALS`, values `catchUp` and `holdBack` | 0.05 / 0.05 to 0.07 | 0.03 to 0.08 |
 | Failed tricks cost less | `AIR.trickFail` | 0.88 | 0.8 to 0.95 |
 | Avalanche closer (smaller) or further away | `AVALANCHE.heels` | 26 | 18 to 40 |
 | Rockets that follow better or worse | `ITEM.rpg.homing` | 1.5 | 1.0 to 2.0 |

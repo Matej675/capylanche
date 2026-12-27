@@ -25,7 +25,7 @@ Choices made without asking, because the brief says to choose what makes the gam
 - **The avalanche gets a 1.5 second look back.** When it breaks loose behind the player, the camera cuts to the front of the sled and the sled steers itself. Without it nobody would ever see the avalanche.
 - **The avalanche carries you along** instead of stopping you, because no hit may make the player stand still.
 - **The yeti runs beside the sled**, not between the camera and the sled, where it filled the whole screen.
-- **Rivals stay closer to the player.** Catch-up help is at most 5.5% and works within 95 metres. Before that change the player was often alone on the mountain.
+- **Rivals stay closer to the player.** Catch-up help is small (today's numbers: see "Only some rivals have a favourite place" below). Before that change the player was often alone on the mountain.
 - **"Final stretch!" appears at the village**, 345 metres before the line. The faster music already starts earlier.
 
 - **The course rolls.** 28 crests and dips were added late, after critics called it flat. The height at every jump and side route stayed the same, so nothing else had to change.
@@ -62,8 +62,12 @@ Choices made without asking, because the brief says to choose what makes the gam
 - **Avalanche run with bends.** It was almost straight. Four sweeping bends keep it fast, but now you drift with the avalanche behind you. The heading at the end is unchanged, so the village did not move.
 - **On Hard nobody waits for you.** The rivals' favourite places no longer move back towards the finish on Hard; on Easy and Normal a little less than before.
 - **The ice cave is long and fast.** 412 m with real bends, but clean blue ice that carries the sled. Done well it gains about 2.4 s.
-- **Only some rivals have a favourite place near the player.** The others race for themselves and are only slowed or helped beyond 55 m, by 5 % at most. Your place at the finish depends on your driving.
+- **Only some rivals have a favourite place near the player.** The others race for themselves and are only slowed or helped beyond 55 m: helped by 6 % at most, slowed by 7.5 % at most on Normal (Easy 8.8 %, Hard 6.3 %). Your place at the finish depends on your driving.
 - **Lamp light in tunnels is baked into the walls.** Real lamps would cost too much on the tablet, and there would be too many of them.
 - **Each capybara has its own coat pattern**, so you can tell them apart from behind at speed.
 - **A resting finger throws the item forward.** After 0.16 s without sliding down there is nothing left to wait for.
 - **The first drift level does not dip the music.** It happens every few seconds, and the pumping would be tiring.
+- **Speed blur in its own half-size pass.** Costs one more small full-screen pass, but gives smooth streaks instead of noise.
+- **True places on the route line.** Heads may overlap a little; a wrong place would be worse.
+- **Faces stay calm.** A critic asked for strain and joy; the brief wants the same calm face throughout. So a boost flutters the cheeks, a trick gives a blissful half-closed look, nothing more.
+- **Sleds differ by feel, not by top speed.** Top speeds lie within 1.2 %, acceleration between 0.86 and 1.28, handling between 0.93 and 1.09. In 64 simulated races per difficulty every sled wins 6 to 15 times.
