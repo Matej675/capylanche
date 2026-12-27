@@ -128,7 +128,7 @@ interface Buf { pos: number[]; nor: number[]; w: number[]; idx: number[] }
 export function terrainMeshes(terrain: Terrain, material: THREE.Material, holes: (x: number, z: number) => boolean): LandBlock[] {
   const SIZE = 192, M = 760, out: LandBlock[] = [], near = new Map<string, Buf>(), low = new Map<string, Buf>(), quiet = new Map<string, Buf>();
   const x0 = Math.floor((terrain.minX - M) / SIZE), x1 = Math.ceil((terrain.maxX + M) / SIZE), z0 = Math.floor((terrain.minZ - M) / SIZE), z1 = Math.ceil((terrain.maxZ + M) / SIZE);
-  const tile = (gx: number, gz: number, cells: number, away: number, into: Map<string, Buf>, group: number, sink: number): void => {
+  const tile = (gx: number, gz: number, cells: number, away: number, into: Map<string, Buf>, group: number, sink: number, open: readonly boolean[] = [true, true, true, true]): void => {
     const st = SIZE / cells, n = cells + 3;
     const H = new Float32Array(n * n), O = new Float32Array(n * n), C = new Float32Array(n * n);
     for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const x = gx * SIZE + (i - 1) * st, z = gz * SIZE + (j - 1) * st; H[i * n + j] = terrain.height(x, z); O[i * n + j] = terrain.near.out; if (away < 200 || sink > 4) C[i * n + j] = terrain.crevasse(st * 1.5, Math.min(13, 1.5 + st * 1.5)) ? 12 : 0; }
@@ -151,11 +151,12 @@ export function terrainMeshes(terrain: Terrain, material: THREE.Material, holes:
     // skirts, seen from both sides
     const drop = st * 0.8 + 1;
     const edge = (at: (i: number) => number): void => { for (let i = 0; i < v; i++) { const k = b + at(i); pos.push(pos[k * 3], pos[k * 3 + 1] - drop, pos[k * 3 + 2]); nor.push(nor[k * 3], nor[k * 3 + 1], nor[k * 3 + 2]); w.push(0, 0, w[k * 4 + 2], 0); if (i > 0) { const a = b + at(i - 1), s = skirtAt; idx.push(a, k, s - 1, k, s, s - 1, a, s - 1, k, k, s - 1, s); } skirtAt++; } };
-    edge(i => i); edge(i => cells * v + i); edge(i => i * v); edge(i => i * v + cells);
+    if (open[0]) edge(i => i); if (open[1]) edge(i => cells * v + i); if (open[2]) edge(i => i * v); if (open[3]) edge(i => i * v + cells);
   };
+  const outs = new Map<string, number>(), awayOf = (gx: number, gz: number): number => { const k = `${gx}:${gz}`; let o = outs.get(k); if (o === undefined) { terrain.height((gx + 0.5) * SIZE, (gz + 0.5) * SIZE); o = terrain.near.out; outs.set(k, o); } return o; };
   for (let gx = x0; gx < x1; gx++) for (let gz = z0; gz < z1; gz++) {
-    terrain.height((gx + 0.5) * SIZE, (gz + 0.5) * SIZE); const away = terrain.near.out;
-    if (away < 130) { tile(gx, gz, 36, away, near, 2, 3.4); tile(gx, gz, 12, 1e9, low, 2, 6); } else tile(gx, gz, 16, away, quiet, 4, 3.4);
+    const away = awayOf(gx, gz), rim = (x: number, z: number): boolean => x < x0 || x >= x1 || z < z0 || z >= z1 || awayOf(x, z) < 130;      // two quiet tiles fit together without a skirt
+    if (away < 130) { tile(gx, gz, 36, away, near, 2, 3.4); tile(gx, gz, 12, 1e9, low, 2, 6); } else tile(gx, gz, 16, away, quiet, 4, 3.4, [rim(gx - 1, gz), rim(gx + 1, gz), rim(gx, gz - 1), rim(gx, gz + 1)]);
   }
   const mesh = (f: Buf | undefined, name: string): THREE.Mesh | null => {
     if (!f || !f.idx.length) return null; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(f.pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(f.nor, 3)); g.setAttribute('aW', new THREE.Float32BufferAttribute(f.w, 4)); g.setIndex(f.idx); g.computeBoundingSphere();

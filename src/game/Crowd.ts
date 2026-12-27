@@ -42,9 +42,9 @@ function bake(assets: Assets, celebrate: number, CELL: number): Baked {
 
 export class Crowd {
   private readonly group = new THREE.Group(); private readonly time = { value: 0 }; private readonly meshes: THREE.InstancedMesh[] = []; private readonly mats: THREE.Material[] = []; private readonly own: THREE.BufferGeometry[] = [];
-  private readonly sets: { body: THREE.InstancedMesh; wear: THREE.InstancedMesh; plain: THREE.InstancedMesh; m: Float32Array; c: Float32Array; w: Float32Array }[] = [];
+  private readonly sets: { body: THREE.InstancedMesh; plain: THREE.InstancedMesh; dot: THREE.InstancedMesh; wear: THREE.InstancedMesh; knit: THREE.InstancedMesh; m: Float32Array; c: Float32Array; w: Float32Array }[] = [];
   constructor(world: World, assets: Assets, share: number) {
-    baked ??= [bake(assets, 1, 0.052), bake(assets, 0.25, 0.052), bake(assets, 1, 0.115), bake(assets, 0.25, 0.115)];
+    baked ??= [bake(assets, 1, 0.052), bake(assets, 0.25, 0.052), bake(assets, 1, 0.115), bake(assets, 0.25, 0.115), bake(assets, 1, 0.17), bake(assets, 0.25, 0.17)];
     const t = world.track, m = t.main, rng = new Rng(77), at: { x: number; y: number; z: number; yaw: number }[] = [], rows = (assets.props.extra('grandstand').rows as number[][] | undefined) ?? [[0.48, 1.5]];
     for (const it of world.dressing.items) if (it.name === 'grandstand') for (const [y, z] of rows) for (let k = 0; k < 6; k++) {
       if (rng.next() > 0.92 * share) continue; const x = (k - 2.5) * 1.04 + rng.range(-0.12, 0.12), s = Math.sin(it.yaw), c = Math.cos(it.yaw);
@@ -83,20 +83,22 @@ export class Crowd {
     };
     const fur = mat(0.95, true), wool = mat(0.9, false), color = new THREE.Color(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
     for (let k = 0; k < 2; k++) {
-      const b = baked[k], simple = baked[k + 2];
+      const b = baked[k], simple = baked[k + 2], tiny = baked[k + 4];
       const list = at.filter((_, i) => i % 2 === k); if (!list.length) continue;
       // scarf and hat as one woollen piece
-      const ring = new THREE.TorusGeometry(0.262, 0.07, 6, 14).toNonIndexed(), hat = new THREE.SphereGeometry(0.215, 10, 5, 0, 6.2832, 0, 1.5).toNonIndexed(), bob = new THREE.IcosahedronGeometry(0.075, 1); ring.rotateX(Math.PI / 2 + 0.22); ring.scale(1, 1.15, 1.02); ring.translate(b.neck.x, b.neck.y - 0.02, b.neck.z + 0.045); hat.scale(1, 0.95, 1.08); hat.translate(b.top.x, b.top.y - 0.10, b.top.z - 0.02); bob.translate(b.top.x, b.top.y + 0.15, b.top.z - 0.03);
-      const g = new THREE.BufferGeometry(), parts = [ring, hat, bob], n = parts.reduce((q, p) => q + p.getAttribute('position').count, 0), pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3).fill(1); let o = 0;
-      for (const p of parts) { pos.set(p.getAttribute('position').array as Float32Array, o); nor.set(p.getAttribute('normal').array as Float32Array, o); if (p === bob) col.fill(1.6, o, o + p.getAttribute('position').count * 3); o += p.getAttribute('position').count * 3; p.dispose(); }
-      g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); this.own.push(g);
-      const body = new THREE.InstancedMesh(b.body, fur, list.length), wear = new THREE.InstancedMesh(g, wool, list.length), plain = new THREE.InstancedMesh(simple.body, fur, list.length);
+      const wool3 = (fine: boolean): THREE.BufferGeometry => {
+        const ring = new THREE.TorusGeometry(0.262, 0.07, fine ? 6 : 4, fine ? 14 : 8).toNonIndexed(), hat = new THREE.SphereGeometry(0.215, fine ? 10 : 6, fine ? 5 : 2, 0, 6.2832, 0, 1.5).toNonIndexed(), bob = new THREE.IcosahedronGeometry(0.075, fine ? 1 : 0); ring.rotateX(Math.PI / 2 + 0.22); ring.scale(1, 1.15, 1.02); ring.translate(b.neck.x, b.neck.y - 0.02, b.neck.z + 0.045); hat.scale(1, 0.95, 1.08); hat.translate(b.top.x, b.top.y - 0.10, b.top.z - 0.02); bob.translate(b.top.x, b.top.y + 0.15, b.top.z - 0.03);
+        const g = new THREE.BufferGeometry(), parts = [ring, hat, bob], n = parts.reduce((q, p) => q + p.getAttribute('position').count, 0), pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3).fill(1); let o = 0;
+        for (const p of parts) { pos.set(p.getAttribute('position').array as Float32Array, o); nor.set(p.getAttribute('normal').array as Float32Array, o); if (p === bob) col.fill(1.6, o, o + p.getAttribute('position').count * 3); o += p.getAttribute('position').count * 3; p.dispose(); }
+        g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); this.own.push(g); return g;
+      };
+      const body = new THREE.InstancedMesh(b.body, fur, list.length), wear = new THREE.InstancedMesh(wool3(true), wool, list.length), knit = new THREE.InstancedMesh(wool3(false), wool, list.length), plain = new THREE.InstancedMesh(simple.body, fur, list.length), dot = new THREE.InstancedMesh(tiny.body, fur, list.length);
       list.forEach((q, i) => {
         const s = rng.range(0.86, 1.12); M.compose(P.set(q.x, q.y, q.z), Q.setFromAxisAngle(up, q.yaw), S.setScalar(s)); body.setMatrixAt(i, M); wear.setMatrixAt(i, M);
         body.setColorAt(i, color.set(CAPYS[Math.floor(rng.next() * CAPYS.length)].fur.base)); wear.setColorAt(i, color.set(COLORS[Math.floor(rng.next() * COLORS.length)].main));
       });
-      plain.setColorAt(0, color); const n0 = list.length; this.sets.push({ body, wear, plain, m: body.instanceMatrix.array.slice(0, n0 * 16) as Float32Array, c: body.instanceColor!.array.slice(0, n0 * 3) as Float32Array, w: wear.instanceColor!.array.slice(0, n0 * 3) as Float32Array });
-      for (const q of [body, wear, plain]) { q.frustumCulled = false; q.receiveShadow = true; q.name = 'crowd'; this.meshes.push(q); this.group.add(q); }
+      for (const q of [plain, dot, knit]) q.setColorAt(0, color); const n0 = list.length; this.sets.push({ body, plain, dot, wear, knit, m: body.instanceMatrix.array.slice(0, n0 * 16) as Float32Array, c: body.instanceColor!.array.slice(0, n0 * 3) as Float32Array, w: wear.instanceColor!.array.slice(0, n0 * 3) as Float32Array });
+      for (const q of [body, plain, dot, wear, knit]) { q.frustumCulled = false; q.receiveShadow = true; q.name = 'crowd'; this.meshes.push(q); this.group.add(q); }
       // the shadows come from plain capsules, they are only seen as soft blobs
       const shade = new THREE.InstancedMesh(CAPSULE, SHADE, list.length); shade.instanceMatrix = new THREE.InstancedBufferAttribute((body.instanceMatrix.array as Float32Array).slice(), 16); shadeOnly(shade, true, false); shade.computeBoundingSphere(); this.meshes.push(shade); this.group.add(shade);
     }
@@ -108,15 +110,15 @@ export class Crowd {
   update(dt: number, cam: THREE.PerspectiveCamera): void {
     this.time.value += dt; if (!this.group.visible) return; const e = cam.matrixWorld.elements, cx = e[12], cz = e[14], l = Math.hypot(e[8], e[10]) || 1, fx = -e[8] / l, fz = -e[10] / l, wide = Math.tan(cam.fov * Math.PI / 360) * cam.aspect * 1.12;
     for (const s of this.sets) {
-      let a = 0, b = 0, w = 0; const n = s.m.length / 16;
+      let a = 0, b = 0, c = 0; const n = s.m.length / 16;
       for (let i = 0; i < n; i++) {
         const dx = s.m[i * 16 + 12] - cx, dz = s.m[i * 16 + 14] - cz, z = dx * fx + dz * fz, x = Math.abs(dx * fz - dz * fx); if (z < -1.5 || x > Math.max(0, z) * wide + 3) continue;
-        const near = dx * dx + dz * dz < 14 * 14, q = near ? s.body : s.plain, at = near ? a++ : b++;
-        for (let k = 0; k < 16; k++) { const v = s.m[i * 16 + k]; q.instanceMatrix.array[at * 16 + k] = v; s.wear.instanceMatrix.array[w * 16 + k] = v; }
-        for (let k = 0; k < 3; k++) { q.instanceColor!.array[at * 3 + k] = s.c[i * 3 + k]; s.wear.instanceColor!.array[w * 3 + k] = s.w[i * 3 + k]; } w++;
+        const d2 = dx * dx + dz * dz, tier = d2 < 14 * 14 ? 0 : d2 < 34 * 34 ? 1 : 2, q = tier === 0 ? s.body : tier === 1 ? s.plain : s.dot, at = tier === 0 ? a++ : tier === 1 ? b++ : c++, wool = tier < 2 ? s.wear : s.knit, wa = tier < 2 ? a + b - 1 : at;
+        for (let k = 0; k < 16; k++) { const v = s.m[i * 16 + k]; q.instanceMatrix.array[at * 16 + k] = v; wool.instanceMatrix.array[wa * 16 + k] = v; }
+        for (let k = 0; k < 3; k++) { q.instanceColor!.array[at * 3 + k] = s.c[i * 3 + k]; wool.instanceColor!.array[wa * 3 + k] = s.w[i * 3 + k]; }
       }
-      s.body.count = a; s.plain.count = b; s.wear.count = w;
-      for (const q of [s.body, s.plain, s.wear]) { q.visible = q.count > 0; q.instanceMatrix.needsUpdate = true; q.instanceColor!.needsUpdate = true; }
+      s.body.count = a; s.plain.count = b; s.dot.count = c; s.wear.count = a + b; s.knit.count = c;
+      for (const q of [s.body, s.plain, s.dot, s.wear, s.knit]) { q.visible = q.count > 0; q.instanceMatrix.needsUpdate = true; q.instanceColor!.needsUpdate = true; }
     }
   }
   dispose(): void { this.group.removeFromParent(); for (const m of this.meshes) m.dispose(); for (const m of this.mats) m.dispose(); for (const g of this.own) g.dispose(); }

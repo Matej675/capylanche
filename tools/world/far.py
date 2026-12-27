@@ -38,7 +38,7 @@ gy, gx = np.gradient(H, d); inv = 1 / np.sqrt(1 + gx * gx + gy * gy); nx, nz = -
 smy, smx = np.gradient(gaussian_filter(H, 3), d); steep = np.hypot(smx, smy) + np.hypot(gx, gy) * 0.35
 rel = gaussian_filter(H, 5) - gaussian_filter(H, 26); T = np.clip(gaussian_filter(steep, 60) * 1.04, np.percentile(steep, 30), np.percentile(steep, 62)); print('steep', np.percentile(steep, (10, 30, 50, 62, 80)).round(2));   # every range shows rock on its own steepest faces
 snow = 1 - np.clip((steep - T - 0.16 * noise(2048, 90, 5, 0.6) - np.clip(-rel / 60, -0.25, 0.4)) / (0.22 * T), 0, 1); snow = np.maximum(snow, np.clip((60 - H) / 120, 0, 1))
-Image.fromarray((np.dstack([nx * 0.5 + 0.5, nz * 0.5 + 0.5, snow]) * 255 + 0.5).astype(np.uint8)).save(f'{OUT}/far_{NAME}_n.webp', quality=88, method=6)
+Image.fromarray((np.dstack([nx * 0.5 + 0.5, nz * 0.5 + 0.5, snow]) * 255 + 0.5).astype(np.uint8)).resize((1536, 1536), Image.LANCZOS).save(f'{OUT}/far_{NAME}_n.webp', quality=88, method=6)
 # sun shadow by marching towards the sun, ambient occlusion from relative height
 sx, sz, te = np.sin(np.radians(YAW)), np.cos(np.radians(YAW)), np.tan(np.radians(EL)); L = h.copy(); yy, xx = np.mgrid[0:n, 0:n].astype(np.float32); sh = np.ones((n, n), np.float32); px = SIZE / n
 for k in range(1, 200):

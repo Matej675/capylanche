@@ -14,7 +14,7 @@ import { Puffs } from './puff';
 import { readStick, TRAVEL } from './stick';
 
 type PartName = 'big' | 'item' | 'brake' | 'pause';
-interface Held { part: PartName | 'stick' | null; role: string; x0: number; y0: number; y: number; done: boolean }
+interface Held { part: PartName | 'stick' | null; role: string; x0: number; y0: number; y: number; done: boolean; over: 'item' | 'brake' | null }
 interface Part { el: HTMLElement; faces: Map<string, [HTMLCanvasElement, HTMLCanvasElement]>; role: string; circle: Circle }
 
 /** How far outside its drawn edge a button still answers, in px. The nearest button wins. */
@@ -301,7 +301,7 @@ export class Pad {
 
   private down(id: number, x: number, y: number): void {
     const part = this.hit(x, y);
-    const h: Held = { part, role: part && part !== 'stick' ? this.parts[part].role : '', x0: x, y0: y, y, done: false };
+    const h: Held = { part, role: part && part !== 'stick' ? this.parts[part].role : '', x0: x, y0: y, y, done: false, over: null };
     // A second finger on something already held does nothing.
     for (const o of this.held.values()) if (part && o.part === part) h.part = null;
     this.held.set(id, h);
@@ -329,6 +329,7 @@ export class Pad {
     const h = this.held.get(id);
     if (!h) return;
     if (h.part === 'stick') { this.moveStick(x, y); return; }
+    if (h.role === 'drift') { this.roll(h, x, y); return; }
     if (h.role !== 'item' || h.done) return;
     h.y = y;
     const dx = x - h.x0, dy = y - h.y0;
@@ -338,6 +339,31 @@ export class Pad {
       this.throwItem(1);
       this.tick(18);
     }
+  }
+
+  /** The thumb that holds DRIFT may roll onto ITEM or BRAKE: the drift goes on and the other button works as well. */
+  private roll(h: Held, x: number, y: number): void {
+    const on = (n: 'item' | 'brake', more: number): boolean => { const c = this.parts[n].circle; return Math.hypot(x - c.x, y - c.y) < c.d / 2 + more; };
+    // easy to stay on, a clear step to get on: a thumb that only wobbles on DRIFT never sets anything off
+    const now = h.over && on(h.over, 10) ? h.over : on('item', -4) ? 'item' : on('brake', -4) ? 'brake' : null;
+    if (now === h.over) return;
+    if (now && [...this.held.values()].some(o => o !== h && o.part === now)) return;
+    this.leave(h);
+    if (!now) return;
+    h.over = now;
+    const p = this.parts[now];
+    p.el.classList.add('pressed');
+    this.puffs.burst(p.circle.x, p.circle.y, p.circle.d / 2);
+    this.fire(now);
+    if (now === 'item') this.throwItem(-1); else { this.link.input.brakeHeld = true; this.link.flush(); }
+    this.tick(10);
+  }
+
+  private leave(h: Held): void {
+    if (!h.over) return;
+    this.parts[h.over].el.classList.remove('pressed');
+    if (h.over === 'brake') { this.link.input.brakeHeld = false; this.link.flush(); }
+    h.over = null;
   }
 
   /** A finger that rests on the item without sliding down means "forward": no need to wait until it is lifted. */
@@ -354,6 +380,7 @@ export class Pad {
     if (!h.part) return;
     if (h.part === 'stick') { this.letGo(); return; }
     this.parts[h.part].el.classList.remove('pressed');
+    this.leave(h);
     if (h.role === 'drift') { this.link.input.driftHeld = false; if (this.rimHold) this.setRim(null); this.link.flush(); }
     if (h.role === 'brake') { this.link.input.brakeHeld = false; this.link.flush(); }
     if (h.role === 'item' && !h.done && !cancelled) { this.fire('item'); this.throwItem(-1); }
@@ -369,7 +396,7 @@ export class Pad {
   private tick(ms: number): void { if (this.state.layout.vibration) vibrate(ms); }
 
   private dropHeld(): void {
-    for (const h of this.held.values()) if (h.part && h.part !== 'stick') { this.parts[h.part].el.classList.remove('pressed'); h.part = null; h.role = ''; }
+    for (const h of this.held.values()) if (h.part && h.part !== 'stick') { this.leave(h); this.parts[h.part].el.classList.remove('pressed'); h.part = null; h.role = ''; }
     this.link.input.driftHeld = this.link.input.brakeHeld = false;
   }
 

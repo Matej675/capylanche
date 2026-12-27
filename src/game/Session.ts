@@ -200,7 +200,7 @@ export class Session {
     this.drawYeti(vdt); if (this.ghost && race.time > 0) this.hud.ghostDelta = this.ghost.update(vdt, this.time, race.time, me.progress);
     if (this.rec && race.time > 0 && !me.finished) this.rec.add(race.time, me);
     if (this.many) { this.many.visible = !!this.podium || me.progress > this.race.track.finish - 420; this.many.update(dt, this.camera.cam); }
-    const far = me.p.s < this.race.track.finish - 260 || me.route !== this.race.track.main; for (const c of this.crowd) { c.o.visible = !far; if (!far) { c.t += dt; c.pose.celebrate = 0.55 + 0.45 * Math.sin(c.t * 1.7); c.pose.lookYaw = Math.sin(c.t * 0.6) * 0.5; c.v.update(dt, c.pose); } }
+    const far = me.p.s < this.race.track.finish - 170 || me.route !== this.race.track.main; for (const c of this.crowd) { c.o.visible = !far; if (!far) { c.t += dt; c.pose.celebrate = 0.55 + 0.45 * Math.sin(c.t * 1.7); c.pose.lookYaw = Math.sin(c.t * 0.6) * 0.5; c.v.update(dt, c.pose); } }
     if (!far) this.fx.steam(this.pool.x, this.pool.y + 0.55, this.pool.z, 3.6, 1, vdt);
   }
 

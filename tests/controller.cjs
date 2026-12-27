@@ -81,6 +81,30 @@ k.run('controller', 110000, async (kit, peer) => {
   await settle();
   check('each press counted once', (await presses(host)).join() === 'drift,item', (await presses(host)).join());
 
+  // ---- one thumb: roll from DRIFT onto ITEM and BRAKE without losing the drift
+  await clear();
+  const glide = async (from, to) => { for (let i = 1; i <= 6; i++) await f.move(2, from.x + (to.x - from.x) * i / 6, from.y + (to.y - from.y) * i / 6); };
+  await f.down(2, L.big.x, L.big.y);
+  await until('drift held again', async () => (await input(host)).driftHeld);
+  await f.move(2, L.big.x + 14, L.big.y - 18); await f.move(2, L.big.x - 12, L.big.y - 10);
+  await settle();
+  check('a wobbling thumb on DRIFT sets nothing off', (await presses(host)).join() === 'drift', (await presses(host)).join());
+  await glide(L.big, L.item);
+  await until('item by rolling', async () => (await presses(host)).includes('item'), 1000);
+  check('rolling from DRIFT onto ITEM uses it and keeps the drift', (await input(host)).driftHeld && await phone.locator('.item.pressed').count() === 1);
+  await glide(L.item, L.big);
+  await glide(L.big, L.brake);
+  await until('brake by rolling', async () => (await input(host)).brakeHeld, 1000);
+  check('rolling onto BRAKE brakes and keeps the drift', (await input(host)).driftHeld);
+  await glide(L.brake, L.big);
+  await until('brake off', async () => !(await input(host)).brakeHeld, 1000);
+  check('rolling back lets go of the brake only', (await input(host)).driftHeld && await phone.locator('.brake.pressed, .item.pressed').count() === 0);
+  await glide(L.big, L.brake);
+  await f.up(2);
+  await until('all off', async () => { const i = await input(host); return !i.brakeHeld && !i.driftHeld; }, 1000);
+  await settle();
+  check('lifting ends both, each press counted once', (await presses(host)).join() === 'drift,item,brake,brake', (await presses(host)).join());
+
   // ---- item, brake, pause
   await clear();
   await f.down(1, L.item.x, L.item.y);

@@ -2,12 +2,15 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { shadeOnly } from '../shadows';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { lighter, simplifierReady } from './simplify';
 import { impostorDims, propDepthMaterial, propMaterial, propUniforms, setPropTextures, LAYERS, type MatKey, type PropTextures } from './propMaterials';
 
 export { propUniforms, propMaterial, type MatKey } from './propMaterials';
 
 /** GLB packs in public/models/props. Node names are  prop|lod|material. */
 const PACKS = ['trees', 'nature', 'village', 'track', 'mine', 'shed', 'gate', 'groomer'];
+/** Big things that stand far away in numbers get a third, very light version made from the second one. */
+const FAR = ['chalet', 'cabin_a', 'cabin_b', 'church', 'grandstand', 'shed_bay'];
 const IMPOSTOR_ROWS = ['pine_a', 'pine_b', 'pine_c', 'pine_small', 'pine_dead'];
 
 export interface PropItem { name: string; x: number; y: number; z: number; yaw: number; scale: number; tilt?: number; tint?: number }
@@ -27,7 +30,7 @@ export async function loadProps(base: string, onProgress?: (f: number) => void):
     foliageD: flatTexture(merge(fd!, fa!, 0), THREE.SRGBColorSpace), foliageN: flatTexture(fn!, THREE.NoColorSpace),
     impostorD: id && ia ? flatTexture(merge(id, ia, 0), THREE.SRGBColorSpace) : null, impostorN: inr && ia ? flatTexture(merge(inr, ia, 1), THREE.NoColorSpace) : null,
   };
-  setPropTextures(tex);
+  setPropTextures(tex); await simplifierReady;
   const packs = await Promise.all(PACKS.map((p) => loader.loadAsync(`${root}models/props/${p}.glb`).then(tick, (e) => { console.warn(`props: pack ${p} missing`, e); return tick(null); })));
   return new PropLibrary(packs.filter((p) => p !== null).map((p) => p.scene), tex);
 }
@@ -67,6 +70,7 @@ export class PropLibrary {
       const l = Number(lod); (d.lods[l] ??= []).push({ key: key as MatKey, geo });
       if (l === 0) { const bb = geo.boundingBox!; d.height = Math.max(d.height, bb.max.y); d.radius = Math.max(d.radius, Math.hypot(Math.max(-bb.min.x, bb.max.x), Math.max(-bb.min.z, bb.max.z))); }
     });
+    for (const n of FAR) { const d = this.defs.get(n), l = d?.lods[1]; if (d && l && !d.lods[2]) d.lods[2] = l.map(p => ({ key: p.key, geo: lighter(p.geo, 0.2) })); }
     if (this.hasImpostors) IMPOSTOR_ROWS.forEach((n, i) => { const d = this.defs.get(n); if (d) { d.impostor = i; const s = impostorSize(d); impostorDims[i]!.set(s.w, s.h, i, IMPOSTOR_ROWS.length); } });
     this.quad = new THREE.BufferGeometry(); this.quad.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-.5, 0, 0, .5, 0, 0, .5, 1, 0, -.5, 1, 0]), 3)); this.quad.setIndex([0, 1, 2, 0, 2, 3]);
   }
@@ -152,6 +156,7 @@ export class PropField {
       const lods = d.lods.map((p, l) => new Batch(l === 0 ? near : n, p, this.object, false, l === 0 || !tree, `${d.name}.${l}`));
       const sp = d.lods[Math.min(1, d.lods.length - 1)]!.filter((p) => p.key !== 'water');
       this.kinds.push({ def: d, lods, shadow: this.hasShadow && d.extra.noShadow !== true ? new Batch(Math.min(n, 900), sp, this.object, true, false, `${d.name}.shadow`, opts.shadowFar === true) : null, imp: null, impRow: imp, d0, d1: tree ? 58 + d.height * 4.2 : Infinity, cull, size });
+      if (!tree && lods[2]) { const K = this.kinds[this.kinds.length - 1]!; K.imp = lods[2]; K.d1 = 62 + size * 4; }
     });
     if (trees && quad) { this.imp = new Batch(trees, [{ key: 'impostor', geo: quad }], this.object, false, false, 'impostors'); for (const k of this.kinds) if (k.impRow >= 0) k.imp = this.imp; }
     this.src = new Float32Array(rows.length * F); let i = 0;

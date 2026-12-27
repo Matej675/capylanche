@@ -20,6 +20,7 @@ async function loadRange(base: string, id: string, load: (url: string, srgb: boo
     const d = g.getImageData(0, 0, c.width, c.height).data, h = new Float32Array(c.width * c.height); for (let i = 0; i < h.length; i++) h[i] = (d[i * 4] * 256 + d[i * 4 + 1]) / 65535 * 2600; const w = c.width; c.width = c.height = 0; return { w, h };
   };
   const [q, normal, shade] = await Promise.all([height(), load(`${b}n.webp`, false), load(`${b}s.webp`, false)]);
+  shade.format = THREE.RGFormat;                                       // only sun and occlusion: half the memory
   for (const t of [normal, shade]) { t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.flipY = false; t.needsUpdate = true; }
   return { ...q, normal, shade };
 }
