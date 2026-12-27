@@ -98,7 +98,7 @@ export class Crowd {
       let a = 0, b = 0, w = 0; const n = s.m.length / 16;
       for (let i = 0; i < n; i++) {
         const dx = s.m[i * 16 + 12] - cx, dz = s.m[i * 16 + 14] - cz, z = dx * fx + dz * fz, x = Math.abs(dx * fz - dz * fx); if (z < -1.5 || x > Math.max(0, z) * wide + 3) continue;
-        const near = dx * dx + dz * dz < 17 * 17, q = near ? s.body : s.plain, at = near ? a++ : b++;
+        const near = dx * dx + dz * dz < 13 * 13, q = near ? s.body : s.plain, at = near ? a++ : b++;
         for (let k = 0; k < 16; k++) { const v = s.m[i * 16 + k]; q.instanceMatrix.array[at * 16 + k] = v; s.wear.instanceMatrix.array[w * 16 + k] = v; }
         for (let k = 0; k < 3; k++) { q.instanceColor!.array[at * 3 + k] = s.c[i * 3 + k]; s.wear.instanceColor!.array[w * 3 + k] = s.w[i * 3 + k]; } w++;
       }

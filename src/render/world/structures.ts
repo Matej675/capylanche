@@ -1,6 +1,6 @@
 // Tunnels, bridge, ski lift, rails, lake holes, the cracked ice wall and falling slabs: everything built along the side routes.
 import * as THREE from 'three';
-import { Rng, clamp, clamp01, noise2, smooth, smoothstep } from '../../sim/math';
+import { Rng, clamp, clamp01, lerp, noise2, smooth, smoothstep } from '../../sim/math';
 import type { Race } from '../../sim/race';
 import type { Route, Track } from '../../sim/track';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -92,13 +92,15 @@ export class Structures {
 
   /** Thick icy rim around a cave mouth. */
   private portal(r: Route, s: number, dir: number, mat: THREE.Material): THREE.Mesh {
-    const N = 26, M = 7, pos: number[] = [], w: number[] = [], idx: number[] = [], hw = r.at(r.hw, s), o = P(r, s, 0), fx = r.at(r.fx, s) * dir, fz = r.at(r.fz, s) * dir, rx = -r.at(r.fz, s), rz = r.at(r.fx, s);
-    for (let i = 0; i <= N; i++) for (let j = 0; j <= M; j++) {
-      const t = i / N * Math.PI, c = -Math.sign(Math.cos(t)) * Math.pow(Math.abs(Math.cos(t)), 0.72), sn = Math.pow(Math.sin(t), 0.8), k = j / M;
+    const N = 26, M = 7, B = 5, pos: number[] = [], w: number[] = [], idx: number[] = [], hw = r.at(r.hw, s), o = P(r, s, 0), fx = r.at(r.fx, s) * dir, fz = r.at(r.fz, s) * dir, rx = -r.at(r.fz, s), rz = r.at(r.fx, s);
+    for (let i = 0; i <= N; i++) for (let j0 = 0; j0 <= M + B; j0++) {
+      const j = Math.min(j0, M), back = (j0 - j) / B, t = i / N * Math.PI, c = -Math.sign(Math.cos(t)) * Math.pow(Math.abs(Math.cos(t)), 0.72), sn = Math.pow(Math.sin(t), 0.8), k = j / M;
       const grow = 1.0 + k * (4.6 + noise2(i * 0.5, s, 3) * 1.6), W = hw + 0.7 + grow, H = 5.7 + grow * 1.05, out = Math.sin(Math.min(1, k * 1.25) * Math.PI) * 2.1 + 0.4 - k * 2.4 + noise2(i * 0.6 + s, j * 0.7, 4) * 0.5;
-      const d = c * W, h = sn * H - 0.8; pos.push(o.x + rx * d + fx * out, o.y + h, o.z + rz * d + fz * out); w.push(0.92 * (1 - k * 0.5), 0, 0.3, 0);
+      // behind the arch the snow runs down onto the hill, so the mouth is a mound from every side
+      const d = c * W * (1 + 0.22 * back), q = out - back * 13, x = o.x + rx * d + fx * q, z = o.z + rz * d + fz * q; let y = o.y + sn * H - 0.8; if (back > 0) y = lerp(y, Math.min(y, this.terrain.height(x, z) - 0.7), smooth(back)) + (back < 1 ? noise2(i * 0.7, j0, 9) * 0.35 : 0);
+      pos.push(x, y, z); w.push(0.92 * (1 - k * 0.5), 0, 0.3, 0);
     }
-    const n = M + 1; for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) { const q = i * n + j; if (dir < 0) idx.push(q, q + 1, q + n, q + 1, q + n + 1, q + n); else idx.push(q, q + n, q + 1, q + 1, q + n, q + n + 1); }
+    const n = M + B + 1; for (let i = 0; i < N; i++) for (let j = 0; j < M + B; j++) { const q = i * n + j; if (dir < 0) idx.push(q, q + 1, q + n, q + 1, q + n + 1, q + n); else idx.push(q, q + n, q + 1, q + 1, q + n, q + n + 1); }
     let g = this.geo(pos, w, idx); const N2 = g.getAttribute('normal'); let f = 0; for (let i = 0; i < N2.count; i++) f += N2.getX(i) * fx + N2.getZ(i) * fz; if (f < 0) { for (let i = 0; i < idx.length; i += 3) { const q = idx[i + 1]; idx[i + 1] = idx[i + 2]; idx[i + 2] = q; } g = this.geo(pos, w, idx); }
     const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; m.name = 'portal'; return m;
   }

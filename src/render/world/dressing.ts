@@ -114,6 +114,9 @@ export function dress(track: Track, terrain: Terrain, lib: PropLibrary, density:
     if (edge[i] === 'rock' && Math.floor(s / 17) !== Math.floor((s - 2) / 17)) {
       const n = choose([['cliff_a', 1], ['cliff_b', 1], ['cliff_c', 1]], rng.next()); if (!lib.has(n)) { missing.add(n); continue; }
       const b = lib.bounds(n), sc = rng.range(0.55, 0.85), d = side * (hw + 5.5 + b.radius * sc * 0.42), p = P(m, s, d); if (!free(p.x, p.z)) continue;
+      // these are faces of rock with a slope of snow behind them: without a hill at their back they would look like a sail, so a whole boulder stands there
+      const here = terrain.height(p.x, p.z), h = b.height * sc * 0.58; let bare = false; for (const [ds, dd] of [[0, 9], [-8, 6], [8, 6], [0, 15]]) { const q = P(m, s + ds, d + side * dd); if (terrain.height(q.x, q.z) < here + h * 0.35) bare = true; }
+      if (bare) { const w = choose([['rock_c', 1], ['rock_d', 1], ['rock_e', 1]], rng.next()); if (lib.has(w)) { const k = rng.range(2.6, 3.8) / lib.bounds(w).radius; put(w, p.x, here - 0.7, p.z, rng.range(0, 6.28), k); keep.push({ x: p.x, z: p.z, r: 4.5 }); } continue; }
       put(n, p.x, terrain.height(p.x, p.z) - b.height * sc * 0.42, p.z, m.at(m.yaw, s) - side * Math.PI / 2 + Math.PI + rng.range(-0.25, 0.25), sc); keep.push({ x: p.x, z: p.z, r: b.radius * sc * 0.8 });
     }
     if (edge[i] === 'ice' && Math.floor(s / 13) !== Math.floor((s - 2) / 13) && rng.next() < 0.7) beside(choose([['ice_spire_a', 1], ['ice_spire_b', 1], ['ice_boulder', 1]], rng.next()), s, side * (hw + rng.range(3.4, 6.5)), rng.range(0, 6.28), rng.range(0.5, 1.15), 0.3);

@@ -34,6 +34,16 @@ const SHOTS = [
   }
   if (process.env.EVAL) console.log(await p.evaluate(process.env.EVAL));   // any expression after the last picture
   // PICK="0.85,0.7" names what is drawn at that point of the last picture (0..1 from the left, from the top)
-  if (process.env.PICK) console.log(await p.evaluate(async ([u, v]) => { const T = await import('/node_modules/three/build/three.module.js').catch(() => null); const S = game.session, cam = S.camera.cam, r = new T.Raycaster(); r.setFromCamera(new T.Vector2(u * 2 - 1, 1 - v * 2), cam); let n = 0; const o = []; S.d.world.scene.updateMatrixWorld(true); S.d.world.scene.traverse(m => { n++; let vis = true; for (let q = m; q; q = q.parent) vis &&= q.visible; if (!m.isMesh || !vis || m.isSkinnedMesh) return; m.boundingSphere = null; m.geometry.boundingSphere = null; if (!m.isInstancedMesh) m.boundingSphere = undefined; const side = m.material.side; m.material.side = 2; try { for (const h of r.intersectObject(m, false)) o.push([+h.distance.toFixed(1), m.name || m.material.name || m.parent?.name || '?', m.material?.name, m.geometry.type, m.parent?.name]); m.material.side = side; } catch (e) { o.push([999, String(e).slice(0, 80)]); } }); return o.length + " " + JSON.stringify(o.sort((a, b) => a[0] - b[0]).slice(0, 6)); }, process.env.PICK.split(',').map(Number)));
+  if (process.env.PICK) console.log(await p.evaluate(async ([u, v]) => {
+    const T = await import('/node_modules/three/build/three.module.js'), S = game.session, cam = S.camera.cam, r = new T.Raycaster(), o = []; let n = 0, bad = '';
+    cam.updateMatrixWorld(true); r.setFromCamera(new T.Vector2(u * 2 - 1, 1 - v * 2), cam); r.camera = cam;
+    S.d.world.scene.traverse(m => {
+      if (!m.isMesh || m.isSkinnedMesh) return; let q = m; while (q) { if (!q.visible) return; q = q.parent; } n++;
+      const side = m.material.side; m.material.side = 2; if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere();
+      try { for (const h of r.intersectObject(m, false)) o.push([+h.distance.toFixed(1), m.name || m.parent?.name || '?', m.material.name || m.material.type, m.geometry.type]); } catch (e) { bad = String(e).slice(0, 90); }
+      m.material.side = side;
+    });
+    return `${n} meshes tried ${bad} ` + JSON.stringify(o.sort((a, b) => a[0] - b[0]).slice(0, 6));
+  }, process.env.PICK.split(',').map(Number)));
   if (process.env.YETI) console.log(await p.evaluate(() => (window.YL ?? []).join(' | '))); console.log([...errs].slice(0, 6).join('\n')); await b.close();
 })();
