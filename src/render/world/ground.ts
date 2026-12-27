@@ -9,7 +9,12 @@ export interface GroundLook {
   sparkle: number; sss: number;
 }
 
-export async function loadGroundTextures(base: string, aniso: number, load: (url: string, srgb: boolean) => Promise<THREE.Texture>): Promise<GroundTextures> {
+let shared: Promise<GroundTextures> | null = null;
+/** Menus and races use the same pictures, so they are loaded and kept only once. */
+export function loadGroundTextures(base: string, aniso: number, load: (url: string, srgb: boolean) => Promise<THREE.Texture>): Promise<GroundTextures> {
+  return shared ??= loadGround(base, aniso, load).catch((e: unknown) => { shared = null; throw e; });
+}
+async function loadGround(base: string, aniso: number, load: (url: string, srgb: boolean) => Promise<THREE.Texture>): Promise<GroundTextures> {
   const t = async (n: string, srgb = false, ext = 'webp'): Promise<THREE.Texture> => { const q = await load(`${base}textures/world/${n}.${ext}`, srgb); q.wrapS = q.wrapT = THREE.RepeatWrapping; q.anisotropy = aniso; return q; };
   const [snow, groomed, rockD, rockN, ice, iceN, glint] = await Promise.all([t('snow'), t('groomed'), t('rock_d', true), t('rock_n'), t('ice'), t('ice_n'), t('glint', false, 'png')]);
   glint.magFilter = THREE.NearestFilter; glint.minFilter = THREE.NearestMipmapNearestFilter;

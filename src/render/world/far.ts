@@ -7,7 +7,12 @@ import type { GroundTextures } from './ground';
 
 const SIZE = 20000;
 export interface FarAssets { w: number; h: Float32Array; normal: THREE.Texture; shade: THREE.Texture }
-export async function loadFar(base: string, id: string, load: (url: string, srgb: boolean) => Promise<THREE.Texture>): Promise<FarAssets> {
+const shared = new Map<string, Promise<FarAssets>>();
+/** One copy for menus and races. */
+export function loadFar(base: string, id: string, load: (url: string, srgb: boolean) => Promise<THREE.Texture>): Promise<FarAssets> {
+  let p = shared.get(id); if (!p) { p = loadRange(base, id, load).catch((e: unknown) => { shared.delete(id); throw e; }); shared.set(id, p); } return p;
+}
+async function loadRange(base: string, id: string, load: (url: string, srgb: boolean) => Promise<THREE.Texture>): Promise<FarAssets> {
   const b = `${base}textures/world/far_${id}_`;
   const height = async (): Promise<{ w: number; h: Float32Array }> => {
     const bmp = await createImageBitmap(await (await fetch(`${b}h.png`)).blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });

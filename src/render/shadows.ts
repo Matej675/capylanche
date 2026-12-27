@@ -58,13 +58,18 @@ export class Sun {
     for (const [l, half, range] of [[this.near, nearSize, 220], [this.far, farSize, 900]] as const) {
       l.castShadow = true; const s = l.shadow, c = s.camera; c.left = c.bottom = -half; c.right = c.top = half; c.near = 1; c.far = range * 2;
       s.bias = l === this.near ? -0.0004 : -0.0012; s.normalBias = l === this.near ? 0.06 : 0.6; s.radius = l === this.near ? 2.2 : 1.6; s.mapSize.set(l === this.near ? 2048 : 1024, l === this.near ? 2048 : 1024);
-      l.matrixAutoUpdate = true;
+      l.matrixAutoUpdate = true; this.lean(l);
     }
     this.far.shadow.autoUpdate = false;
   }
   addTo(scene: THREE.Scene): void { scene.add(this.near, this.near.target, this.far, this.far.target); }
   set(dir: THREE.Vector3, color: THREE.ColorRepresentation, intensity: number): void { this.dir.copy(dir).normalize(); this.near.color.set(color); this.near.intensity = intensity; this.far.color.set(0); this.far.intensity = 0; this.refresh(); }
-  shadowSize(px: number): void { const s = this.near.shadow; if (s.mapSize.x === px) return; s.mapSize.set(px, px); s.map?.dispose(); s.map = null; }
+  shadowSize(px: number): void { const s = this.near.shadow; if (s.mapSize.x === px) return; s.mapSize.set(px, px); s.map?.depthTexture?.dispose(); s.map?.dispose(); this.lean(this.near); }
+  /** Only the depth is ever read. three.js would add a colour picture of the same size, so the target is made here with the smallest format. */
+  private lean(l: THREE.DirectionalLight): void {
+    const s = l.shadow, m = new THREE.WebGLRenderTarget(s.mapSize.x, s.mapSize.y, { format: THREE.RedFormat, type: THREE.UnsignedByteType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false }), d = m.depthTexture = new THREE.DepthTexture(s.mapSize.x, s.mapSize.y, THREE.UnsignedIntType);
+    d.name = `${l.name}.shadowMap`; d.format = THREE.DepthFormat; d.compareFunction = THREE.LessEqualCompare; d.minFilter = d.magFilter = THREE.LinearFilter; s.map = m;
+  }
   refresh(): void { this.lastFar.set(1e9, 0, 0); }
   private place(l: THREE.DirectionalLight, center: THREE.Vector3, half: number, dist: number): void {
     // move in whole texels so that edges do not crawl

@@ -43,10 +43,11 @@ export class Sky {
   }
   /** 0 clear, 1 overcast */
   set cloud(v: number) { this.material.uniforms.uCloud.value = v; }
-  dispose(): void { this.mesh.geometry.dispose(); this.material.dispose(); }
+  /** Frees the panorama on the graphics chip as well; it is sent again when the sky is shown the next time. */
+  dispose(): void { this.mesh.geometry.dispose(); this.material.dispose(); this.assets.map.dispose(); }
 }
 
 /** Prefiltered environment for reflections and ambient light. Keep and reuse: building it costs a few frames. */
 export function buildEnvironment(renderer: THREE.WebGLRenderer, env: THREE.Texture): THREE.Texture {
-  const p = new THREE.PMREMGenerator(renderer); const t = p.fromEquirectangular(env); p.dispose(); return t.texture;
+  const p = new THREE.PMREMGenerator(renderer); const t = p.fromEquirectangular(env); p.dispose(); env.dispose(); return t.texture;
 }
