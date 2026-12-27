@@ -3,6 +3,7 @@ import { Rng, clamp, fbm, noise2, smoothstep } from '../../sim/math';
 import { STEP, type Route, type Track } from '../../sim/track';
 import type { PropItem, PropLibrary } from '../props/PropLibrary';
 import type { Terrain } from './terrain';
+import { NET_OUT, netRuns } from './nets';
 
 type Mix = [string, number][];
 interface Zone { trees: number; mix: Mix; edge: number; rocks: number; rockMix: Mix; extra?: Mix; extras?: number }
@@ -75,15 +76,16 @@ export function dress(track: Track, terrain: Terrain, lib: PropLibrary, density:
   // --- finish: hot spring for the crowd, stands
   { const p = springAt(track); put('hot_spring_pool', p.x, p.y, p.z, p.yaw + Math.PI / 2, 1.15); keep.push({ x: p.x, z: p.z, r: 16 }); for (const [k, side] of [[-22, -1], [-13.5, -1], [-5, -1], [12, -1], [34, -1], [-19, 1], [-10.5, 1]]) { const s = track.finish + k; beside('grandstand', s, side * (m.at(m.hw, s) + 6.6), side * Math.PI / 2, 1, 0.1); } }
 
-  // --- fences, nets, arrows by edge kind and bend
+  // --- room for the safety nets (nets.ts)
+  const runs = netRuns(track), netted = (s: number, side: number): boolean => runs.some(q => q[2] === side && s > q[0] - 4 && s < q[1] + 4);
+  for (const [s0, s1, side] of runs) for (let s = s0; s <= s1; s += 3) { const p = P(m, s, side * (m.at(m.hw, s) + NET_OUT + 0.4)); keep.push({ x: p.x, z: p.z, r: 2.1 }); }
+  // --- fences and arrows by edge kind and bend
   for (const [side, edge] of [[-1, m.left], [1, m.right]] as const) {
     let lastSign = -100;
     for (let s = 6; s < m.length - 6; s += 3) {
       const i = m.idx(s), hw = m.hw[i], k = m.k[i], outer = k * side < -0.004;
       if (track.partner(m, s) || track.gapAt(m, s, side * hw)) continue;
-      const near = Math.min(...track.routes.filter(r => r !== m && r.side?.entry === 'fork').map(r => Math.min(Math.abs(s - r.forkS0), Math.abs(s - r.forkS1)))) ;
       if (edge[i] === 'fence' || (edge[i] === 'street' && s < track.finish - 66)) beside('fence', s, side * (hw + 1.1), Math.PI / 2);
-      if (outer && Math.abs(k) > 0.0085 && edge[i] !== 'ice' && edge[i] !== 'rock' && edge[i] !== 'street' && near > 30 && i % 2 === 0) { if (Math.floor(s / 4) !== Math.floor((s - 3) / 4)) beside('net_fence', s, side * (hw + 4.3), Math.PI / 2); }
       // the arrow stands where you look when the bend starts
       if (outer && Math.abs(k) > 0.009 && Math.abs(m.at(m.k, s - 24)) < 0.006 && s - lastSign > 60) { lastSign = s; for (const o of [14, 30]) beside(k > 0 ? 'sign_arrow_right' : 'sign_arrow_left', s + o, side * (hw + 3.2), Math.PI, 1.15); }
     }
@@ -121,7 +123,7 @@ export function dress(track: Track, terrain: Terrain, lib: PropLibrary, density:
   }
   // --- things close to the edge: they rush past and make the speed readable
   for (const side of [-1, 1]) for (let s = 80; s < m.length - 60; s += 5.5) {
-    const i = m.idx(s), e = (side < 0 ? m.left : m.right)[i], id = track.sectionAt(s).id; if ((e !== 'bank' && e !== 'drop') || track.partner(m, s) || track.gapAt(m, s, side * m.hw[i])) continue;
+    const i = m.idx(s), e = (side < 0 ? m.left : m.right)[i], id = track.sectionAt(s).id; if ((e !== 'bank' && e !== 'drop') || netted(s, side) || track.partner(m, s) || track.gapAt(m, s, side * m.hw[i])) continue;
     const c = fbm(s * 0.021, side * 7.3, 2, 17) + 0.5, p = P(m, s + rng.range(-1.5, 1.5), side * (m.hw[i] + rng.range(1.9, 3.7))); if (!free(p.x, p.z)) continue;
     const near = track.routes.some(r => r !== m && r.side?.entry === 'fork' && (Math.abs(s - r.forkS0) < 34 || Math.abs(s - r.forkS1) < 34)); if (near) continue;
     const y = terrain.height(p.x, p.z), wood = id === 'forest' ? 0.62 : id === 'lake' || id === 'split' ? 0.42 : id === 'avalanche' ? 0.16 : 0.06, q = rng.next(), a = rng.range(0, 6.28);

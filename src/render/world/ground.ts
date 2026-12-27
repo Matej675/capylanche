@@ -81,6 +81,11 @@ export function groundMaterial(tx: GroundTextures, look: GroundLook, sunDir: THR
           alb = mix(alb, road, packed_ * 0.9); rough = mix(rough, 0.62 - 0.16 * wear, packed_);
         }
         #endif
+        #if defined(ROAD) && !defined(INSIDE)
+        // a line of blue dye along both sides, sprayed by hand, like on a real downhill course
+        float side_ = abs(vRoad.y), toEdge = side_ / max(abs(vRoad.z), 0.02) - side_, w_ = fwidth(vRoad.y) * 0.7;
+        float dye = (1.0 - smoothstep(0.13, 0.20 + w_, abs(toEdge - 0.62))) * step(0.3, abs(vRoad.z)) * clamp(0.38 + h * 0.75, 0.0, 1.0) * clamp(0.32 / (0.32 + w_), 0.35, 1.0);
+        #endif
         float iceW = vW.x, rockW = vW.y, pow_ = vW.z;
         alb = mix(alb, cSnow * 1.02, pow_ * 0.6); rough = mix(rough, 0.95, pow_);
         // --- rock where it is steep or painted, snow keeps lying in the hollows
@@ -138,6 +143,9 @@ export function groundMaterial(tx: GroundTextures, look: GroundLook, sunDir: THR
         #ifdef INSIDE
         // tunnels: hardly any sky light, the ice glows from within, hollows are darker than ridges
         gAo = uInside.w * (0.55 + 0.9 * h); gGlow = uInside.rgb * mix(0.25, 1.0, gIce) * (0.35 + 1.3 * h * h) + gGlow * 0.4;
+        #endif
+        #if defined(ROAD) && !defined(INSIDE)
+        alb = mix(alb, vec3(0.035, 0.17, 0.62), dye * 0.8 * snowy + dye * 0.8 * gIce); gGlow *= 1.0 - dye * 0.8;
         #endif
         diffuseColor.rgb = alb; gN = nrm; gRough = rough; gSnowW = snowy;
       }`)
