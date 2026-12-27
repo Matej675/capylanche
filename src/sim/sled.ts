@@ -470,7 +470,7 @@ export class Sled {
     if (over <= 0) return;
     const fx = r.at(r.fx, p.s), fz = r.at(r.fz, p.s), sg = right ? 1 : -1;
     const rx = -fz * sg, rz = fx * sg;     // outward
-    const push = Math.min(over, Math.max(0.05, 16 * dt));
+    const push = Math.min(over, Math.max(0.05, 16 * dt, over - 0.3));
     this.x -= rx * push; this.z -= rz * push; p.d -= sg * push;
     const vn = this.vx * rx + this.vz * rz;
     if (vn <= 0) return;
@@ -508,6 +508,8 @@ export class Sled {
         const sp = Math.hypot(this.vx, this.vz);
         this.vx -= nx * vn * 1.35; this.vz -= nz * vn * 1.35;
         const v = Math.hypot(this.vx, this.vz), want = Math.max(10, sp * lerp(0.92, 0.55, clamp01(-vn / Math.max(1, sp)))); const k = Math.min(1.5, want / Math.max(1, v)); this.vx *= k; this.vz *= k;
+        // always slide off to the free side and on down the hill: nobody ends up standing in front of a rock
+        { let tx = -nz, tz = nx; if (tx * fx + tz * fz < 0) { tx = -tx; tz = -tz; } const vt = this.vx * tx + this.vz * tz, need = 10 - vt; if (need > 0) { this.vx += tx * need; this.vz += tz * need; } }
         if (-vn > 6) { this.endDrift(false); if (!this.hit) this.wobble(0.5, 1); }
         if (-vn > 2 && this.wallT > 0.3) this.emit({ type: 'wall', id: this.index, strength: -vn, x: this.x - nx * 0.6, y: this.y + 0.5, z: this.z - nz * 0.6, surf: o.kind });
         this.wallT = 0;

@@ -72,6 +72,7 @@ export class Session {
     const others = SLEDS.map(q => q.id).filter(id => id !== cfg.player.sled);      // nobody else rides the player's sled: easier to tell apart
     const entrants: Entrant[] = solo ? [] : rivals.slice(0, SIM.racers - 1).map((c, i) => ({ capy: c.id, sled: c.sled === cfg.player.sled ? others[(i + seed) % others.length] : c.sled }));
     entrants.splice(solo ? 0 : 5, 0, { capy: cfg.player.capy, sled: cfg.player.sled, player: true });      // third row, like every good party game
+    this.camera.cage = q => this.cage(q);
     this.race = new Race({ track: d.world.def, entrants, difficulty: cfg.difficulty, seed, assist: d.assist || cfg.mode === 'tutorial', items: cfg.mode !== 'trial', autopilot: d.autopilot });
     const me = this.race.player!; this.watch = me.index;
     const w = d.world, scene = w.scene;
@@ -217,6 +218,15 @@ export class Session {
     if (step) { this.fx.yetiStomp(r.position.x, r.position.y, r.position.z); this.d.audio.playAt('yetiStep', r.position.x, r.position.y, r.position.z); if (r.position.distanceTo(this.focus) < 30) this.camera.shake(0.28); }
     if (this.yetiKind !== y.phase) this.yetiKind = y.phase;
   }
+
+  /** Keeps the camera inside a tunnel when the sled scrapes along its wall. */
+  private cage(q: { x: number; z: number }): void {
+    const me = this.race.sleds[this.watch], r = me.route; if (r.side?.edge !== 'tunnel' || me.rescueT > 0) return;
+    const T = this.race.track, p = this.cagePlace; p.s = me.p.s - 6; T.project(r, q.x, q.z, p, 12);
+    const right = p.d > 0, over = Math.abs(p.d) - ((right ? r.at(r.wallR, p.s) : r.at(r.wallL, p.s)) - 1.0); if (over <= 0) return;
+    const fx = r.at(r.fx, p.s), fz = r.at(r.fz, p.s), k = over / (Math.hypot(fx, fz) || 1) * (right ? 1 : -1); q.x += fz * k; q.z -= fx * k;
+  }
+  private readonly cagePlace = { s: 0, d: 0 };
 
   /** The body of the avalanche: across the valley behind the player, and along both sides past the player. */
   private snowWall(front: number, grow: number, near: number, gap: number): void {

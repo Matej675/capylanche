@@ -33,10 +33,16 @@ Choices made without asking, because the brief says to choose what makes the gam
 - **The avalanche has its own blue warning** at the bottom of the screen. The brief lists only the rocket warning there, but the danger comes from behind and could not be seen otherwise.
 - **Rivals take their places by race order.** If the player is last with nobody in sight, the nearest ones wait a little. That way there is always somebody to catch.
 - **Braking is a small show**: heels in the snow, a wave of powder and a coarse scraping sound, so the button is never mistaken for a fault.
-- **The avalanche stays 45 to 55 metres behind the player**, however fast they are, because further back it could not be seen or felt.
+- **The avalanche runs at its own pace** (about 115 km/h) and hurries only when it falls far behind. A clean run keeps it some 30 metres away, a crash lets it catch up. Being swallowed costs about two seconds, never the race. Earlier it simply copied the player's speed and was no threat.
 - **Every rival has its own place around the player** (some a little ahead, some behind) that slowly drifts, so somebody is nearly always within reach.
 - **Blue dye lines and red and blue safety nets** mark the road, as on a real downhill course. White snow against white snow was hard to read.
-- **Cheering capybaras keep their eyes blissfully closed and their mouths nearly shut.** An open, shouting mouth was tried and dropped: they are supposed to stay completely calm.
+- **Cheering capybaras look at the camera with half-open eyes** that close now and then, and their mouths stay nearly shut. An open, shouting mouth was tried and dropped: they are supposed to stay completely calm.
+- **Tight hairpins, narrow spots and slaloms** came late, after a critic could drive the whole course without braking. Total bend angles stayed the same, so the rest of the course did not move.
+- **The computer drivers follow the line with the least bending**, not the shortest one, which cut corners to a radius nobody could drive.
+- **A piste machine works on the road** below the lake. It is slow, loud, has a beacon, and always leaves more than half the road free.
+- **The brake always wins over a boost**, so the button never seems broken.
+- **Tree edges use alpha-to-coverage** instead of hard cut-outs. It uses the smoothing samples that are paid for anyway.
+- **Snow clouds are computed as volumes and stored as pictures** lit from three sides. Real volumetric clouds would be too slow for the tablet.
 
 ## Sources
 - **Kenney.nl refuses automated downloads**, so it is not used. See `BLOCKED.md`.

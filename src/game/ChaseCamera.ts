@@ -18,6 +18,8 @@ export class ChaseCamera {
   aside = 0; readonly beast = new THREE.Vector3(); private side = NaN;
   /** Trees and rocks near the yeti's blow: the side view goes where none of them is in the way. */
   blockers: { x: number; z: number; r: number }[] = [];
+  /** Moves a place back between the walls of a tunnel. */
+  cage: ((q: { x: number; z: number }) => void) | null = null; private readonly spot = { x: 0, z: 0 };
   private yaw = 0; private y = 0; private vy = 0; private dist = 6.2; private fov = 66; private roll = 0; private slide = 0; private trauma = 0; private dip = 0; private dipV = 0; private slope = 0; private fresh = true; private t = 0; private kick = 0;
   private readonly target = new THREE.Vector3();
 
@@ -49,7 +51,8 @@ export class ChaseCamera {
     const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw), rx = -fz, rz = fx;
     const up = Math.min(CAMERA.height + wide * 0.2 + this.pull * 0.32, ceiling), d = this.dist;
     let cx = pos.x - fx * d + rx * this.slide, cz = pos.z - fz * d + rz * this.slide, cy = this.y + up - this.slope * d * 0.86 + this.dip;
-    const g = ground(cx, cz, cy); if (cy < g + 0.95) cy = g + 0.95;
+    if (this.cage) { const q = this.spot; q.x = cx; q.z = cz; this.cage(q); cx = q.x; cz = q.z; }
+    const g = ground(cx, cz, cy); if (cy < g + 0.95) cy = Math.min(g + 0.95, Math.max(cy, this.y + ceiling + 0.4));
     this.fwd.set(fx, this.slope, fz).normalize();
     // the sled sits in the lower third, the road ahead fills the middle
     this.target.set(pos.x + fx * 7 + rx * this.slide * 0.35, this.y + 1.15 + this.slope * 7 + this.dip * 0.4, pos.z + fz * 7 + rz * this.slide * 0.35);

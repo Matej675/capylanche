@@ -1,6 +1,6 @@
 # Credits: fire, smoke, snow clouds
 
-Snow billows, decals and small sprites were made for this game with our own fluid simulation (`tools/fx`). Fire and black smoke use these image sequences.
+Snow clouds, smoke puffs, decals and small sprites were computed for this game (`tools/fx`). Fire uses these image sequences.
 
 | Asset | Used for | Author | Licence | Source |
 |---|---|---|---|---|

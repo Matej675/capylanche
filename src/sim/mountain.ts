@@ -158,18 +158,18 @@ export class Mountain {
     if (me && !me.finished) {
       const far = me.progress - a.front - AVALANCHE.heels;
       v = clamp(AVALANCHE.pace + far * (far > 0 ? AVALANCHE.gain : AVALANCHE.ease), AVALANCHE.paceMin, AVALANCHE.paceMax);
-      // it has just broken over the player: it falls back, then comes again
-      if (a.rest > 0) { a.rest -= dt; v = clamp(me.speed - 9 * clamp(1 - far / -20, 0, 1), 5, v); }
+      // it has just broken over the player: after a moment in the white-out it falls back, then comes again
+      if (a.rest <= 0 && far < -AVALANCHE.heels - 1 && far > -AVALANCHE.heels - 40) a.rest = AVALANCHE.caughtRest;
+      if (a.rest > 0) { a.rest -= dt; const gap = far + AVALANCHE.heels; v = a.rest > AVALANCHE.caughtRest - AVALANCHE.caughtWhite ? Math.min(v, me.speed + 4) : clamp(me.speed - 16 + clamp(gap, 0, 24) * 0.6, -14, v); if (gap < 14 && a.rest < 0.2) a.rest = 0.2; }
     }
     v *= clamp((s1 - a.front) / 60, 0, 1);
-    a.speed += (v - a.speed) * Math.min(1, 2 * dt); a.front += a.speed * dt;
-    if (a.front > s1 - 2 || a.speed < 0.6) { a.stopped = true; }
+    a.speed += (v - a.speed) * Math.min(1, (a.rest > 0 ? 6 : 2) * dt); a.front += a.speed * dt;
+    if (a.front > s1 - 2 || a.speed < 0.6 && a.rest <= 0) { a.stopped = true; }
     for (const q of race.sleds) {
       const inside = !q.finished && q.progress < a.front && q.progress > a.front - 90 && q.progress > s0 && q.route === race.track.main;
       if (inside && !q.busy) {
         if (q.buried <= 0 && q.protectT <= 0) {
           race.emit({ type: 'avalancheHit', id: q.index }); q.swallow(AVALANCHE.caughtTime * (q === me ? 1 : 0.6), AVALANCHE.caughtSlow);
-          if (q === me) a.rest = AVALANCHE.caughtRest;
         }
         q.buried = Math.min(1, q.buried + dt * 3);
         // carried along: never stopped, but no faster than the snow
