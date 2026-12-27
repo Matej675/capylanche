@@ -186,11 +186,14 @@ export function gapMeshes(r: Route, track: Track, material: THREE.Material): THR
     for (const [d, sg] of [[a, 1], [b, -1]] as const) sheet(side(d), -fz * sg, fx * sg, depth, -0.6, 9);
     // a dark floor, and a rounded lip of wind-blown snow all around so the hole is seen from far away
     { const k = pos.length / 3, A = row(g.s0), B = row(g.s1); for (const q of [A, B]) for (const [x, y, z] of q) { pos.push(x, y - depth + 0.4, z); nor.push(0, 1, 0); w.push(1, 0, 0, 0); rd.push(-9, 0, 0); } for (let i = 0; i < n; i++) idx.push(k + i, k + i + 1, k + n + 1 + i, k + i + 1, k + n + 2 + i, k + n + 1 + i); }
-    const loop = [...row(g.s0), ...side(b).slice(1), ...row(g.s1).reverse().slice(1), ...side(a).reverse().slice(1, -1)], N = loop.length, k = pos.length / 3, M = 6, cx = loop.reduce((q, v) => q + v[0], 0) / N, cz = loop.reduce((q, v) => q + v[2], 0) / N;
+    let loop = [...row(g.s0), ...side(b).slice(1), ...row(g.s1).reverse().slice(1), ...side(a).reverse().slice(1, -1)];
+    for (let q = 0; q < 2; q++) loop = loop.flatMap((v, i) => { const o = loop[(i + 1) % loop.length], m = (t: number): [number, number, number] => [v[0] + (o[0] - v[0]) * t, v[1] + (o[1] - v[1]) * t, v[2] + (o[2] - v[2]) * t]; return [m(0.25), m(0.75)]; });
+    const N = loop.length, k = pos.length / 3, M = 6, cx = loop.reduce((q, v) => q + v[0], 0) / N, cz = loop.reduce((q, v) => q + v[2], 0) / N;
     for (let i = 0; i <= N; i++) {
       const [x, y, z] = loop[i % N], p = loop[(i + N - 1) % N], q = loop[(i + 1) % N]; let ox = q[2] - p[2], oz = p[0] - q[0]; const l = Math.hypot(ox, oz) || 1; ox /= l; oz /= l; if ((x - cx) * ox + (z - cz) * oz < 0) { ox = -ox; oz = -oz; }
-      const r0 = 0.75 + 0.75 * noise2(x * 0.45, z * 0.45, 55);
-      for (let j = 0; j <= M; j++) { const [o, h] = LIP[j], c = o * r0; pos.push(x + ox * c, y + h * (0.7 + 0.5 * r0), z + oz * c); nor.push(ox * (j > 3 ? -1 : 0.2), j > 3 ? 0.1 : 1, oz * (j > 3 ? -1 : 0.2)); w.push(0, 0, 1, 0); rd.push(-0.005, 0, 0); }
+      // wind-blown on the outside, broken off in blocks on the inside
+      const r0 = 0.55 + 1.0 * noise2(x * 0.42, z * 0.42, 55) + 0.35 * noise2(x * 1.3, z * 1.3, 57), bite = (noise2(x * 0.9, z * 0.9, 58) - 0.45) * 0.9 + (Math.floor(noise2(x * 0.7, z * 0.7, 59) * 4) - 1.5) * 0.12, hk = 0.45 + 0.95 * noise2(x * 0.6, z * 0.6, 60);
+      for (let j = 0; j <= M; j++) { const [o, h] = LIP[j], c = o * r0 - (j > 2 ? Math.max(-0.12, bite) * (j === 3 ? 0.5 : 1) : 0); pos.push(x + ox * c, y + h * hk, z + oz * c); nor.push(ox * (j > 3 ? -1 : 0.2), j > 3 ? 0.1 : 1, oz * (j > 3 ? -1 : 0.2)); w.push(j > 3 ? 0.9 : 0, 0, j > 3 ? 0 : j < 1 ? 0.4 : 1, 0); rd.push(-0.005, 0, 0); }
     }
     for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) { const v = k + i * (M + 1) + j; idx.push(v, v + M + 1, v + 1, v + 1, v + M + 1, v + M + 2); }
   }

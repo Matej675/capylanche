@@ -41,7 +41,7 @@ void main() {
   float sp = 0.9 + 0.8 * s0.y, t = fract(s0.x + uTime * sp * (0.9 + 0.9 * uP.y)), cyc = floor(s0.x + uTime * sp * (0.9 + 0.9 * uP.y));
   float an = (s0.z + fract(cyc * 0.618)) * 6.28318, r = mix(1.9, 3.4, s0.w); vec2 dir = vec2(cos(an) * uAspect, sin(an) * 0.92 + 0.08);
   float len = mix(1.6, 3.6, s0.y) * (1.0 + uP.y * 0.7), z = mix(-15.0, 1.5, t); vec3 p = vec3(dir * r, z - position.y * len);
-  vec2 n = normalize(vec2(-dir.y, dir.x)); p.xy += n * position.x * mix(0.004, 0.010, s0.w) * (1.0 + uP.y * 0.6) * max(1.0, -p.z * 0.22);
+  vec2 n = normalize(vec2(-dir.y, dir.x)); p.xy += n * position.x * mix(0.008, 0.014, s0.w) * (1.0 + uP.y * 0.6) * max(1.0, -p.z * 0.34);
   vUv = vec2(position.x, position.y * 2.0 - 1.0); vA = uP.x * smoothstep(0.0, 0.25, t) * smoothstep(0.4, 2.0, -p.z) * step(s0.w * 0.999, 1.0);
   gl_Position = projectionMatrix * vec4(p, 1.0);
   // only towards the left and right edges: never scratches over the sled or the road in front of it

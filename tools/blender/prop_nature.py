@@ -17,7 +17,7 @@ def rock(name, size, sink, R=None, squash=(1, 1, 1), seed=0, tris=(1100, 260), t
     if R is not None: P = P @ np.asarray(R).T
     P = P * np.array(squash); P[:, 1] -= P[:, 1].min() + sink; P, F = decimate(P, F, 14000); P, F = bottom_cut(P, F, -.3); HN = vnormals(P, F); lods = []; cell = max(.05, size / 42)
     body = Geo(P, F, HN, np.zeros((len(P), 2)), layer=layer)
-    cap = snow_field([body], cell, thick, edge or size * .11, slope, target=2600, sink=.02 + size * .006, noise=.45, seed=seed, minarea=(size * .16) ** 2, smooth=1.4, ymin=.02, nscale=2.2 / size)
+    cap = snow_shell(P, F, thick, slope - .06, seed=seed, nscale=2.2 / size, ymin=.02, minarea=(size * .16) ** 2, blur=8)
     for k, t in enumerate(tris):
         g = rock_geo(P, F, int(t * .62), layer, P, HN, tint)
         c = cap.copy()
@@ -48,7 +48,8 @@ def cliff(name, height, width=None, depth=None, seed=0, tris=(3000, 620), thick=
         t = j / (nz_ - 1); bank[j] = top + np.array([0, 0, 1]) * (-(D * .25 + H * .55) * t)[..., None] if False else np.column_stack([top[:, 0] * (1 - .25 * t * t), top[:, 1] * (1 - t ** 1.6) - .4 - .6 * t + (.35 if 0 < j < nz_ - 1 else 0), top[:, 2] - (D * .3 + H * .5) * t])
     bank[0, :, 1] -= .3; bank[0, :, 2] += .5
     body = Geo(P, F, HN, np.zeros((len(P), 2)), layer=layer); bk = grid(bank, 'snow', flip=False); bk = bk if bk.N[:, 1].mean() > 0 else grid(bank, 'snow', flip=True)
-    cap = snow_field([body, bk], max(.16, W / 110), thick, edge, .52, target=5200, sink=.10, noise=.5, seed=seed, minarea=.5, smooth=1.3, ymin=.3, jump=.55, nscale=.35); lods = []
+    cp, cf = decimate(P, F, 26000)
+    cap = snow_shell(cp, cf, thick, .46, seed=seed, nscale=.30, ymin=.3, minarea=.6, blur=9, noise=.2); lods = []
     for k, t in enumerate(tris):
         g = rock_geo(P, F, int(t * .62), layer, P, HN); p, f = decimate(cap.P, cap.F, int(t * .34)); c = Geo(p, f, nz(vnormals(p, f) * .5 + normals_from(p, cap.P, cap.N) * .5), np.zeros((len(p), 2)), layer='snow'); b = bk.copy()
         if k == 0: bake_ao([g, c, b], rays=24, dist=5., floor=.34); ref = (np.vstack([g.P, c.P, b.P]), np.vstack([g.C, c.C, b.C]))
