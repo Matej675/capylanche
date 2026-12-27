@@ -94,10 +94,12 @@ ${GUIDE}
 varying vec2 vUv; varying vec3 vW, vU; varying vec4 vC; flat varying vec2 vF;   // vF: picture, seen near the camera or not · light from the sun and from the sky from three sides · shade, back light, height above the ground, erosion · picture
 #include <fog_pars_vertex>
 void main() {
-  float t = fract(c0.z + uRoll * 0.085 * c1.y), cycle = floor(c0.z + uRoll * 0.085 * c1.y); vec4 p, d; float along = fract(c0.y + cycle * 0.381);
-  guide(c0.x, along, p, d); vec2 dir = normalize(d.xz + 1e-5); float end = c0.x > 0.5 && c0.x < 1.5 ? 1.0 : smoothstep(1.0, 0.66, along), H = p.w * mix(0.22, 1.0, end), a = mix(-0.02, 0.66, t), th = a * 3.1416, c = cos(th), s = max(sin(th), 0.0), in_ = (c > 0.0 ? c * 0.40 : c * 1.0) + 0.38 * s * s;
-  float grow = smoothstep(0.0, 0.22, t) * smoothstep(1.0, 0.80, t), size = H * mix(0.28, 0.52, c0.w) * (0.35 + 0.65 * grow) * step(0.001, grow);
-  vec3 w = p.xyz + vec3(dir.x * in_, s * (0.82 + 0.16 * c0.w), dir.y * in_) * H;
+  float part = mod(c0.x, 3.0), foot = step(2.5, c0.x), arm = 1.0 - step(0.5, part) * step(part, 1.5), t = fract(c0.z + uRoll * 0.085 * c1.y), cycle = floor(c0.z + uRoll * 0.085 * c1.y); vec4 p, d; float along = fract(c0.y + cycle * 0.381);
+  guide(part, along, p, d); vec2 dir = normalize(d.xz + 1e-5); float end = mix(1.0, smoothstep(1.0, 0.45, along), arm), H = p.w * mix(0.45, 1.0, end), a = mix(-0.02, 0.66, t), th = a * 3.1416, c = cos(th), s = max(sin(th), 0.0), in_ = (c > 0.0 ? c * 0.40 : c * 1.0) + 0.38 * s * s;
+  // the foot: smaller clouds that tumble out over the ground in front (on the slopes: down towards the road)
+  if (foot > 0.5) { in_ = mix(0.30, 0.74, t); s = 0.03 + 0.15 * sin(t * 3.1416) * c0.w; }
+  float grow = smoothstep(0.0, 0.22, t) * smoothstep(1.0, 0.80, t), size = H * mix(0.28, 0.52, c0.w) * mix(1.0, 0.52, foot) * (0.35 + 0.65 * grow) * step(0.001, grow);
+  vec3 w = p.xyz + vec3(dir.x * in_, s * (0.82 + 0.16 * c0.w) - foot * arm * max(in_ - 0.36, 0.0) * 0.5, dir.y * in_) * H;
   vec4 mv = viewMatrix * vec4(w, 1.0); float turn = c1.x + (t - 0.5) * 0.9 * sign(c1.x - 3.14), S = sin(turn), K = cos(turn); vec2 r = vec2(K, S), u = vec2(-S, K);
   float near = smoothstep(size * 0.35, size * 1.25, -mv.z);
   mv.xy += (r * position.x + u * position.y) * size * 1.28; vec3 wp = transpose(mat3(viewMatrix)) * mv.xyz + cameraPosition;
@@ -105,7 +107,7 @@ void main() {
   vW = max(vec3(dot(l, vec3(0.7071, 0.4082, 0.5774)), dot(l, vec3(-0.7071, 0.4082, 0.5774)), dot(l, vec3(0.0, -0.8165, 0.5774))), 0.0); vW *= vW;
   vec3 uv3 = mat3(viewMatrix) * vec3(0.0, 1.0, 0.0), k = normalize(vec3(dot(uv3.xy, r), dot(uv3.xy, u), uv3.z + 0.35)); vU = max(vec3(dot(k, vec3(0.7071, 0.4082, 0.5774)), dot(k, vec3(-0.7071, 0.4082, 0.5774)), dot(k, vec3(0.0, -0.8165, 0.5774))), 0.0); vU *= vU;   // the sky lights them from above, also against the sun
   float tow = max(dot(normalize(mv.xyz), sv), 0.0); tow *= tow;
-  vUv = position.xy * 0.5 + 0.5; float up_ = smoothstep(0.35, 1.0, s) * (0.6 + 0.4 * c); vC = vec4(c1.w * mix(0.66, 1.0, smoothstep(0.0, 0.85, s)), (0.10 + 0.80 * tow * tow) * up_, wp.y - p.y, 1.0 - grow * uGrow); vF = vec2(mix(c1.z, c1.z + 7.0, t), near);
+  vUv = position.xy * 0.5 + 0.5; float up_ = smoothstep(0.35, 1.0, s) * (0.6 + 0.4 * c); vC = vec4(c1.w * mix(0.80, 1.0, max(foot, smoothstep(0.0, 0.85, s))), (0.10 + 0.80 * tow * tow) * up_, wp.y - p.y + foot * arm * max(in_ - 0.36, 0.0) * 0.5 * H, 1.0 - grow * uGrow); vF = vec2(mix(c1.z, c1.z + 7.0, t), near * smoothstep(0.0, 0.75, end));   // the ends of the arms are thin air
   vec4 mvPosition = mv; gl_Position = projectionMatrix * mv; if (grow * near < 0.02 || H < 0.3) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
   #include <fog_vertex>
 }`.replace('uniform vec3 uSunDir;', 'uniform vec3 uSunDir; uniform float uGrow;');
@@ -123,8 +125,9 @@ void main() {
   al = smoothstep(0.0, 1.0, al * 1.15) * vF.y; if (al < 0.012) discard;
   // the light of the sun, the glow that comes through the thin crest when it stands behind the cloud, and the sky from above
   float thin = 1.0 - t.a, sky = dot(t.rgb, vU), sun = dot(t.rgb, vW) * 1.05 + vC.y * (0.30 + 0.45 * thin + 0.35 * sky); sun = max(sun, 0.06) + 0.08 + 0.36 * sky * sky;
-  float amb = 0.36 + 0.95 * sky;
-  gl_FragColor = vec4(vec3(0.965, 0.98, 1.0) * (uSun * sun + uAmb * amb) * vC.x, 1.0);
+  // snow, not smoke: the shaded side is a clear cold blue, the lit side slightly warm
+  float amb = 0.48 + 0.90 * sky; vec3 tone = mix(vec3(0.90, 0.97, 1.09), vec3(1.02, 1.0, 0.975), smoothstep(0.05, 0.85, sky + 0.35 * sun));
+  gl_FragColor = vec4(tone * (uSun * sun + uAmb * amb) * vC.x, 1.0);
   ${FOG_APPLY}
   gl_FragColor *= al;
 }`;
@@ -152,9 +155,11 @@ export class SnowWall {
     // clouds: evenly spread over each piece and over their way up, so there is never a bald spot
     const per = [40, 70, 120][quality], c0: number[] = [], c1: number[] = [], h = (n: number): number => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
     for (let part = 0; part < 3; part++) for (let i = 0; i < per; i++) { const n = part * 100 + i; c0.push(part, (i * 0.7549 + h(n) * 0.02) % 1, (i * 0.5698 + h(n + 7)* 0.03) % 1, h(n + 13)); c1.push(h(n + 19) * 6.283, 0.8 + 0.45 * h(n + 23), 1 + 6 * h(n + 29), 0.90 + 0.12 * h(n + 31)); }
+    const foot = per * 0.45 | 0; for (let part = 0; part < 3; part++) for (let i = 0; i < foot; i++) { const n = 500 + part * 100 + i; c0.push(part + 3, (i * 0.7549 + h(n) * 0.02) % 1, (i * 0.5698 + h(n + 7) * 0.03) % 1, h(n + 13)); c1.push(h(n + 19) * 6.283, 1.3 + 0.8 * h(n + 23), 1 + 6 * h(n + 29), 0.94 + 0.10 * h(n + 31)); }
+    const all = (per + foot) * 3;
     const q = this.puffs = new THREE.InstancedBufferGeometry(); q.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); q.setIndex([0, 1, 2, 0, 2, 3]);
-    q.setAttribute('c0', new THREE.InstancedBufferAttribute(new Float32Array(c0), 4)); q.setAttribute('c1', new THREE.InstancedBufferAttribute(new Float32Array(c1), 4)); q.instanceCount = per * 3;
-    this.c0 = new Float32Array(c0); this.c1 = new Float32Array(c1); this.order = Array.from({ length: per * 3 }, (_, k) => ({ k, z: 0 }));
+    q.setAttribute('c0', new THREE.InstancedBufferAttribute(new Float32Array(c0), 4)); q.setAttribute('c1', new THREE.InstancedBufferAttribute(new Float32Array(c1), 4)); q.instanceCount = all;
+    this.c0 = new Float32Array(c0); this.c1 = new Float32Array(c1); this.order = Array.from({ length: all }, (_, k) => ({ k, z: 0 }));
     for (const n of ['c0', 'c1']) (q.getAttribute(n) as THREE.InstancedBufferAttribute).setUsage(THREE.DynamicDrawUsage);
     {
       const m = new THREE.ShaderMaterial({ vertexShader: CLOUD_VERT, fragmentShader: CLOUD_FRAG, fog: true, toneMapped: false, side: THREE.DoubleSide, uniforms: { ...fogUniforms(), ...lightUniforms(light), uP: { value: this.P }, uD: { value: this.D }, uRoll: this.roll_, uGrow: this.fade_, tAtlas: { value: assets.atlas }, tMotion: { value: assets.motion } },
@@ -169,8 +174,8 @@ export class SnowWall {
     if (this.sorted === this.roll) return; this.sorted = this.roll;
     const e = cam.matrixWorld.elements, fx = -e[8], fy = -e[9], fz = -e[10], roll = this.roll_.value * 0.085, A = this.c0, B = this.c1, fr = (v: number): number => v - Math.floor(v);
     for (const o of this.order) {
-      const i = o.k * 4, w = A[i + 2] + roll * B[i + 1], t = fr(w), u = fr(A[i + 1] + Math.floor(w) * 0.381) * (WALL_PART - 1), n = Math.min(WALL_PART - 2, Math.floor(u)), k = A[i] * WALL_PART + n, f = u - n, p = this.P[k], q = this.P[k + 1], d = this.D[k], g = this.D[k + 1];
-      const H = p.w + (q.w - p.w) * f, th = (0.68 * t - 0.02) * Math.PI, c = Math.cos(th), s = Math.max(0, Math.sin(th)), into = ((c > 0 ? c * 0.4 : c) + 0.38 * s * s) * H;
+      const i = o.k * 4, w = A[i + 2] + roll * B[i + 1], t = fr(w), u = fr(A[i + 1] + Math.floor(w) * 0.381) * (WALL_PART - 1), n = Math.min(WALL_PART - 2, Math.floor(u)), k = (A[i] % 3) * WALL_PART + n, f = u - n, p = this.P[k], q = this.P[k + 1], d = this.D[k], g = this.D[k + 1];
+      const H = p.w + (q.w - p.w) * f, th = (0.68 * t - 0.02) * Math.PI, c = Math.cos(th), ft = A[i] > 2.5, s = ft ? 0.1 : Math.max(0, Math.sin(th)), into = (ft ? 0.3 + 0.44 * t : (c > 0 ? c * 0.4 : c) + 0.38 * s * s) * H;
       o.z = (p.x + (q.x - p.x) * f + (d.x + (g.x - d.x) * f) * into) * fx + (p.y + (q.y - p.y) * f + s * 0.9 * H) * fy + (p.z + (q.z - p.z) * f + (d.z + (g.z - d.z) * f) * into) * fz;
     }
     this.order.sort((a, b) => b.z - a.z);

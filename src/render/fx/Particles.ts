@@ -235,6 +235,15 @@ export class Particles {
     if (this.n > this.peak) this.peak = this.n;
   }
 
+  private cursor = 0;
+  /** Big soft clouds travel far: a few at a time look up the real ground below them again, so they never cut into a slope that bends. */
+  reground(height: (x: number, z: number, y: number) => number, budget: number): void {
+    const n = this.n; for (let k = Math.min(n, budget); k > 0; k--) {
+      const i = this.cursor = (this.cursor + 1) % n; if ((this.kind[i].soft ?? 0) < 1.5) continue;
+      const h = height(this.x[i], this.z[i], this.y[i] + 4); if (h > -1e5) this.gc[i] += (h - this.ga[i] * this.x[i] - this.gb[i] * this.z[i] - this.gc[i]) * 0.6;
+    }
+  }
+
   /** Sorts far to near and writes the instance buffer. */
   write(cam: THREE.PerspectiveCamera): void {
     const e = cam.matrixWorldInverse.elements, zx = e[2], zy = e[6], zz = e[10], zw = e[14], head = this.head, next = this.next, n = this.n;

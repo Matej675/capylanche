@@ -238,7 +238,7 @@ export class Session {
     };
     for (let i = 0; i < WALL_PART; i++) {
       const t = i / (WALL_PART - 1), c = t * 2 - 1; put(WALL_PART + i, front + 5 * c * c, c * half, lerp(20, 13, c * c), 1, 0);
-      const s = front - 8 + t * reach, h = lerp(15, 2.5, smooth(clamp01((t - 0.55) / 0.45))) * (0.5 + 0.5 * near), d = m.at(m.hw, clamp(s, 2, m.length - 4)) + 12.5 + 3 * t; put(i, s, -d, h, 0.25, 1); put(2 * WALL_PART + i, s, d, h, 0.25, 1);
+      const s = front - 8 + t * reach, h = lerp(15, 7, smooth(clamp01((t - 0.55) / 0.45))) * (0.5 + 0.5 * near), d = m.at(m.hw, clamp(s, 2, m.length - 4)) + 12.5 + 3 * t; put(i, s, -d, h, 0.25, 1); put(2 * WALL_PART + i, s, d, h, 0.25, 1);
     }
     this.fx.wall.show(grow);
   }
