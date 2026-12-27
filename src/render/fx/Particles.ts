@@ -81,7 +81,7 @@ void main() {
   vUv = c * 0.5 + 0.5; vCol = vec4(a1.rgb, al); vF = vec4(layer, mode, grid, a2.z); vP = vec4(a3.w, a4.y, a2.w, back);
   vec4 mvPosition = mv; gl_Position = projectionMatrix * mv;
   // draw big soft puffs as if they were a little closer: hides hard cuts against the ground and sleds
-  if (mode < 1.5 && a4.z > 0.0) { vec4 q = projectionMatrix * vec4(mv.xy, mv.z + min(size * 0.45, dist * 0.3), 1.0); gl_Position.z = q.z / q.w * gl_Position.w; }
+  if (mode < 1.5 && a4.z > 0.0) { vec4 q = projectionMatrix * vec4(mv.xy, mv.z + min(size * 0.95 + 0.1, dist * 0.35), 1.0); gl_Position.z = q.z / q.w * gl_Position.w; }
   if (al < 0.003) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
   #include <fog_vertex>
 }`;

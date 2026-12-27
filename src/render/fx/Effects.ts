@@ -319,7 +319,7 @@ export class Effects {
     if (o < 0 || this.now - r[o + 4] > 0.5) { if (o < 0) o = old; r[o] = id; r[o + 1] = x; r[o + 2] = y; r[o + 3] = z; }
     const ax = r[o + 1], ay = r[o + 2], az = r[o + 3], d = Math.hypot(x - ax, y - ay, z - az), v = dt > 0 ? Math.min(d / dt, 130) : 0; r[o + 4] = this.now;
     const step = [1.7, 1.15, 0.8][this.q]; let n = Math.min(12, Math.floor(d / step));
-    if (n > 0) { P.plane(0, 0, -1e6); for (let k = 1; k <= n; k++) { const t = k * step / d, bx = ax + (x - ax) * t - dx * 0.9, by = ay + (y - ay) * t - dy * 0.9, bz = az + (z - az) * t - dz * 0.9; const g = rr(0.78, 1.15); P.tint(g, g, g, 1, this.big); P.spawn(PRE.smokeTrail, bx + rs(0.08), by + rs(0.08), bz + rs(0.08), dx * v * 0.10 + rs(1.4), dy * v * 0.1 + rs(1.4), dz * v * 0.10 + rs(1.4)); } const t = n * step / d; r[o + 1] = ax + (x - ax) * t; r[o + 2] = ay + (y - ay) * t; r[o + 3] = az + (z - az) * t; }
+    if (n > 0) { this.planeFrom(x, y, z); for (let k = 1; k <= n; k++) { const t = k * step / d, bx = ax + (x - ax) * t - dx * 0.9, by = ay + (y - ay) * t - dy * 0.9, bz = az + (z - az) * t - dz * 0.9; const g = rr(0.78, 1.15); P.tint(g, g, g, 1, this.big); P.spawn(PRE.smokeTrail, bx + rs(0.08), by + rs(0.08), bz + rs(0.08), dx * v * 0.10 + rs(1.4), dy * v * 0.1 + rs(1.4), dz * v * 0.10 + rs(1.4)); } const t = n * step / d; r[o + 1] = ax + (x - ax) * t; r[o + 2] = ay + (y - ay) * t; r[o + 3] = az + (z - az) * t; }
     P.tint(1, 1, 1, 1, 0.8, 1, 1.2); n = this.count(60, dt); for (let k = 0; k < n; k++) { const t = rr(0.5, 1.6); P.spawn(PRE.flame, x - dx * t, y - dy * t, z - dz * t, dx * v * 0.75, dy * v * 0.75, dz * v * 0.75); }
     P.tint(); n = this.count(50, dt); for (let k = 0; k < n; k++) P.spawn(PRE.spark, x - dx * 0.6, y - dy * 0.6, z - dz * 0.6, dx * v * 0.35 + rs(3), dy * v * 0.35 + rs(3), dz * v * 0.35 + rs(3));
     P.tint(2.6, 1.25, 0.4, 1, 1.5); P.spawn(PRE.aura, x - dx * 0.6, y - dy * 0.6, z - dz * 0.6, dx * v, dy * v, dz * v); P.tint();
@@ -330,7 +330,7 @@ export class Effects {
     n = this.count(16, dt); for (let k = 0; k < n; k++) P.spawn(PRE.smokeThin, x, y + 0.15, z, rs(0.4), rr(0.4, 1.2), rs(0.4)); if (rnd() < dt * 30) { P.tint(3.2, 1.5, 0.5, 1, 0.34); P.spawn(PRE.aura, x, y + 0.14, z, 0, 0, 0); P.tint(); }
   }
   muzzle(x: number, y: number, z: number, dx: number, dy: number, dz: number): void {
-    const P = this.particles, c = this.c0; this.carry(x, y, z, 0.9, c); P.plane(0, 0, -1e6);
+    const P = this.particles, c = this.c0; this.carry(x, y, z, 0.9, c); this.planeFrom(x, y, z);
     P.spawn(PRE.muzzle, x + dx * 0.9, y + dy * 0.9, z + dz * 0.9, c.x, c.y, c.z); P.tint(6, 3.4, 1.3, 1, 1.7); P.spawn(PRE.glow, x + dx * 0.6, y, z + dz * 0.6, c.x, c.y, c.z); P.tint();
     // back-blast of the launcher
     for (let k = this.many(7); k > 0; k--) { const v = rr(6, 20), g = rr(1.5, 1.9), a = k % 2 ? 1 : -1; P.tint(g, g, g, 0.34, 0.62, 0.45); P.spawn(PRE.smokeTrail, x - dx * 1.6 + dz * a * 0.5, y - 0.5, z - dz * 1.6 - dx * a * 0.5, c.x * 0.25 - dx * v + dz * a * rr(2, 7), c.y * 0.4 - rr(0, 2), c.z * 0.25 - dz * v - dx * a * rr(2, 7)); }
