@@ -63,10 +63,10 @@ export const PEAK: TrackDef = {
     { len: 62, grade: -0.05, surf: 'snow', pipe: 0 },
     { len: 130, grade: -0.42, left: 'bank', right: 'bank' },
     // 6. Avalanche run: steep, fast, wide
-    { len: 150, turn: 24, grade: -0.27, hw: 11.6, section: 'avalanche' },
-    { len: 140, turn: -38, grade: -0.25 },
-    { len: 150, turn: 34, grade: -0.24 },
-    { len: 130, turn: -30, grade: -0.2 },
+    { len: 150, turn: 40, grade: -0.27, hw: 11.6, section: 'avalanche' },
+    { len: 140, turn: -72, grade: -0.25 },
+    { len: 150, turn: 74, grade: -0.24 },
+    { len: 130, turn: -52, grade: -0.2 },
     // 7. Village
     { len: 100, turn: -46, grade: -0.11, hw: 8, left: 'street', right: 'street', section: 'village' },
     { len: 100, turn: 52, grade: -0.08 },
@@ -176,7 +176,7 @@ export const PEAK: TrackDef = {
       crates: [{ s: 165, ds: [-4, 0, 4] }],
     },
     {
-      id: 'cave', name: 'Ice cave', entry: 'fork', look: 'cave', edge: 'tunnel', surf: 'ice', hw: 4.4, difficulty: 0.55, flow: 0.70,
+      id: 'cave', name: 'Ice cave', entry: 'fork', look: 'cave', edge: 'tunnel', surf: 'ice', hw: 4.4, difficulty: 0.55, flow: 0.64,
       points: [{ main: 2822, d: -3.5 }, { main: 2848, d: -4.5 }, { main: 2874, d: -8 }, { u: 0.2, off: 10 }, { u: 0.46, off: -22 }, { u: 0.74, off: 14 }, { main: 3220, d: -10 }, { main: 3246, d: -5 }, { main: 3275, d: -3.5 }],
       crates: [{ s: 204, ds: [-1.6, 1.6] }],
       ramps: [{ s0: 236, s1: 246, height: 1.2, kind: 'ice' }],
