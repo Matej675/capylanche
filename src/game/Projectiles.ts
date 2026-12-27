@@ -70,5 +70,5 @@ export class Projectiles {
     for (const [id, l] of this.loops) if (!this.seen.has(id)) { l.stop(0.12); this.loops.delete(id); }
   }
 
-  dispose(): void { for (const l of this.loops.values()) l.stop(0); this.loops.clear(); this.ropes[0].geometry.dispose(); (this.ropes[0].material as THREE.Material).dispose(); this.crates.dispose(); this.group.removeFromParent(); }
+  dispose(): void { for (const l of this.loops.values()) l.stop(0); this.loops.clear(); this.ropes[0].geometry.dispose(); (this.ropes[0].material as THREE.Material).dispose(); this.crates.geometry.dispose(); this.crates.dispose(); this.group.removeFromParent(); }
 }

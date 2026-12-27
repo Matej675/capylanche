@@ -22,20 +22,21 @@ const check = (name, ok, info = '') => { n++; if (!ok) bad++; console.log(`${ok 
     if (back && !['rpg', 'grenade', 'hotspring', 'yuzu'].includes(id)) continue;
     const r = await p.evaluate(([id, back]) => {
       const s = game.session, R = s.race, seen = {}; const me = R.player; if (me.finished) return { late: true }; me.itemRoulette = 0; s.give(id); const push = R.events.push; R.events.push = function (...e) { for (const x of e) if (x.id === undefined || x.id === me.index || x.by === me.index || x.type === 'explosion') seen[x.type] = (seen[x.type] ?? 0) + 1; return push.apply(this, e); };
-      adv(0.4, 4); const had = me.item; s.press(back ? 'itemBack' : 'item'); adv(id === 'yeti' ? 7 : 3.2, 12); R.events.push = push; return { had, now: me.item, seen };
+      adv(0.4, 4); for (let i = 0; i < 40 && me.busy | me.onRail; i++) adv(0.2, 6); me.itemRoulette = 0; s.give(id); const had = me.item; s.press(back ? 'itemBack' : 'item'); adv(id === 'yeti' ? 7 : 3.2, 12); R.events.push = push; return { had, now: me.item, seen };
     }, [id, back]);
     check(`${id}${back ? ' backwards' : ''} works`, r.seen?.itemUse > 0, JSON.stringify(r.seen ?? r).slice(0, 170));
   }
   await p.evaluate(() => { adv(1); }); check('no errors while using items', errs.length === 0, errs.slice(0, 3).join(' | '));
   // ---- ten races
   const mem = () => p.evaluate(() => { gc(); gc(); const i = game.pipe.renderer.info; return { mb: performance.memory.usedJSHeapSize / 1e6, geo: i.memory.geometries, tex: i.memory.textures, prog: i.programs.length, nodes: document.getElementsByTagName('*').length }; });
-  const log = []; const t0 = Date.now();
+  let first = {}, more = []; const log = []; const t0 = Date.now();
   for (let k = 0; k < N; k++) {
     if (k) await start();
     const r = await p.evaluate(() => { let t = 0; const s = game.session; while (!s.race.player.finished && t < 260) { adv(5, 75); t += 5; } const f = s.race.player.finishTime, place = s.race.player.place; adv(9, 60); return { f, place, stuck: Math.max(...s.race.sleds.map(q => q.maxStuck)) }; });
     await p.evaluate(() => { for (let i = 0; i < 40 && !(ui.current && /result/.test(ui.current.el.className)); i++) adv(1, 30); }); await p.waitForTimeout(400);
-    const m = await mem(); log.push(m); console.log(`       race ${k + 1}: ${r.f.toFixed(1)} s, place ${r.place}, longest standstill ${r.stuck.toFixed(2)} s, heap ${m.mb.toFixed(1)} MB, geometries ${m.geo}, textures ${m.tex}, programs ${m.prog}, elements ${m.nodes}  [${((Date.now() - t0) / 1000).toFixed(0)} s]`);
+    const m = await mem(); log.push(m); if (k === 1 || k === N - 1) { const el = await p.evaluate(() => { const c = {}; for (const e of document.querySelectorAll('*')) { const q = `${e.parentElement?.className?.baseVal ?? e.parentElement?.className} > ${e.className?.baseVal ?? e.className}`; c[q] = (c[q] ?? 0) + 1; } return c; }); if (k === 1) first = el; else more = Object.keys(el).filter(q => el[q] > (first[q] ?? 0)).map(q => `${q}: ${first[q] ?? 0} -> ${el[q]}`); } console.log(`       race ${k + 1}: ${r.f.toFixed(1)} s, place ${r.place}, longest standstill ${r.stuck.toFixed(2)} s, heap ${m.mb.toFixed(1)} MB, geometries ${m.geo}, textures ${m.tex}, programs ${m.prog}, elements ${m.nodes}  [${((Date.now() - t0) / 1000).toFixed(0)} s]`);
   }
   if (N > 3) { const a = log[1], z = log[N - 1]; check('memory does not grow from race 2 to the last race', z.mb - a.mb < 12 && z.geo - a.geo <= 6 && z.tex - a.tex <= 4 && z.prog - a.prog <= 6, `${a.mb.toFixed(1)} -> ${z.mb.toFixed(1)} MB, geometries ${a.geo} -> ${z.geo}, textures ${a.tex} -> ${z.tex}, programs ${a.prog} -> ${z.prog}`); }
+  if (more.length) console.log('       more elements than after race 2: ' + more.slice(0, 12).join(' | '));
   check('no console errors', errs.length === 0, [...new Set(errs)].slice(0, 4).join(' | ')); console.log(`\nsoak: ${n - bad}/${n} passed`); await b.close(); process.exit(bad ? 1 : 0);
 })().catch(e => { console.log(' FAIL ', e); process.exit(1); });

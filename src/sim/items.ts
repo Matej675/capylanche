@@ -293,8 +293,8 @@ export class Items {
     } else if (y.phase === 'swat') { if (y.t > 0.9) { y.phase = 'leave'; y.t = 0; race.emit({ type: 'yetiLeave' }); } }
     else if (y.t > 2.2) { this.yeti = null; return; }
     if (y.phase === 'swat' || y.phase === 'leave') { y.gap += (y.phase === 'leave' ? 24 : 12) * dt; }
-    const s = Math.max(0, t.p.s - y.gap), side = y.side * (y.phase === 'leave' ? 2 + y.t * 7 : lerp(6, 0.6, smooth(clamp(y.t / 2, 0, 1))));
-    const d = clamp(lerp(t.p.d, 0, clamp(y.gap / 30, 0, 1)) + side, -r.at(r.hw, s) - 14, r.at(r.hw, s) + 14);
+    const s = Math.max(0, t.p.s - y.gap), side = y.side * (y.phase === 'leave' ? 2 + y.t * 7 : (y.phase === 'swat' ? 3.1 : lerp(6.4, 3.1, smooth(clamp(1 - y.gap / 7, 0, 1)))));
+    const d = clamp(lerp(t.p.d, 0, clamp(y.gap / 60, 0, 1)) + side, -r.at(r.hw, s) - 14, r.at(r.hw, s) + 14);
     const q = race.track.pointOn(r, s, d, 0);
     y.x = q.x; y.z = q.z; y.yaw = r.at(r.yaw, s);
     const leap = y.phase === 'chase' && y.t < 0.8 ? Math.sin(y.t / 0.8 * Math.PI) * 5 : 0;

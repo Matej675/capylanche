@@ -2,23 +2,24 @@
 
 **Start time: 2026-12-27 01:55 UTC** (earliest end 08:55 UTC, latest end 11:55 UTC)
 
-Current phase: 1-4 in parallel. Main session: world renderer (`src/render/world`, `Pipeline.ts`, `src/game`, `src/main.ts`).
+Current phase: critique and polish loops on Thunder Peak, automated checks, finishing documents.
 
-## How the work is split
-Seven background workers (names for SendMessage): `phone` (src/net, src/controller), `capy` (src/render/capybara), `sleds` (src/render/sled, src/render/items, item icons), `props` (src/render/props), `audio` (src/audio), `fx` (src/render/fx), `ui` (src/ui, src/stage, index.html). They do not run git; the main session commits. Contracts: `docs/ARCHITECTURE.md`, `src/game/types.ts`.
-
-## Done
-- Preflight
-- Simulation core: track builder, Thunder Peak, sled physics, 8 items, 7 rivals, avalanche, slabs, ice wall, bridge, lake, icicles (`src/sim`)
-- Tools: `tools/map.sh peak` (map picture), `npx tsx tools/simulate.ts 30 peak normal` (fast races), `npx tsx tools/routes.ts peak hard` (gain per side route)
-
-## Next
-- Renderer: pipeline, sky, fog, terrain, snow/ice, tunnels, bridge, cable, lake
-- Game session: camera, input, HUD state, podium, ghost, tutorial
-- Integrate workers' parts, then critique loops
+## State (07:30 UTC)
+- The whole game is playable from the title to the podium with only the phone (`tests/e2e.cjs`, built version under a subpath).
+- Track 1 complete: 7 sections, 6 side routes, avalanche and mountain events. Tracks 2 and 3 are only started if track 1 is excellent and time is left.
+- All background workers are finished. The main session does the rest; an independent critic is started for each loop.
 
 ## Usage limit
-The account's 5-hour limit was hit at about 02:35 UTC with seven workers running, everything stood still until 06:27 UTC. Next reset 11:00 UTC. So: at most two workers at a time, economical prompts, main session does the integration.
+The account's 5-hour limit was hit at about 02:35 UTC with seven workers running, everything stood still until 06:27 UTC. Next reset 11:00 UTC, so: at most one or two helpers at a time, short prompts, small pictures.
 
-## Known bugs
+## Tools
+- `node tools/play.cjs`, `tools/gallery.cjs`, `tools/screens.cjs`: pictures of the race, a walk through all sections, the menus (need `npm run dev`)
+- `npx tsx tools/simulate.ts 60 peak normal`: fast races without graphics, `tools/routes.ts peak hard`: gain per side route
+- Tests: `tests/{pairing,controller,cosmetics,e2e,soak}.cjs`, run with `NODE_PATH=$(npm root -g) node tests/<name>.cjs`
+
+## Critique loops
+| Loop | Handling | Track | Snow+ice | Capybaras | Effects | Menus | Controller | Sound | Overall | Three worst problems |
+|---|---|---|---|---|---|---|---|---|---|---|
+
+## Known problems
 - none noted

@@ -28,9 +28,11 @@ ${HASH}
 void main() {
   vec3 n = normalize(cross(dFdx(vP), dFdy(vP))), v = normalize(cameraPosition - vP); if (dot(n, v) < 0.0) n = -n;
   if (vK.x > 1.5 && vK.x < 2.5) n = normalize(n + normalize(vL) * 0.9 + (vnoise(vL.xy * 7.0 + vK.y * 30.0) - 0.5) * 0.5);
+  if (vK.x < 0.5) n = normalize(n * 0.75 + normalize(vL * vec3(1.0, 0.45, 1.0)) * 0.45 + (vec3(vnoise(vL.xy * 5.0 + vK.y * 30.0), vnoise(vL.yz * 5.0 + vK.y * 11.0), vnoise(vL.zx * 5.0 + vK.y * 57.0)) - 0.5) * 0.55);
   float d = max(dot(n, uSunDir), 0.0), sky = 0.55 + 0.45 * n.y; vec3 h = normalize(uSunDir + v);
   vec3 alb = vC.rgb; float sp = 0.0, tr = 0.0;
-  if (vK.x < 0.5) { sp = pow(max(dot(n, h), 0.0), 60.0) * 5.0; float fr = pow(1.0 - max(dot(n, v), 0.0), 3.0); tr = pow(max(dot(-v, uSunDir), 0.0), 3.0) * 0.6 + 0.12; alb = mix(alb, vec3(0.85, 0.95, 1.0), fr * 0.7 + 0.3 * vnoise(vL.xz * 4.0 + vK.y * 9.0)); }
+  if (vK.x < 0.5) { sp = pow(max(dot(n, h), 0.0), 60.0) * 5.0; float fr = pow(1.0 - max(dot(n, v), 0.0), 3.0); tr = pow(max(dot(-v, uSunDir), 0.0), 3.0) * 0.6 + 0.12; float cr = smoothstep(0.05, 0.0, abs(vnoise(vL.xy * 2.6 + vK.y * 9.0) - 0.5)) + smoothstep(0.04, 0.0, abs(vnoise(vL.zy * 3.7 + vK.y * 23.0) - 0.5));
+    alb = mix(alb * mix(0.42, 1.0, vnoise(vL.xz * 1.7 + vK.y * 41.0)), vec3(0.85, 0.95, 1.0), clamp(fr * 0.7 + cr * 0.45 + 0.35 * smoothstep(0.55, 0.9, n.y), 0.0, 1.0)); }
   else if (vK.x > 2.5) { float g = vnoise(vec2(vL.y * 2.0 + vK.y * 50.0, vL.x * 22.0)); alb *= 0.6 + 0.7 * g; }
   else alb *= 0.75 + 0.5 * vnoise(vL.xy * 5.0 + vK.y * 77.0);
   vec3 col = alb * (uSun * (d + tr) + uAmb * sky) + uSun * sp * 0.35;

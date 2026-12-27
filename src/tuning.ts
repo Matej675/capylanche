@@ -148,7 +148,7 @@ export const ITEM = {
   harpoon: { range: 75, speed: 95, pull: 1.55, time: 2.2, slow: 0.8, slingDist: 4.5, cone: 0.6 },
   hotspring: { radius: 1.9, life: 28, max: 14 },
   yuzu: { life: 14, throwSpeed: 52, throwLife: 2.0 },
-  yeti: { delay: 1.1, chase: 7.5, gap: 26, catchDist: 3.2, escapeDist: 40 },
+  yeti: { delay: 1.1, chase: 7.5, gap: 26, catchDist: 1.6, escapeDist: 40 },
 };
 /** Chance weights by position. First entry = leader, last = last place. Values in between are blended. */
 export const ITEM_ODDS: Record<string, [number, number, number, number]> = {

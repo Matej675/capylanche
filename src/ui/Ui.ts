@@ -229,6 +229,7 @@ export class Ui implements UiApi {
     await wait(Math.max(260, 1500 - (performance.now() - t0)));
     this.snowWipe(() => {
       load.leave(); load.el.remove();
+      if (this.screen !== load) return;      // the race was left again in the meantime
       this.screen = null;
       this.phase = 'race';
       this.root.classList.add('racing');

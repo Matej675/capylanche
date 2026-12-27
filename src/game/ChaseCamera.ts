@@ -8,6 +8,8 @@ export class ChaseCamera {
   readonly cam = new THREE.PerspectiveCamera(66, 1.6, 0.12, 5200);
   readonly fwd = new THREE.Vector3(0, 0, 1);
   shakeOn = true;
+  /** extra metres behind the sled, e.g. to get the yeti into the picture */
+  pull = 0;
   private yaw = 0; private y = 0; private vy = 0; private dist = 6.2; private fov = 66; private roll = 0; private slide = 0; private trauma = 0; private dip = 0; private dipV = 0; private slope = 0; private fresh = true; private t = 0; private kick = 0;
   private readonly target = new THREE.Vector3();
 
@@ -27,7 +29,7 @@ export class ChaseCamera {
     this.yaw = this.fresh ? want : this.yaw + wrapPi(want - this.yaw) * k(s.busy ? 2.5 : 7.5);
     this.kick *= Math.exp(-2.2 * dt);
     const boost = clamp01(s.boostT / 0.4), wide = clamp01((sp - 0.35) / 1.15);
-    this.dist += (5.5 + wide * 0.9 + boost * 0.65 + (s.hit ? 1.6 : 0) - this.dist) * k(5);
+    this.dist += (4.75 + wide * 0.85 + boost * 0.6 + (s.hit ? 1.6 : 0) + this.pull - this.dist) * k(this.pull > 0.5 ? 2.2 : 4);
     this.fov += (61 + wide * 15 + boost * 7 + this.kick * 6 - this.fov) * k(6);
     this.slide += (s.driftDir * -0.75 - this.slide) * k(3.5);
     this.roll += ((s.busy ? 0 : s.steer * 0.022 + s.driftDir * 0.035) - this.roll) * k(5);
@@ -37,7 +39,7 @@ export class ChaseCamera {
     if (this.fresh) { this.y = pos.y; this.vy = 0; } else { const w = 17; this.vy += (w * w * (pos.y - this.y) - 2 * w * (this.vy - s.vy * 0.86)) * dt; this.y += this.vy * dt; if (Math.abs(this.y - pos.y) > 2.2) this.y = pos.y + Math.sign(this.y - pos.y) * 2.2; }
     this.dipV += (-90 * this.dip - 13 * this.dipV) * dt; this.dip += this.dipV * dt; this.dip = clamp(this.dip, -0.55, 0.3);
     const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw), rx = -fz, rz = fx;
-    const up = Math.min(2.45 + wide * 0.2, ceiling), d = this.dist;
+    const up = Math.min(2.2 + wide * 0.2 + this.pull * 0.32, ceiling), d = this.dist;
     let cx = pos.x - fx * d + rx * this.slide, cz = pos.z - fz * d + rz * this.slide, cy = this.y + up - this.slope * d * 0.86 + this.dip;
     const g = ground(cx, cz, cy); if (cy < g + 0.95) cy = g + 0.95;
     this.fwd.set(fx, this.slope, fz).normalize();

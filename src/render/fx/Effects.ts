@@ -373,7 +373,7 @@ export class Effects {
   }
   iceWallBreak(x: number, y: number, z: number): void {
     const P = this.particles, g = this.planeFrom(x, y, z), h = g > -1e5 ? g : y; P.tint(2.4, 4.6, 6.5, 1, 5); P.spawn(PRE.glow, x, h + 2.5, z, 0, 0, 0); P.tint();
-    this.debris(CHUNK.ice, 60, x, h + 0.6, z, 2.6, 3, 12, 3, 13, 0.10, 0.62, 3.0, [0.30, 0.60, 0.88]); this.debris(CHUNK.snow, 18, x, h + 1, z, 2.5, 3, 9, 3, 9, 0.12, 0.4, 2.4, [0.88, 0.92, 0.98]);
+    this.debris(CHUNK.ice, 60, x, h + 0.6, z, 2.6, 3, 12, 3, 13, 0.07, 0.40, 3.0, [0.30, 0.60, 0.88]); this.debris(CHUNK.snow, 18, x, h + 1, z, 2.5, 3, 9, 3, 9, 0.12, 0.4, 2.4, [0.88, 0.92, 0.98]);
     P.tint(1, 1, 1, 1.0, 2.2); this.ball(PRE.iceChip, 40, x, h + 2, z, 2.2, 3, 12, 3); P.tint(1, 1, 1, 1, 1.8); this.ball(PRE.twinkle, 26, x, h + 2, z, 3, 1, 7, 2);
     P.tint(0.92, 0.98, 1.05, 0.9, 0.5); this.ball(PRE.billow, 12, x, h + 1.6, z, 2.4, 2, 8, 2); P.tint(1, 1, 1, 1, 1.5); this.ring(PRE.burst, 16, x, h, z, 1.6, 6, 13, 1, 4); P.tint(); this.decals.add(MARK.ring, x, h, z, 11, 0.8, 1.1, 0.9, 0.97, 1.05, this.now);
   }
@@ -385,7 +385,7 @@ export class Effects {
   iceCrack(x: number, y: number, z: number, level: number): void {
     const P = this.particles, c = this.c0; this.carry(x, y, z, 0.5, c); const g = this.planeFrom(x, y, z), h = g > -1e5 ? g : y; this.decals.add(MARK.crack, x, h, z, 1.8 + level * 0.65, 60, 0.7 + level * 0.05, 1, 1, 1, this.now);
     this.ring(PRE.iceChip, 8 + level * 3, x, h, z, 0.5, 1, 4, 1.5, 4 + level * 0.4, c.x, c.y, c.z); if (level > 4) { P.tint(1, 1, 1, 0.9, 0.9); this.ring(PRE.water, 8, x, h, z, 0.6, 1, 3, 3, 6 + level * 0.3); this.ring(PRE.drops, 10, x, h, z, 0.6, 1, 4, 3, 7); } P.tint();
-    if (level >= 7) { this.debris(CHUNK.ice, 34, x, h, z, 2.5, 1, 6, 3, 8, 0.12, 0.5, 2.2, [0.36, 0.64, 0.85], 0, 0, 0, [1.4, 0.35, 1.4]); P.tint(1, 1, 1, 1, 1.6); this.ring(PRE.water, 18, x, h, z, 1.4, 2, 6, 5, 11); P.tint(); }
+    if (level >= 7) { this.debris(CHUNK.ice, 34, x, h, z, 2.5, 1, 6, 3, 8, 0.10, 0.36, 2.2, [0.36, 0.64, 0.85], 0, 0, 0, [1.4, 0.35, 1.4]); P.tint(1, 1, 1, 1, 1.6); this.ring(PRE.water, 18, x, h, z, 1.4, 2, 6, 5, 11); P.tint(); }
   }
   icicleBreak(x: number, y: number, z: number): void {
     const P = this.particles; this.planeFrom(x, y, z); this.debris(CHUNK.ice, 13, x, y + 0.2, z, 0.3, 2, 6, 2, 7, 0.05, 0.2, 1.5, [0.38, 0.70, 0.96]); this.ring(PRE.iceChip, 18, x, y, z, 0.3, 2, 7, 1.5, 5); P.tint(0.95, 1, 1.05, 0.7, 0.5); this.ring(PRE.burst, 7, x, y, z, 0.3, 2, 5, 0.4, 1.6); P.tint(); this.ball(PRE.twinkle, 8, x, y + 0.4, z, 0.5, 1, 4, 1);

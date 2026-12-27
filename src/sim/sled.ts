@@ -106,7 +106,7 @@ export class Sled {
     t.project(t.main, this.x, this.z, this.p);
     this.y = this.py = t.ground(t.main, this.x, this.z, this.p);
     this.yaw = this.pyaw = t.main.at(t.main.yaw, s);
-    this.vx = this.vy = this.vz = 0; this.speed = 0; this.grounded = true;
+    this.vx = this.vy = this.vz = 0; this.speed = 0; this.grounded = true; this.onRail = false;
     this.progress = s;
     this.updateNormal(1);
   }

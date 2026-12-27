@@ -185,8 +185,9 @@ export class Session {
   }
 
   private drawYeti(dt: number): void {
-    const y = this.race.items.yeti; if (!y || y.phase === 'horn') { this.yeti.root.visible = false; this.yetiKind = ''; return; }
-    const r = this.yeti.root, a = this.alpha; r.visible = true; r.position.set(lerp(y.px, y.x, a), lerp(y.py, y.y, a), lerp(y.pz, y.z, a)); r.rotation.y = y.yaw;
+    const y = this.race.items.yeti; this.camera.pull = y && y.target === this.watch && (y.phase === 'swat' || (y.phase === 'chase' && y.gap < 16)) ? 3.6 : 0;
+    if (!y || y.phase === 'horn') { this.yeti.root.visible = false; this.yetiKind = ''; return; }
+    const r = this.yeti.root, a = this.alpha; r.visible = true; r.position.set(lerp(y.px, y.x, a), lerp(y.py, y.y, a), lerp(y.pz, y.z, a)); r.rotation.y = y.yaw; r.scale.x = y.side > 0 ? -1 : 1;   // it swings the arm that is nearer to the sled
     const step = this.yeti.update(dt, { phase: y.phase, t: y.t, speed: clamp01(this.race.sleds[y.target].speed / 30) });
     if (step) { this.fx.yetiStomp(r.position.x, r.position.y, r.position.z); this.d.audio.playAt('yetiStep', r.position.x, r.position.y, r.position.z); if (r.position.distanceTo(this.focus) < 30) this.camera.shake(0.28); }
     if (this.yetiKind !== y.phase) this.yetiKind = y.phase;
@@ -399,5 +400,5 @@ export class Session {
     for (const s of this.sounds) s.dispose(); for (const l of this.loops.values()) l.stop(0.1); this.loops.clear(); this.mark.map?.dispose(); this.mark.dispose(); this.d.world.reset();
   }
 }
-const SECTION_NAMES: Record<string, string> = { summit: 'Summit', forest: 'Pine forest', glacier: 'Glacier', ravine: 'Ravine', halfpipe: 'Half-pipe', avalanche: '', village: 'Village' };
+const SECTION_NAMES: Record<string, string> = { summit: 'Summit', forest: 'Pine forest', glacier: 'Glacier', lake: 'Frozen lake', split: 'Three ways down', waterfall: 'Frozen waterfall', avalanche: '', village: 'The village' };
 
