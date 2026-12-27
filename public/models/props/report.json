@@ -1,0 +1,52 @@
+{
+"pine_a": [
+{
+"foliage": 2878,
+"solid": 56
+},
+{
+"foliage": 424,
+"solid": 20
+}
+],
+"pine_b": [
+{
+"foliage": 2416,
+"solid": 56
+},
+{
+"foliage": 352,
+"solid": 20
+}
+],
+"pine_c": [
+{
+"foliage": 2858,
+"solid": 56
+},
+{
+"foliage": 392,
+"solid": 20
+}
+],
+"pine_small": [
+{
+"foliage": 1060,
+"solid": 56
+},
+{
+"foliage": 256,
+"solid": 20
+}
+],
+"pine_dead": [
+{
+"solid": 1280,
+"foliage": 44
+},
+{
+"solid": 104,
+"foliage": 18
+}
+]
+}
