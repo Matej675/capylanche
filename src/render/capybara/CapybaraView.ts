@@ -161,10 +161,12 @@ export class CapybaraView {
     for (const s of [1, -1]) { const o = s > 0 ? C.FL : C.FR, inside = -s * dr; c[o] += s * .05 * Math.max(0, inside); c[o + 1] += .03 * Math.max(0, inside); c[o + 2] += .03 * Math.max(0, -inside) - .05 * Math.max(0, inside); c[o + 3] += s * .6 * Math.max(0, inside); }
     // paw reaching for the snow in a drift
     if (ad > .04) { const s = dr > 0 ? -1 : 1, o = s > 0 ? C.HL : C.HR; L1.set(c); hand(L1, s, .70, -.02 + .035 * Math.sin(t * 19), -.02 + .03 * Math.sin(t * 11), .5, .75, -.55, .30, -.62, -.72, .80, .45, -.10, -.15); lerpInto(c, L1, ss(.18, .70, ad) * (1 - p.air), o, o + HAND); }
+    // a trick is pure bliss, a deep drift a matter of concentration: small changes, the face stays calm
+    if (this.trickW > .01) { c[C.SMILE] += 1.0 * this.trickW; c[C.LID] += .42 * this.trickW; } c[C.BROW] += .30 * Math.abs(p.drift);
     // airborne: the seat lifts off, paws keep hold, feet dangle
     const a = p.air; if (a > 0) { c[C.P + 1] += .085 * a; c[C.P + 2] -= .02 * a; c[C.PR] += .10 * a; c[C.S] += .10 * a; c[C.H] -= .06 * a; for (const s of [1, -1]) { const o = s > 0 ? C.FL : C.FR; c[o + 1] += (.10 + .025 * Math.sin(t * 9 + s * 1.3)) * a; c[o] += s * .045 * a; c[o + 2] -= .035 * a; } c[C.EARS] += .5 * a; }
     // boosting: chest on the knees, chin low, ears flat
-    const k = p.tuck; if (k > 0) { c[C.PR] += .16 * k; c[C.S] += .52 * k; c[C.P + 2] -= .05 * k; c[C.P + 1] -= .01 * k; c[C.H] += .03 * k; c[C.EARS] -= .9 * k; }
+    const k = p.tuck; if (k > 0) { c[C.PR] += .16 * k; c[C.S] += .52 * k; c[C.P + 2] -= .05 * k; c[C.P + 1] -= .01 * k; c[C.H] += .03 * k; c[C.EARS] -= .9 * k; c[C.PUFF] += (.42 + .30 * Math.sin(t * 31) + .16 * Math.sin(t * 47.3)) * k; c[C.LID] += .30 * k; }
     // braking: leaning back, reins tight, heels dug into the snow where the sled leaves room for them
     const q = p.brake ?? 0; if (q > .002) {
       c[C.PR] -= .13 * q; c[C.S] -= .34 * q; c[C.P + 2] -= .045 * q; c[C.H] += .10 * q; c[C.EARS] += .35 * q; c[C.LID] += .22 * q; c[C.PR + 2] += .012 * q * Math.sin(t * 38);

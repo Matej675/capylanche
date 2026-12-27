@@ -168,12 +168,12 @@ export const ITEM_ODDS: Record<string, [number, number, number, number]> = {
 
 /** Small differences: about 5% between the extremes, so every sled can win. */
 export const SLED_STATS: Record<string, { top: number; accel: number; handling: number; weight: number; driftWide: number }> = {
-  classic:  { top: 1.004, accel: 1.00, handling: 1.00, weight: 1.00, driftWide: 1.0 },
-  bob:      { top: 1.012, accel: 0.92, handling: 0.99, weight: 1.05, driftWide: 1.0 },
-  ring:     { top: 1.000, accel: 1.14, handling: 1.02, weight: 0.78, driftWide: 1.02 },
-  skeleton: { top: 1.004, accel: 1.03, handling: 1.05, weight: 0.82, driftWide: 0.96 },
-  log:      { top: 1.004, accel: 0.98, handling: 0.955, weight: 1.32, driftWide: 1.02 },
-  tub:      { top: 1.008, accel: 0.95, handling: 0.975, weight: 1.2, driftWide: 1.08 },
+  classic:  { top: 1.010, accel: 1.00, handling: 1.00, weight: 1.00, driftWide: 1.0 },
+  bob:      { top: 1.014, accel: 0.86, handling: 0.96, weight: 1.10, driftWide: 1.0 },
+  ring:     { top: 1.002, accel: 1.28, handling: 1.02, weight: 0.74, driftWide: 1.06 },
+  skeleton: { top: 1.009, accel: 1.05, handling: 1.09, weight: 0.80, driftWide: 0.93 },
+  log:      { top: 1.008, accel: 0.96, handling: 0.93, weight: 1.36, driftWide: 1.02 },
+  tub:      { top: 1.008, accel: 0.91, handling: 0.97, weight: 1.20, driftWide: 1.12 },
 };
 
 export type Difficulty = 'easy' | 'normal' | 'hard';
@@ -193,7 +193,7 @@ export const RIVALS: Record<Difficulty, {
   settle: number;          // metres by which these places move back over the last third, so good driving is rewarded (0 on hard: nothing is given away)
 }> = {
   easy:   { pace: 0.925, steerNoise: 1.0, driftSkill: 0.45, boostSkill: 0.3, itemDelay: [2.5, 7], aggression: 0.25, mistakes: 2.2, routeSkill: 0.25, catchUp: 0.05, holdBack: 0.07, company: [36, 22, 11, -4, -20], settle: 24, free: 55 },
-  normal: { pace: 0.965, steerNoise: 0.6, driftSkill: 0.75, boostSkill: 0.6, itemDelay: [1.5, 5], aggression: 0.55, mistakes: 1.1, routeSkill: 0.5, catchUp: 0.05, holdBack: 0.075, company: [48, 32, 18, 6], settle: 18, free: 55 },
+  normal: { pace: 0.965, steerNoise: 0.6, driftSkill: 0.75, boostSkill: 0.6, itemDelay: [1.5, 5], aggression: 0.55, mistakes: 1.1, routeSkill: 0.5, catchUp: 0.05, holdBack: 0.06, company: [48, 32, 18, 6], settle: 18, free: 55 },
   hard:   { pace: 1.0, steerNoise: 0.3, driftSkill: 0.97, boostSkill: 0.9, itemDelay: [0.7, 3], aggression: 0.85, mistakes: 0.4, routeSkill: 0.8, catchUp: 0.05, holdBack: 0.05, company: [58, 36, 16], settle: 0, free: 55 },
 };
 /** Distance (m) from the wanted place at which this help is at its maximum. */
