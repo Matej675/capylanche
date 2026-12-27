@@ -68,7 +68,10 @@ void main() {
   // small billows on the big ones: three more sizes, from the height of the noise around this point
   vec3 q = vL * 0.62; float g0 = dome(q), g1 = dome((TURN * q) * 2.6 + 5.0), g = g0 * 0.6 + g1 * 0.4;
   vec3 dx = dFdx(vP), dy = dFdy(vP); vec3 r1 = cross(dy, n), r2 = cross(n, dx); float det = dot(dx, r1), rough = 0.35, hh = (g0 * 0.75 + g1 * 0.24) * rough;
-  vec3 gr = (dFdx(hh) * r1 + dFdy(hh) * r2) * sign(det); float ad = abs(det) + 1e-7; n = normalize(n - clamp(gr / ad, -1.6, 1.6) + 1e-5);
+  vec3 gr = (dFdx(hh) * r1 + dFdy(hh) * r2) * sign(det); float ad = abs(det) + 1e-7;
+  // from within a few metres it is only drifting powder: the shape of the billows melts away, light and dark come from soft swirls
+  float close = 1.0 - smoothstep(9.0, 30.0, distance(cameraPosition, vP)); n = normalize(mix(n - clamp(gr / ad, -1.6, 1.6), vec3(n.x * 0.3, 1.0, n.z * 0.3), close * 0.85) + 1e-5);
+  float swirl = n3(vL * 0.13 + 3.0) * 0.6 + n3(vL * 0.37 + 9.0) * 0.4;
   float al = mix(1.0, smoothstep(0.02, 0.55, rim + (g - 0.55) * 0.6), smoothstep(0.30, 0.85, vQ.y)) * smoothstep(0.0, 0.10, vQ.y) * uFade * vQ.z * ${SEEN};
 #ifdef SOFT
   if (al > 0.62 || al < 0.01) discard;
@@ -77,7 +80,7 @@ void main() {
 #endif
   float d = clamp(dot(n, uSunDir) * 0.55 + 0.45, 0.0, 1.0), h = clamp(vQ.y, 0.0, 1.0);
   // creases and the foot are darker, the crest is bright
-  float ao = mix(0.92, 1.0, smoothstep(0.30, 0.84, vQ.x)) * mix(0.97, 1.02, smoothstep(0.2, 0.85, g)) * mix(0.84, 1.04, smoothstep(0.0, 0.85, h));   // hardly any contrast: where it shows between the clouds it must not look like a hole
+  float ao = mix(0.92, 1.0, smoothstep(0.30, 0.84, vQ.x)) * mix(0.97, 1.02, smoothstep(0.2, 0.85, g)) * mix(0.70, 1.06, smoothstep(0.0, 0.80, h)); ao = mix(ao, mix(0.80, 1.03, smoothstep(0.05, 0.75, h * 0.6 + swirl * 0.5)), close);   // hardly any contrast: where it shows between the clouds it must not look like a hole
   vec3 alb = mix(vec3(0.80, 0.86, 0.94), vec3(0.97, 0.98, 1.0), smoothstep(0.25, 0.9, ao));
   float thin = pow(1.0 - rim, 2.0) * max(dot(-v, uSunDir), 0.0);
   vec3 col = alb * (uSun * (0.16 + d * d * 0.95 + thin * 0.4 * smoothstep(0.5, 1.0, h)) + uAmb * (0.98 + 0.22 * n.y)) * ao;
@@ -111,7 +114,7 @@ void main() {
   vW = max(vec3(dot(l, vec3(0.7071, 0.4082, 0.5774)), dot(l, vec3(-0.7071, 0.4082, 0.5774)), dot(l, vec3(0.0, -0.8165, 0.5774))), 0.0); vW *= vW;
   vec3 uv3 = mat3(viewMatrix) * vec3(0.0, 1.0, 0.0), k = normalize(vec3(dot(uv3.xy, r), dot(uv3.xy, u), uv3.z + 0.35)); vU = max(vec3(dot(k, vec3(0.7071, 0.4082, 0.5774)), dot(k, vec3(-0.7071, 0.4082, 0.5774)), dot(k, vec3(0.0, -0.8165, 0.5774))), 0.0); vU *= vU;   // the sky lights them from above, also against the sun
   float tow = max(dot(normalize(mv.xyz), sv), 0.0); tow *= tow;
-  vUv = position.xy * 0.5 + 0.5; float up_ = smoothstep(0.35, 1.0, s) * (0.6 + 0.4 * c); vC = vec4(c1.w * mix(0.80, 1.0, max(foot, smoothstep(0.0, 0.85, s))), (0.10 + 0.80 * tow * tow) * up_, wp.y - p.y + foot * arm * max(in_ - 0.36, 0.0) * 0.5 * H, 1.0 - grow * uGrow); vF = vec2(mix(c1.z, c1.z + 7.0, t), near * smoothstep(0.0, 0.75, end));   // the ends of the arms are thin air
+  vUv = position.xy * 0.5 + 0.5; float up_ = smoothstep(0.35, 1.0, s) * (0.6 + 0.4 * c); vC = vec4(c1.w * mix(0.66, 1.03, max(foot * 0.8, smoothstep(0.0, 0.85, s))), (0.10 + 0.80 * tow * tow) * up_, wp.y - p.y + foot * arm * max(in_ - 0.36, 0.0) * 0.5 * H, 1.0 - grow * uGrow); vF = vec2(mix(c1.z, c1.z + 7.0, t), near * smoothstep(0.0, 0.75, end));   // the ends of the arms are thin air
   vec4 mvPosition = mv; window(mv, size); gl_Position = projectionMatrix * mv; if (grow * near < 0.02 || H < 0.3) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
   #include <fog_vertex>
 }`.replace('uniform vec3 uSunDir;', 'uniform vec3 uSunDir; uniform float uGrow;');

@@ -41,6 +41,45 @@ void main() {
   gl_FragColor = vec4(col, 1.0);
   ${FOG_APPLY}
 }`;
+// ---- boulders of the avalanche: big, seen close up, so they get a finely shaped surface instead of flat faces
+const LUMPY = /* glsl */`
+float h31(vec3 p) { p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
+float n3(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(h31(i), h31(i + vec3(1,0,0)), f.x), mix(h31(i + vec3(0,1,0)), h31(i + vec3(1,1,0)), f.x), f.y), mix(mix(h31(i + vec3(0,0,1)), h31(i + vec3(1,0,1)), f.x), mix(h31(i + vec3(0,1,1)), h31(i + vec3(1,1,1)), f.x), f.y), f.z); }`;
+const BIG_VERT = /* glsl */`
+precision highp float;
+attribute vec4 c0, c1, c2, c3; uniform vec3 uHero;
+varying vec3 vP; varying vec3 vL; varying vec3 vN; flat varying vec4 vC; varying float vH;
+#include <fog_pars_vertex>
+${LUMPY}
+vec3 turn(vec4 q, vec3 v) { return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
+float lump(vec3 p) { return 0.62 + 0.52 * n3(p * 1.35) + 0.24 * n3(p * 3.1 + 7.0) + 0.10 * n3(p * 7.5 + 3.0); }
+void main() {
+  vec3 o = normalize(position), s = vec3(c2.w * 91.0, c2.w * 57.0, c2.w * 23.0), t = normalize(cross(o, abs(o.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0))), b = cross(o, t);
+  float h = lump(o + s); vec3 p = o * h, pt = normalize(o + t * 0.05), pb = normalize(o + b * 0.05); vec3 n = normalize(cross(pt * lump(pt + s) - p, pb * lump(pb + s) - p)); if (dot(n, o) < 0.0) n = -n;
+  // nothing may roll through the line between the camera and the driver: there a boulder melts away
+  vec3 cv = (viewMatrix * vec4(c0.xyz, 1.0)).xyz, hv = (viewMatrix * vec4(uHero, 1.0)).xyz; float big = max(c2.x, c2.z);
+  float off = length(cv.xy * (hv.z / min(cv.z, -0.1)) - hv.xy) - big * hv.z / min(cv.z, -0.1), keep = mix(1.0, smoothstep(0.1, 1.1, off), step(hv.z, -1.0) * smoothstep(-1.5 - big, 0.0, cv.z - hv.z));
+  float k = smoothstep(1.2 + big, 4.0 + big, -cv.z) * keep;
+  vL = o + s; vH = h; vN = turn(c1, n); vec3 wp = c0.xyz + turn(c1, p * c2.xyz * k); vP = wp; vC = c3;
+  vec4 mvPosition = viewMatrix * vec4(wp, 1.0); gl_Position = projectionMatrix * mvPosition; if (k < 0.02) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+  #include <fog_vertex>
+}`;
+const BIG_FRAG = /* glsl */`
+precision highp float;
+uniform vec3 uSunDir, uSun, uAmb; varying vec3 vP; varying vec3 vL; varying vec3 vN; flat varying vec4 vC; varying float vH;
+#include <fog_pars_fragment>
+${LUMPY}
+void main() {
+  vec3 v = normalize(cameraPosition - vP), n = normalize(vN); vec3 q = vL * 6.5; float a = n3(q), b = n3(q * 2.3 + 5.0), g = n3(q * 5.3 + 9.0), hh = a * 0.62 + b * 0.30 + g * 0.08;
+  // crumbs and pits, from the height of the noise around this point
+  vec3 dx = dFdx(vP), dy = dFdy(vP), r1 = cross(dy, n), r2 = cross(n, dx); float det = dot(dx, r1); vec3 gr = (dFdx(hh) * r1 + dFdy(hh) * r2) * sign(det) / (abs(det) + 1e-7); n = normalize(n - clamp(gr * 0.030, -0.45, 0.45));
+  float rim = dot(normalize(vN), v); if (rim < 0.30 * b + 0.16 * g - 0.06) discard;     // loose snow at the edge instead of a clean outline
+  float d = max(dot(n, uSunDir), 0.0), wrap = clamp(dot(n, uSunDir) * 0.6 + 0.4, 0.0, 1.0), pit = smoothstep(0.18, 0.62, hh) * smoothstep(0.78, 1.10, vH + 0.12), back = pow(max(dot(-v, uSunDir), 0.0), 3.0) * (1.0 - max(rim, 0.0));
+  vec3 col = vC.rgb * (uSun * (d * 0.55 + wrap * 0.45 + back * 0.6) + uAmb * (0.72 + 0.42 * n.y) * vec3(0.93, 0.98, 1.06)) * mix(0.70, 1.05, pit);
+  gl_FragColor = vec4(col, 1.0);
+  ${FOG_APPLY}
+}`;
 const ST = 16;
 
 export class Chunks {
@@ -48,13 +87,14 @@ export class Chunks {
   private readonly st: Float64Array;      // x y z vx vy vz ax ay az w | age life sx sy sz ga gb gc glow
   private readonly SZ = 21;
   private readonly buf: Float32Array; private readonly ib: THREE.InstancedInterleavedBuffer; private readonly geo: THREE.InstancedBufferGeometry; private readonly mat: THREE.ShaderMaterial;
-  constructor(light: FxLight, private readonly max: number) {
+  /** hero = place of the driver: makes this a set of big boulders that never hide them. */
+  constructor(light: FxLight, private readonly max: number, hero?: THREE.Vector3) {
     this.st = new Float64Array(max * this.SZ); this.buf = new Float32Array(max * ST);
     this.ib = new THREE.InstancedInterleavedBuffer(this.buf, ST, 1); this.ib.setUsage(THREE.DynamicDrawUsage);
-    const g = this.geo = new THREE.InstancedBufferGeometry(), ico = new THREE.IcosahedronGeometry(1, 2); g.setAttribute('position', ico.getAttribute('position')); g.instanceCount = 0;
+    const g = this.geo = new THREE.InstancedBufferGeometry(), ico = new THREE.IcosahedronGeometry(1, hero ? 7 : 2); g.setAttribute('position', ico.getAttribute('position')); g.instanceCount = 0;
     ['c0', 'c1', 'c2', 'c3'].forEach((k, i) => g.setAttribute(k, new THREE.InterleavedBufferAttribute(this.ib, 4, i * 4)));
-    this.mat = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, fog: true, toneMapped: false, uniforms: { ...fogUniforms(), ...lightUniforms(light) } }); this.mat.name = 'fx-chunks';
-    const m = this.mesh = new THREE.Mesh(g, this.mat); m.frustumCulled = false; m.matrixAutoUpdate = false; m.visible = false; m.name = 'fx-chunks';
+    this.mat = new THREE.ShaderMaterial({ vertexShader: hero ? BIG_VERT : VERT, fragmentShader: hero ? BIG_FRAG : FRAG, fog: true, toneMapped: false, uniforms: { ...fogUniforms(), ...lightUniforms(light), uHero: { value: hero ?? new THREE.Vector3() } } }); this.mat.name = hero ? 'fx-boulders' : 'fx-chunks';
+    const m = this.mesh = new THREE.Mesh(g, this.mat); m.frustumCulled = false; m.matrixAutoUpdate = false; m.visible = false; m.name = this.mat.name;
   }
   /** pa,pb,pc = ground plane, colour linear, glow 0..1 = red-hot */
   add(kind: number, x: number, y: number, z: number, vx: number, vy: number, vz: number, sx: number, sy: number, sz: number, life: number, r: number, g: number, b: number, glow: number, pa: number, pb: number, pc: number): void {

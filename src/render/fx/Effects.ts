@@ -65,7 +65,7 @@ export class Effects {
   /** Strongest flash of the moment, for materials that want to react without a real light: position, colour x strength. */
   readonly flash = { pos: new THREE.Vector3(), color: new THREE.Color(0, 0, 0), strength: 0 };
   get hero(): THREE.Vector3 { return this.particles.hero; }
-  readonly particles: Particles; readonly tracks: Tracks; readonly decals: Decals; readonly jets: Jets; readonly pools: Pools; readonly chunks: Chunks; readonly wall: SnowWall; readonly weather: Weather;
+  readonly particles: Particles; readonly tracks: Tracks; readonly decals: Decals; readonly jets: Jets; readonly pools: Pools; readonly chunks: Chunks; readonly boulders: Chunks; readonly wall: SnowWall; readonly weather: Weather;
   readonly q: 0 | 1 | 2;
   /** emission multiplier of the quality level */
   private readonly rate: number;
@@ -86,9 +86,9 @@ export class Effects {
     this.particles = new Particles(assets, this.light, [600, 1200, 2500][q]);
     this.tracks = new Tracks(this.light, SLEDS * 2, [110, 190, 300][q], [5, 9, 14][q]);
     this.decals = new Decals(assets, this.light, [6, 10, 14][q], 10, opts.groundHeight);
-    this.jets = new Jets(this.light, 32); this.pools = new Pools(this.light, 24); this.chunks = new Chunks(this.light, [40, 80, 150][q]); this.wall = new SnowWall(assets, this.light, q, this.particles.hero); this.weather = new Weather(this.light, [260, 620, 1300][q], [18, 30, 44][q]);
+    this.jets = new Jets(this.light, 32); this.pools = new Pools(this.light, 24); this.chunks = new Chunks(this.light, [40, 80, 150][q]); this.boulders = new Chunks(this.light, [12, 22, 36][q], this.particles.hero); this.wall = new SnowWall(assets, this.light, q, this.particles.hero); this.weather = new Weather(this.light, [260, 620, 1300][q], [18, 30, 44][q]);
     this.group.name = 'fx'; this.group.matrixAutoUpdate = false;
-    this.group.add(this.tracks.mesh, this.decals.mesh, this.pools.mesh, this.chunks.mesh, this.wall.mesh, this.particles.mesh, this.jets.mesh, this.weather.snow, this.weather.lines);
+    this.group.add(this.tracks.mesh, this.decals.mesh, this.pools.mesh, this.chunks.mesh, this.boulders.mesh, this.wall.mesh, this.particles.mesh, this.jets.mesh, this.weather.snow, this.weather.lines);
     const n = opts.lights ?? q;
     for (let i = 0; i < n; i++) { const l = new THREE.PointLight(0xff9a4a, 0, 42, 2); l.name = `fx-light-${i}`; l.castShadow = false; l.position.set(0, -1e4, 0); this.group.add(l); this.lights.push({ l, t: 9, life: 1, power: 0, vx: 0, vz: 0 }); }
     for (let i = 0; i < 40; i++) this.em.push({ kind: 0, t: 0, life: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, size: 1, r: 1, g: 1, b: 1, pa: 0, pb: 0, pc: 0 });
@@ -497,7 +497,7 @@ export class Effects {
     // fast powder tongues along the ground in front
     const near = clamp01(1.6 - d / 110); n = this.count(44 * dens * near, dt); for (let i = 0; i < n; i++) { const p = points[at()]; P.tint(1, 1, 1, 0.9, rr(1.3, 2.6) * this.big); P.planeAt(p.x, p.y, p.z, 0, 1, 0); P.pa = vy / Math.max(sp, 1) * fx; P.pb = vy / Math.max(sp, 1) * fz; P.pc = p.y - P.pa * p.x - P.pb * p.z; P.spawn(PRE.haze, p.x + rs(w * 0.6) + fx * 1.5, p.y + 0.3, p.z + rs(w * 0.6) + fz * 1.5, vx * rr(1.05, 1.4), vy * 1.1 + rr(0.3, 3), vz * rr(1.05, 1.4)); }
     n = this.count(34 * dens * near, dt); for (let i = 0; i < n; i++) { const p = points[at()]; P.tint(1, 1, 1, 1, 2.0); P.spawn(PRE.grains, p.x + rs(w * 0.6), p.y + 0.5 + rnd() * 2, p.z + rs(w * 0.6), vx * rr(1.05, 1.45), vy + rr(2, 8), vz * rr(1.05, 1.45)); }
-    if (near > 0) { n = this.count(84 * dens * near, dt); for (let i = 0; i < n; i++) { const p = points[at()], s = mixN(0.14, 1.15, rnd() ** 2.4); this.chunks.add(CHUNK.snow, p.x + rs(w * 0.6) + fx, p.y + 0.5, p.z + rs(w * 0.6) + fz, vx * rr(1.05, 1.35), vy + rr(2, 7), vz * rr(1.05, 1.35), s, s * rr(0.7, 1.1), s, rr(0.7, 1.4), 0.88, 0.92, 0.98, 0, P.pa, P.pb, P.pc); } }
+    if (near > 0) { n = this.count(84 * dens * near, dt); for (let i = 0; i < n; i++) { const p = points[at()], s = mixN(0.14, 1.05, rnd() ** 2.4); (s > 0.26 ? this.boulders : this.chunks).add(CHUNK.snow, p.x + rs(w * 0.6) + fx, p.y + 0.5, p.z + rs(w * 0.6) + fz, vx * rr(1.05, 1.35), vy + rr(2, 7), vz * rr(1.05, 1.35), s, s * rr(0.7, 1.1), s, rr(0.7, 1.4), 0.88, 0.92, 0.98, 0, P.pa, P.pb, P.pc); } }
     P.tint();
   }
 
@@ -510,7 +510,7 @@ export class Effects {
       // it runs along the valley and spills a little towards the road
       const inX = p.fz * p.side * 2.5, inZ = -p.fx * p.side * 2.5, q = v * rr(0.9, 1.25), k = amount * this.big;
       if (u < 0.55) { P.tint(1, 1, 1, 0.9, rr(0.6, 1.3) * k); P.spawn(PRE.roll, p.x + rs(5), y + rr(0.2, 1.8), p.z + rs(5), p.fx * q + inX, p.slope * q + rr(0.2, 2), p.fz * q + inZ); }
-      else { const s = mixN(0.2, 0.75, rnd() ** 2); this.chunks.add(CHUNK.snow, p.x + rs(4), y + 0.6, p.z + rs(4), p.fx * q * 1.1 + inX, p.slope * q + rr(2, 7), p.fz * q * 1.1 + inZ, s, s * 0.9, s, rr(0.8, 1.5), 0.88, 0.92, 0.98, 0, P.pa, P.pb, P.pc); }
+      else { const s = mixN(0.2, 0.75, rnd() ** 2); (s > 0.26 ? this.boulders : this.chunks).add(CHUNK.snow, p.x + rs(4), y + 0.6, p.z + rs(4), p.fx * q * 1.1 + inX, p.slope * q + rr(2, 7), p.fz * q * 1.1 + inZ, s, s * 0.9, s, rr(0.8, 1.5), 0.88, 0.92, 0.98, 0, P.pa, P.pb, P.pc); }
     }
     P.tint();
   }
@@ -527,7 +527,10 @@ export class Effects {
     const m = this.count(15 * amount * amount + 30 * inside, dt);
     for (let i = 0; i < m; i++) {
       const side = rnd() < 0.5 ? -1 : 1, off = side * rr(3.4 - 1.2 * inside, 10 - 3 * inside), x = c.x - fz * off + fx * rr(-2, 4), z = c.z + fx * off + fz * rr(-2, 4), g = this.planeFrom(x, c.y, z); if (g < -1e5) continue;
-      const q = v * rr(1.35, 1.75), s = mixN(0.16, 0.62, rnd() ** 2); this.chunks.add(CHUNK.snow, x, g + rr(0.6, 2.6), z, fx * q - fz * side * -1.5, slope * q + rr(1.5, 5.5), fz * q + fx * side * -1.5, s, s * rr(0.75, 1.05), s, rr(1.1, 1.9), 0.9, 0.94, 1, 0, P.pa, P.pb, P.pc);
+      const q = v * rr(1.35, 1.75), s = mixN(0.10, 0.62, rnd() ** 2), big = s > 0.26, set = big ? this.boulders : this.chunks, out = big ? 0.9 : -1.2, y = g + rr(0.6, 2.6), up = slope * q + rr(1.5, 5.5);
+      set.add(CHUNK.snow, x, y, z, fx * q - fz * side * out, up, fz * q + fx * side * out, s, s * rr(0.72, 1.0), s * rr(0.85, 1.1), rr(1.1, 1.9), 0.92, 0.95, 1, 0, P.pa, P.pb, P.pc);
+      // each of the big ones tears a tail of powder behind it
+      if (big) for (let k = this.many(6); k > 0; k--) { const e = rr(0.80, 0.99); P.tint(1, 1, 1, 0.75, s * rr(1.1, 2.0)); P.spawn(PRE.airPuff, x - fx * rr(0, 1.2) + rs(s), y + rs(s), z - fz * rr(0, 1.2) + rs(s), fx * q * e, up * e + rs(0.8), fz * q * e); }
     }
     P.tint();
   }
@@ -540,7 +543,7 @@ export class Effects {
   /** After all sled(), trail and one-shot calls of the frame, before rendering. dt = 0 while paused. */
   update(dt: number, camera: THREE.PerspectiveCamera): void {
     dt = Math.min(dt, 0.1); this.now += dt; this.light.time.value = this.now % 1000; camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert(); this.cam.setFromMatrixPosition(camera.matrixWorld);
-    if (dt > 0) { this.emitters(dt); const n = dt > 0.04 ? 2 : 1; for (let i = 0; i < n; i++) this.particles.step(dt / n); this.particles.reground(this.ground, 90); this.chunks.update(dt); } this.wall.update(dt);
+    if (dt > 0) { this.emitters(dt); const n = dt > 0.04 ? 2 : 1; for (let i = 0; i < n; i++) this.particles.step(dt / n); this.particles.reground(this.ground, 90); this.chunks.update(dt); this.boulders.update(dt); } this.wall.update(dt);
     this.particles.write(camera); this.tracks.flush(); this.decals.update(this.now); this.jets.flush(); this.pools.flush(); this.weather.update(dt, camera, this.light);
     this.flash.strength *= Math.exp(-dt * 7);
     for (const q of this.lights) { q.t += dt; const u = q.t / q.life; q.l.intensity = u >= 1 ? 0 : q.power * (1 - u) * (1 - u) * (0.86 + 0.14 * Math.sin(this.now * 71)); if (u >= 1) q.l.position.y = -1e4; }
@@ -579,9 +582,9 @@ export class Effects {
   get stats(): { particles: number; peak: number; chunks: number; calls: number } { let calls = 0; for (const c of this.group.children) if ((c as THREE.Mesh).isMesh && c.visible) calls++; return { particles: this.particles.n, peak: this.particles.peak, chunks: this.chunks.n, calls }; }
   /** Removes everything that is alive and all marks (new race, restart). */
   clear(): void {
-    this.particles.clear(); this.tracks.clear(); this.decals.clear(); this.chunks.clear(); this.wall.clear(); this.weather.clear(); for (const e of this.em) e.kind = 0; this.sl.fill(0); this.rk.fill(0); this.av.fill(0); for (let i = 0; i < SLEDS; i++) this.sl[i * SF + 11] = -9; this.av[3] = -9; for (let i = 0; i < 80; i += 5) { this.rk[i] = -1; this.rk[i + 4] = -9; }
+    this.particles.clear(); this.tracks.clear(); this.decals.clear(); this.chunks.clear(); this.boulders.clear(); this.wall.clear(); this.weather.clear(); for (const e of this.em) e.kind = 0; this.sl.fill(0); this.rk.fill(0); this.av.fill(0); for (let i = 0; i < SLEDS; i++) this.sl[i * SF + 11] = -9; this.av[3] = -9; for (let i = 0; i < 80; i += 5) { this.rk[i] = -1; this.rk[i + 4] = -9; }
     for (const q of this.lights) { q.t = 9; q.l.intensity = 0; q.l.position.y = -1e4; } this.flash.strength = 0; this.now = 0; this.particles.peak = 0;
   }
-  dispose(): void { this.particles.dispose(); this.tracks.dispose(); this.decals.dispose(); this.jets.dispose(); this.pools.dispose(); this.chunks.dispose(); this.wall.dispose(); this.weather.dispose(); for (const q of this.lights) q.l.dispose(); this.group.removeFromParent(); }
+  dispose(): void { this.particles.dispose(); this.tracks.dispose(); this.decals.dispose(); this.jets.dispose(); this.pools.dispose(); this.chunks.dispose(); this.boulders.dispose(); this.wall.dispose(); this.weather.dispose(); for (const q of this.lights) q.l.dispose(); this.group.removeFromParent(); }
 }
 void smooth01;
