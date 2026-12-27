@@ -192,16 +192,16 @@ export class CapybaraView {
     }
     if (p.celebrate > .002) {
       const w = ss(0, 1, p.celebrate), h = t * 7.2 + this.ph * 6, hop = Math.max(0, Math.sin(h)), yb = p.mode === 'sled' ? 0 : c[C.P + 1]; L1.set(c);
-      // paws stay in front of the shoulders with the elbows down: raised over the head the loose skin would stretch into wings
-      const style = Math.abs(p.cheer) % 3;
-      for (const s of [1, -1]) {
+      // paws stay below the shoulders: raised higher, the loose skin would stretch into wings and hide the face
+      const style = Math.abs(p.cheer) % 4;
+      if (style < 3) for (const s of [1, -1]) {
         const beat = Math.sin(h + (s > 0 ? 0 : Math.PI));
-        if (style === 0) hand(L1, s, .27, 1.00 + yb + .13 * beat, .36 + .05 * beat, .55, -1, .1, .05, 1, .3, .2, .2, -1, .75);
-        else if (style === 1) { if (s > 0) hand(L1, s, .30 + .05 * Math.sin(h * .5), 1.10 + yb + .09 * Math.sin(h), .30, .7, -1, .05, .15, 1, .15, .2, .1, -1, .8); else hand(L1, s, .16, .62 + yb, .36, 1, -.5, .1, -.7, .1, .5, 0, 1, .2, .4); }
-        else hand(L1, s, .10 + .10 * (.5 + .5 * Math.sin(h * 1.6)), .70 + yb + .04 * Math.sin(h * .8), .46, .8, -1, .1, -.1, .8, .6, -.9 * s, 0, 0, .15);
+        if (style === 0) hand(L1, s, .47 + .03 * beat, .74 + yb + .10 * beat, .34, .9, -.7, -.3, .45, .9, .35, .3 * s, .2, -.9, .8);
+        else if (style === 1) { if (s > 0) hand(L1, s, .52 + .07 * Math.sin(h), .80 + yb, .30, .8, -.9, -.2, .35 + .4 * Math.sin(h), 1, .2, .1, .1, -1, .5); else hand(L1, s, .14, .56 + yb, .44, 1, -.5, .1, -.8, .1, .4, 0, 1, .3, .5); }
+        else hand(L1, s, .08 + .12 * (.5 + .5 * Math.sin(h * 1.6)), .60 + yb + .03 * Math.sin(h * .8), .50, .9, -.8, .1, -.1, .8, .6, -.9 * s, 0, 0, .15);
       }
       L1[C.P + 1] += .075 * hop; L1[C.PR + 2] += .07 * Math.sin(h * .5); L1[C.H] = -.14 + .05 * Math.sin(h); L1[C.H + 2] = .06 * Math.sin(h * .5); if (p.mode === 'stand') for (const o of [C.FL, C.FR]) L1[o + 1] += .045 * hop;
-      lerpInto(c, L1, w, 0, C.LID); c[C.SMILE] += 1.0 * w; c[C.JAW] += (.42 + .22 * Math.sin(h * .7)) * w; c[C.LID] += .22 * w; c[C.EARS] += .5 * w;
+      lerpInto(c, L1, w, 0, C.LID); c[C.SMILE] += 1.0 * w; c[C.JAW] += (.30 + .15 * Math.sin(h * .7)) * w; c[C.LID] += (.82 + .22 * Math.sin(h * .35 + this.ph)) * w; c[C.EARS] += .5 * w;
     }
     if (p.sad > .002) { const w = p.sad; c[C.S] += .20 * w; c[C.H] += .26 * w; c[C.H + 1] *= 1 - .5 * w; c[C.EARS] -= .55 * w; c[C.LID] += .22 * w; c[C.SMILE] -= .8 * w; c[C.P + 1] -= .01 * w; }
     if (p.duck > .002) { const w = p.duck; c[C.S] += .62 * w; c[C.PR] += .20 * w; c[C.P + 1] -= .02 * w; c[C.H] += .34 * w; c[C.EARS] -= 1.1 * w; c[C.LID] += .30 * w; }

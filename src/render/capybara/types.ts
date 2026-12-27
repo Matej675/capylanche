@@ -45,7 +45,7 @@ export interface DriverPose {
   angry: number;
   /** 0..1 podium/finish cheering. */
   celebrate: number;
-  /** Which cheer: 0 both paws pump, 1 one paw up, 2 clapping. */
+  /** Which cheer: 0 both paws pump, 1 one paw waves, 2 clapping, 3 paws stay on what setHands says (the cup). */
   cheer: number;
   /** 0..1 mildly disappointed. */
   sad: number;

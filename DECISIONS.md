@@ -27,5 +27,10 @@ Choices made without asking, because the brief says to choose what makes the gam
 - **Rivals stay closer to the player.** Catch-up help is at most 5.5% and works within 95 metres. Before that change the player was often alone on the mountain.
 - **"Final stretch!" appears at the village**, 345 metres before the line. The faster music already starts earlier.
 
+- **The avalanche stays 45 to 55 metres behind the player**, however fast they are, because further back it could not be seen or felt.
+- **Every rival has its own place around the player** (some a little ahead, some behind) that slowly drifts, so somebody is nearly always within reach.
+- **Blue dye lines and red and blue safety nets** mark the road, as on a real downhill course. White snow against white snow was hard to read.
+- **Cheering capybaras keep their eyes blissfully closed and their mouths nearly shut.** An open, shouting mouth was tried and dropped: they are supposed to stay completely calm.
+
 ## Sources
 - **Kenney.nl refuses automated downloads**, so it is not used. See `BLOCKED.md`.

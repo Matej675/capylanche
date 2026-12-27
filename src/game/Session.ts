@@ -247,7 +247,7 @@ export class Session {
     this.fx.snowfall(race.mountain.weather * (1 - w.inside), 2.2, 1.2); this.fx.speedLines(racing ? clamp01((sp - 1.12) * 1.8) * 0.7 + (me.slipT > 0 ? me.slipT * 0.6 : 0) : 0, boost > 0.1);
     this.fx.update(vdt, cam);
     w.update(vdt, this.time, cam, this.focus, this.camera.fwd, race, this.phase === 'intro' || this.podium ? race.track.main : me.route, this.phase === 'intro' ? race.track.start : me.p.s);
-    if (this.podium) { const l = w.lamp, f = this.podium.focus; l.color.set(0xffc58a); l.intensity = 32; l.position.set(f.x + (cam.position.x - f.x) * 0.62, f.y + 3.4, f.z + (cam.position.z - f.z) * 0.62); }
+    if (this.podium) { const l = w.lamp, f = this.podium.focus; l.color.set(0xffc58a); l.intensity = 46; l.position.set(f.x + (cam.position.x - f.x) * 0.62, f.y + 3.0, f.z + (cam.position.z - f.z) * 0.62); }
     // ---- picture mood
     this.flash *= Math.exp(-5 * dt); this.chroma *= Math.exp(-3 * dt); if (this.phase !== 'intro') this.fade = Math.max(0, this.fade - dt * 2.4);
     this.radial += ((racing ? clamp01((sp - 1.25) * 1.3) * 0.5 + boost * 0.35 : 0) - this.radial) * (1 - Math.exp(-6 * dt));
