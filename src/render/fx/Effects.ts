@@ -441,7 +441,7 @@ export class Effects {
       // it runs along the valley and spills a little towards the road
       const inX = p.fz * p.side * 2.5, inZ = -p.fx * p.side * 2.5, q = v * rr(0.9, 1.25), k = amount * this.big;
       if (u < 0.12) { const w = mixN(0.85, 1, rnd()); P.tint(w, w * 1.01, w * 1.04, 1, rr(0.7, 1.25) * k); P.spawn(PRE.billow, p.x + rs(5), y + rr(0.6, 5) , p.z + rs(5), p.fx * q + inX, p.slope * q + rr(0.5, 4), p.fz * q + inZ); }
-      else if (u < 0.8) { P.tint(1, 1, 1, 0.9, rr(0.6, 1.3) * k); P.spawn(PRE.cloud, p.x + rs(5), y + rr(4, 11), p.z + rs(5), p.fx * q * 0.85, p.slope * q + rr(1, 4), p.fz * q * 0.85); }
+      else if (u < 0.45) { P.tint(1.05, 1.05, 1.05, 0.6, rr(0.5, 1.0) * k); P.spawn(PRE.cloud, p.x + rs(5), y + rr(6, 14), p.z + rs(5), p.fx * q * 0.85, p.slope * q + rr(1, 4), p.fz * q * 0.85); }
       else { const s = mixN(0.2, 0.75, rnd() ** 2); this.chunks.add(CHUNK.snow, p.x + rs(4), y + 0.6, p.z + rs(4), p.fx * q * 1.1 + inX, p.slope * q + rr(2, 7), p.fz * q * 1.1 + inZ, s, s * 0.9, s, rr(0.8, 1.5), 0.88, 0.92, 0.98, 0, P.pa, P.pb, P.pc); }
     }
     P.tint();

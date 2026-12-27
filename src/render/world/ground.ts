@@ -149,6 +149,8 @@ export function groundMaterial(tx: GroundTextures, look: GroundLook, sunDir: THR
         #endif
         diffuseColor.rgb = alb; gN = nrm; gRough = rough; gSnowW = snowy;
       }`)
+      // no sun inside the mountain, whatever the shadow map says
+      .replace('#include <lights_fragment_begin>', inside ? THREE.ShaderChunk.lights_fragment_begin.replace('#if ( NUM_DIR_LIGHTS > 0 )', '#if ( NUM_DIR_LIGHTS > 99 )') : '#include <lights_fragment_begin>')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRough;')
       .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(gN, 0.0)).xyz);')
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>

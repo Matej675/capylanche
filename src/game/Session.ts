@@ -216,7 +216,7 @@ export class Session {
 
   /** The body of the avalanche: across the valley behind the player, and along both sides past the player. */
   private snowWall(front: number, grow: number, near: number, gap: number): void {
-    const T = this.race.track, m = T.main, W = this.fx.wall.points, land = this.d.world.terrain, reach = clamp(gap, 10, 90) + 24 + 40 * near, half = m.at(m.hw, front) + 26;
+    const T = this.race.track, m = T.main, W = this.fx.wall.points, land = this.d.world.terrain, reach = clamp(gap, 10, 90) + 24 + 58 * near, half = m.at(m.hw, front) + 26;
     const put = (i: number, s: number, d: number, h: number, fwd: number, inn: number): void => {
       const q = W[i], S = clamp(s, 2, m.length - 4), p = T.pointOn(m, S, d, 0), fx = m.at(m.fx, S), fz = m.at(m.fz, S), side = d < 0 ? -1 : 1;
       q.x = p.x; q.z = p.z; q.y = Math.abs(d) < m.at(m.hw, S) ? p.y : Math.min(p.y + 9, land.height(p.x, p.z)); q.h = h;
@@ -224,7 +224,7 @@ export class Session {
     };
     for (let i = 0; i < WALL_PART; i++) {
       const t = i / (WALL_PART - 1), c = t * 2 - 1; put(WALL_PART + i, front + 5 * c * c, c * half, lerp(20, 13, c * c), 1, 0);
-      const s = front - 8 + t * reach, h = lerp(14, 1.2, smooth(clamp01((t - 0.35) / 0.65))) * (0.5 + 0.5 * near), d = m.at(m.hw, clamp(s, 2, m.length - 4)) + 12 + 4 * t; put(i, s, -d, h, 0.25, 1); put(2 * WALL_PART + i, s, d, h, 0.25, 1);
+      const s = front - 8 + t * reach, h = lerp(15, 2.5, smooth(clamp01((t - 0.55) / 0.45))) * (0.5 + 0.5 * near), d = m.at(m.hw, clamp(s, 2, m.length - 4)) + 12.5 + 3 * t; put(i, s, -d, h, 0.25, 1); put(2 * WALL_PART + i, s, d, h, 0.25, 1);
     }
     this.fx.wall.show(grow);
   }
@@ -251,7 +251,7 @@ export class Session {
     // ---- picture mood
     this.flash *= Math.exp(-5 * dt); this.chroma *= Math.exp(-3 * dt); if (this.phase !== 'intro') this.fade = Math.max(0, this.fade - dt * 2.4);
     this.radial += ((racing ? clamp01((sp - 1.25) * 1.3) * 0.34 + boost * 0.2 : 0) - this.radial) * (1 - Math.exp(-6 * dt));
-    const L = this.look, base = w.theme.look; L.radial = this.radial; L.flash = this.flash + (me.buried > 0 ? me.buried * 0.35 : 0); L.chroma = this.chroma; L.fade = this.fade; L.exposure = (base.exposure ?? 1) * (1 + w.inside * 0.12) * (1 - 0.2 * this.gloom); L.saturation = (base.saturation ?? 1.1) * (1 - race.mountain.weather * 0.08);
+    const L = this.look, base = w.theme.look; L.radial = this.radial; L.flash = this.flash + (me.buried > 0 ? me.buried * 0.35 : 0); L.chroma = this.chroma; L.fade = this.fade; L.exposure = (base.exposure ?? 1) * (1 + w.inside * 0.12) * (1 - 0.08 * this.gloom); L.saturation = (base.saturation ?? 1.1) * (1 - race.mountain.weather * 0.08);
   }
 
   // ------------------------------------------------------------------ sound

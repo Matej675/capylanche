@@ -22,7 +22,7 @@ export function roadMeshes(track: Track, terrain: Terrain, r: Route, material: T
   for (const c of cuts) if (c > from && c < to) rows.push(c - 0.02, c + 0.02);
   rows.sort((a, b) => a - b);
   // columns: dense at the edges, u in -1..1 = road, beyond = shoulder metres
-  const road = [-1, -0.86, -0.66, -0.44, -0.22, 0, 0.22, 0.44, 0.66, 0.86, 1], sh = [0.7, 1.5, 2.6, 4, 6, 9, outer];
+  const road = [-1, -0.86, -0.66, -0.44, -0.22, 0, 0.22, 0.44, 0.66, 0.86, 1], tunnel = outer < 3, sh = tunnel ? [0.7, 1.6, 3, 5] : [0.7, 1.5, 2.6, 4, 6, 9, outer];   // in tunnels the floor runs on under the walls
   const cols = sh.length * 2 + road.length, half = sh.length;
   const p = { s: 0, d: 0 }, q2 = { s: 0, d: 0 };
   const hide = r !== track.main;
@@ -44,17 +44,18 @@ export function roadMeshes(track: Track, terrain: Terrain, r: Route, material: T
         p.s = s; p.d = d;
         const o = track.partner(r, s); y = r.at(r.y, s) + track.profile(r, s, d);
         if (o) { const g = track.ground(r, x, z, p); if (g !== -Infinity) y = g; }
-      } else { y = terrain.height(x, z); const q = track.partner(r, s); if (!q && x0 < 5) { const e = r.at(r.y, s) + track.profile(r, s, d) + terrain.land(r, s, d > 0, x0, x, z); y = e; }
+      } else if (tunnel) y = r.at(r.y, s) + track.profile(r, s, Math.sign(d) * hw) + 0.12 * Math.min(x0, 1.6);
+      else { y = terrain.height(x, z); const q = track.partner(r, s); if (!q && x0 < 5) { const e = r.at(r.y, s) + track.profile(r, s, d) + terrain.land(r, s, d > 0, x0, x, z); y = e; }
         // where another road runs through this shoulder, that road's own mesh is the one to see
         if (terrain.near.route !== r && terrain.near.out < 3) y -= 0.7 * (1 - smoothstep(-0.5, 3, terrain.near.out)); }
-      if (x0 >= outer - 0.1) y -= 1.6;                         // tuck the rim under the terrain
-      if (hide && x0 > 3) y -= 0.5 + (x0 - 3) * 0.15;
+      if (!tunnel && x0 >= outer - 0.1) y -= 1.6;                         // tuck the rim under the terrain
+      if (hide && !tunnel && x0 > 3) y -= 0.5 + (x0 - 3) * 0.15;
       P[c * 3] = x; P[c * 3 + 1] = y; P[c * 3 + 2] = z; Y[c] = y;
       const surf = r.surf[i], w = weights(surf);
       let sw = track.surface(r, s, clamp(d, -hw, hw)); if (sw === 'rail' || sw === 'wood' || sw === 'water') sw = 'snow';
       const v = sw !== surf ? weights(sw) : w;
       if (r.side?.look === 'mine') { v[1] = 1; v[3] = 0; }
-      const fade = 1 - smoothstep(0, 2.2, x0), e = d < 0 ? r.left[i] : r.right[i];
+      const fade = tunnel ? 1 : 1 - smoothstep(0, 2.2, x0), e = d < 0 ? r.left[i] : r.right[i];
       let ice = v[0] * fade, rock = v[1] * fade, pow = v[2] * fade + (1 - fade) * 0.6;
       if (e === 'ice') ice = Math.max(ice, smoothstep(0.4, 1.6, x0) * 0.9 * (1 - smoothstep(9, 15, x0)));
       if (e === 'rock') { rock = Math.max(rock, smoothstep(0.6, 2, x0) * 0.6 * (1 - smoothstep(8, 15, x0))); pow *= 0.5; }
