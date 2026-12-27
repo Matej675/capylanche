@@ -121,6 +121,14 @@ export function groundMaterial(tx: GroundTextures, look: GroundLook, sunDir: THR
           vec3 c1 = texture2D(tRockD, vWp.zy * sc).rgb * b.x + texture2D(tRockD, vWp.xy * sc).rgb * b.z + texture2D(tRockD, p * sc).rgb * b.y;
           vec3 n1 = texture2D(tRockN, vWp.zy * sc).xyz, n2 = texture2D(tRockN, vWp.xy * sc).xyz;
           vec3 big = texture2D(tRockN, (abs(N.x) > abs(N.z) ? vWp.zy : vWp.xy) * 0.021).xyz;
+          #ifndef INSIDE
+          // seen from afar the same rock in large: buttresses and gullies that run down the face, instead of a fine sprinkle
+          float fk = smoothstep(90.0, 330.0, length(cameraPosition - vWp));
+          if (fk > 0.0) {
+            vec2 ux = vec2(vWp.z, vWp.y * 0.55) * 0.0135, uz = vec2(vWp.x, vWp.y * 0.55) * 0.0135; vec3 l1 = texture2D(tRockN, ux).xyz, l2 = texture2D(tRockN, uz).xyz;
+            n1 = mix(n1, l1, fk); n2 = mix(n2, l2, fk); c1 = mix(c1, texture2D(tRockD, ux).rgb * (b.x + b.y * 0.5) + texture2D(tRockD, uz).rgb * (b.z + b.y * 0.5), fk * 0.85);
+          }
+          #endif
           vec3 rn = normalize(N + (vec3(0.0, n1.y - 0.5, n1.x - 0.5) * b.x + vec3(n2.x - 0.5, n2.y - 0.5, 0.0) * b.z) * 2.6 + vec3(big.x - 0.5, big.y - 0.5, big.x - 0.5) * 1.1);
           #ifdef INSIDE
           { vec3 n3 = texture2D(tRockN, p * sc).xyz; float up = smoothstep(0.5, 0.8, abs(N.y)); rn = normalize(mix(rn, N + vec3(n3.x - 0.5, 0.0, n3.y - 0.5) * 2.0, up)); }

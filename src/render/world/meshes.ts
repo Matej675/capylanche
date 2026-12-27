@@ -155,7 +155,7 @@ export function terrainMeshes(terrain: Terrain, material: THREE.Material, holes:
   };
   for (let gx = x0; gx < x1; gx++) for (let gz = z0; gz < z1; gz++) {
     terrain.height((gx + 0.5) * SIZE, (gz + 0.5) * SIZE); const away = terrain.near.out;
-    if (away < 130) { tile(gx, gz, 36, away, near, 2, 3.4); tile(gx, gz, 12, 1e9, low, 2, 6); } else tile(gx, gz, away < 300 ? 16 : 8, away, quiet, 4, 3.4);
+    if (away < 130) { tile(gx, gz, 36, away, near, 2, 3.4); tile(gx, gz, 12, 1e9, low, 2, 6); } else tile(gx, gz, 16, away, quiet, 4, 3.4);
   }
   const mesh = (f: Buf | undefined, name: string): THREE.Mesh | null => {
     if (!f || !f.idx.length) return null; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(f.pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(f.nor, 3)); g.setAttribute('aW', new THREE.Float32BufferAttribute(f.w, 4)); g.setIndex(f.idx); g.computeBoundingSphere();

@@ -1,6 +1,6 @@
 // Height of the whole landscape as one function of (x, z). The roads come first; everything else grows out of them,
 // so the ground always meets the road edge exactly.
-import { clamp, clamp01, fbm, lerp, noise2, ridged, smooth, smoothstep } from '../../sim/math';
+import { alpine, clamp, clamp01, fbm, lerp, noise2, ridged, smooth, smoothstep } from '../../sim/math';
 import { STEP, edgeRise, type EdgeKind, type Route, type Track } from '../../sim/track';
 
 /** How the land continues beside the road: slope next to it, height where it levels off, slope far away, roughness. */
@@ -153,7 +153,8 @@ export class Terrain {
     const base = this.guide(x, z, this.gBase), out = this.guide(x, z, this.gOut);
     const cx = clamp(x, this.minX, this.maxX) - x, cz = clamp(z, this.minZ, this.maxZ) - z, off = Math.hypot(cx, cz);
     const b = lerp(base, base * 0.5 - 60, smoothstep(150, 900, off));
-    return b + (ridged(x * 0.0032, z * 0.0032, 5, this.seed + 40) - 0.42) * 170 * smoothstep(30, 420, out) + fbm(x * 0.012, z * 0.012, 4, this.seed + 41) * 22;
+    const wx = x + noise2(x * 0.0046, z * 0.0046, this.seed + 42) * 55, wz = z + noise2(x * 0.0046, z * 0.0046, this.seed + 43) * 55;
+    return b + (alpine(wx * 0.0026, wz * 0.0026, 5, this.seed + 40) - 0.52) * 250 * smoothstep(30, 420, out) + fbm(x * 0.012, z * 0.012, 2, this.seed + 41) * 12;
   }
 
   /** Is this point on (or right next to) any road, tunnels included? margin in metres outside the edge */

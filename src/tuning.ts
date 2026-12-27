@@ -192,12 +192,15 @@ export const RIVALS: Record<Difficulty, {
   free: number;            // the free ones are only helped or slowed when further than this (m) from the player
   settle: number;          // metres by which these places move back over the last third, so good driving is rewarded (0 on hard: nothing is given away)
 }> = {
-  easy:   { pace: 0.925, steerNoise: 1.0, driftSkill: 0.45, boostSkill: 0.3, itemDelay: [2.5, 7], aggression: 0.25, mistakes: 2.2, routeSkill: 0.25, catchUp: 0.05, holdBack: 0.07, company: [36, 22, 11, -4, -20], settle: 24, free: 55 },
+  easy:   { pace: 0.925, steerNoise: 1.0, driftSkill: 0.45, boostSkill: 0.3, itemDelay: [2.5, 7], aggression: 0.25, mistakes: 2.2, routeSkill: 0.25, catchUp: 0.05, holdBack: 0.07, company: [36, 22, 11, -4, -20], settle: 22, free: 55 },
   normal: { pace: 0.965, steerNoise: 0.6, driftSkill: 0.75, boostSkill: 0.6, itemDelay: [1.5, 5], aggression: 0.55, mistakes: 1.1, routeSkill: 0.5, catchUp: 0.05, holdBack: 0.06, company: [48, 32, 18, 6], settle: 18, free: 55 },
   hard:   { pace: 1.0, steerNoise: 0.3, driftSkill: 0.97, boostSkill: 0.9, itemDelay: [0.7, 3], aggression: 0.85, mistakes: 0.4, routeSkill: 0.8, catchUp: 0.05, holdBack: 0.05, company: [58, 36, 16], settle: 0, free: 55 },
 };
 /** Distance (m) from the wanted place at which this help is at its maximum. */
 export const CATCH_UP_DISTANCE = 50;
+
+/** The two rivals right behind a leading player: extra speed share, from which distance (m) on, and over how many metres it builds up. */
+export const CHASE = { help: 0.045, near: 9, over: 30 };
 
 /** Personal driving styles, multiplied with the difficulty values. */
 export const AI_STYLES: Record<string, { aggression: number; drift: number; routes: number; mistakes: number; line: number; items: number }> = {

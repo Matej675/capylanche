@@ -159,8 +159,8 @@ export class CapybaraView {
     c[C.H + 1] -= st * .30 + lean * .10 + dr * .42; c[C.H + 2] += lean * .10 + dr * .16; c[C.H] += .06 * ad;
     // the inside knee opens and the outside foot braces
     for (const s of [1, -1]) { const o = s > 0 ? C.FL : C.FR, inside = -s * dr; c[o] += s * .05 * Math.max(0, inside); c[o + 1] += .03 * Math.max(0, inside); c[o + 2] += .03 * Math.max(0, -inside) - .05 * Math.max(0, inside); c[o + 3] += s * .6 * Math.max(0, inside); }
-    // paw reaching for the snow in a drift
-    if (ad > .04) { const s = dr > 0 ? -1 : 1, o = s > 0 ? C.HL : C.HR; L1.set(c); hand(L1, s, .70, -.02 + .035 * Math.sin(t * 19), -.02 + .03 * Math.sin(t * 11), .5, .75, -.55, .30, -.62, -.72, .80, .45, -.10, -.15); lerpInto(c, L1, ss(.18, .70, ad) * (1 - p.air), o, o + HAND); }
+    // in a drift the inside paw is stretched out flat over the snow, for balance
+    if (ad > .04) { const s = dr > 0 ? -1 : 1, o = s > 0 ? C.HL : C.HR; L1.set(c); hand(L1, s, .78, .40 + .030 * Math.sin(t * 7.3) + .012 * Math.sin(t * 19), .10 + .03 * Math.sin(t * 5.1), .25, -.55, -.80, .93, -.10, .34, .12, .99, .02, -.25); lerpInto(c, L1, ss(.18, .70, ad) * (1 - p.air), o, o + HAND); }
     // a trick is pure bliss, a deep drift a matter of concentration: small changes, the face stays calm
     if (this.trickW > .01) { c[C.SMILE] += 1.0 * this.trickW; c[C.LID] += .42 * this.trickW; } c[C.BROW] += .30 * Math.abs(p.drift);
     // airborne: the seat lifts off, paws keep hold, feet dangle

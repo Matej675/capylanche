@@ -18,17 +18,24 @@ belt = noise(n, 5, 3, 0.6); belt = np.clip((belt - belt.min()) / np.ptp(belt), 0
 u = (0.18 + belt ** 1.6 * 2.2) * (1 - 0.9 * corridor) * np.clip((r - 0.06) / 0.10, 0.02, 1) * np.clip((0.56 - np.maximum(abs(x), abs(y))) / 0.08, 0, 1); u *= 0.0011
 h = np.maximum(0, noise(n, 14, 5) * 130 + 120) * np.clip((r - 0.05) / 0.1, 0, 1)
 h = run(h, u, 700, 256)
-for m, it in ((512, 90), (1024, 24)): h = zoom(h, 2, order=1) + noise(m, 48, 4) * 5; u = zoom(u, 2, order=1); h = run(h, u, it, m)
+for m, it in ((512, 90), (1024, 24)):
+    h = zoom(h, 2, order=1) + noise(m, 48, 4) * 5; u = zoom(u, 2, order=1)
+    if m == 1024:                                                   # alpine buttresses: sharp ribs on every steep flank, before the last erosion pass
+        k = np.percentile(h, 99.9) / PEAK; gy, gx = np.gradient(gaussian_filter(h, 5), SIZE / m); flank = np.clip(np.hypot(gx, gy) / k / 0.45, 0, 1) * np.clip(h / k / 260, 0, 1)
+        a = noise(m, 34, 2); b = noise(m, 78, 2); rib = lambda q, w: 1 - np.minimum(1, np.abs(q) / (w * q.std()))
+        h += k * flank * (150 * rib(a, 1.1) + 70 * rib(b, 1.1))
+    h = run(h, u, it, m)
 n = 1024; h -= np.percentile(h, 1); h *= PEAK / np.percentile(h, 99.9)
+h += 0.8 * np.clip(h - gaussian_filter(h, 4), 0, 70) * np.clip(h / 300, 0, 1)      # crests come to an edge
 print('height', h.min(), np.median(h), h.max())
 # geometry
-g = zoom(gaussian_filter(h, 0.8), 0.5, order=1); q = np.clip(g / 2600 * 65535, 0, 65535).astype(np.uint16)
+g = h; q = np.clip(g / 2600 * 65535, 0, 65535).astype(np.uint16)
 Image.fromarray(np.dstack([q >> 8, q & 255, np.zeros_like(q)]).astype(np.uint8)).save(f'{OUT}/far_{NAME}_h.png', optimize=True)
 # detail at 2048 with fine ribs that follow the slope
 H = zoom(h, 2, order=3); d = SIZE / 2048; H += noise(2048, 256, 4, 0.55) * 2.6
 gy, gx = np.gradient(H, d); inv = 1 / np.sqrt(1 + gx * gx + gy * gy); nx, nz = -gx * inv, -gy * inv
 smy, smx = np.gradient(gaussian_filter(H, 3), d); steep = np.hypot(smx, smy) + np.hypot(gx, gy) * 0.35
-rel = gaussian_filter(H, 5) - gaussian_filter(H, 26); T = np.percentile(steep, 66); snow = 1 - np.clip((steep - T - 0.10 * noise(2048, 90, 5, 0.6) - np.clip(-rel / 60, -0.25, 0.4)) / (0.22 * T), 0, 1); snow = np.maximum(snow, np.clip((60 - H) / 120, 0, 1))
+rel = gaussian_filter(H, 5) - gaussian_filter(H, 26); T = np.percentile(steep, 58); snow = 1 - np.clip((steep - T - 0.10 * noise(2048, 90, 5, 0.6) - np.clip(-rel / 60, -0.25, 0.4)) / (0.22 * T), 0, 1); snow = np.maximum(snow, np.clip((60 - H) / 120, 0, 1))
 Image.fromarray((np.dstack([nx * 0.5 + 0.5, nz * 0.5 + 0.5, snow]) * 255 + 0.5).astype(np.uint8)).save(f'{OUT}/far_{NAME}_n.webp', quality=88, method=6)
 # sun shadow by marching towards the sun, ambient occlusion from relative height
 sx, sz, te = np.sin(np.radians(YAW)), np.cos(np.radians(YAW)), np.tan(np.radians(EL)); L = h.copy(); yy, xx = np.mgrid[0:n, 0:n].astype(np.float32); sh = np.ones((n, n), np.float32); px = SIZE / n
