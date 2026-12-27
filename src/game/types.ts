@@ -41,7 +41,7 @@ export interface HudState {
   /** where the avalanche is on the same line, -1 = none */
   avalanche: number;
   /** >0 while a rocket (or the yeti) is coming from behind, 1 = very close. side -1..1 */
-  warn: number; warnSide: number; warnKind: 'rocket' | 'yeti';
+  warn: number; warnSide: number; warnKind: 'rocket' | 'yeti' | 'snow';
   /** 3,2,1 during the countdown, 0 = GO flash, -1 = nothing. */
   countdown: number;
   finalStretch: boolean;

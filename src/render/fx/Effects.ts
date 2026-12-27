@@ -455,6 +455,12 @@ export class Effects {
       // the ground plane follows the slope of the run, the puff travels along it
       const f = fx * P.pa + fz * P.pb, e = (f + slope) * 0.5; P.plane(e * fx, e * fz, g - e * (fx * x + fz * z)); P.tint(1, 1, 1, 0.55 + 0.35 * amount, rr(1.7, 3.2) * this.big); P.spawn(rnd() < 0.6 ? PRE.haze : PRE.airPuff, x, g + rr(0.6, 2.8), z, fx * q, e * q + rr(0.4, 2.2), fz * q);
     }
+    // lumps of snow overtake you, tumbling down the slope on both sides of the view
+    const m = this.count(15 * amount * amount, dt);
+    for (let i = 0; i < m; i++) {
+      const side = rnd() < 0.5 ? -1 : 1, off = side * rr(3.4, 10), x = c.x - fz * off + fx * rr(-2, 4), z = c.z + fx * off + fz * rr(-2, 4), g = this.planeFrom(x, c.y, z); if (g < -1e5) continue;
+      const q = v * rr(1.35, 1.75), s = mixN(0.16, 0.62, rnd() ** 2); this.chunks.add(CHUNK.snow, x, g + rr(0.6, 2.6), z, fx * q - fz * side * -1.5, slope * q + rr(1.5, 5.5), fz * q + fx * side * -1.5, s, s * rr(0.75, 1.05), s, rr(1.1, 1.9), 0.9, 0.94, 1, 0, P.pa, P.pb, P.pc);
+    }
     P.tint();
   }
 

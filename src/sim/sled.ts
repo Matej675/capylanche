@@ -272,7 +272,11 @@ export class Sled {
           this.vy = Math.max(this.vy, 0) * 0.3 + DRIFT.hopSpeed + Math.min(0, this.groundVy); this.grounded = false; this.airTime = 0; this.hop = true;
           this.arm = 1; this.emit({ type: 'hop', id: this.index });
         }
-      } else if (!this.hop && this.trick < 0) this.startTrick();
+      } else if (!this.hop && this.trick < 0) {
+        // about to touch down with the stick pushed: that is meant for a drift, not for a trick there is no time for
+        const v = this.vy - this.groundVy, left = (v + Math.sqrt(Math.max(0, v * v + 2 * AIR.gravity * Math.max(0, this.above)))) / AIR.gravity;
+        if (left > AIR.trickRoom || Math.abs(c.steer) < DRIFT.stickNeeded) this.startTrick(); else this.arm = 1;
+      }
     }
     if (!c.drift) { this.arm = Math.min(this.arm, 0); if (this.driftDir && (this.grounded || this.airTime > 0.25)) this.endDrift(true); }
     if (this.driftDir && this.speed < DRIFT.minSpeed) this.endDrift(false);
@@ -284,7 +288,7 @@ export class Sled {
     this.emit({ type: 'trick', id: this.index, trick: this.trick, x: this.x, y: this.y, z: this.z });
   }
 
-  private groundVy = 0;
+  private groundVy = 0; private above = 0;
 
   private stepGround(dt: number, steer: number): void {
     const c = this.ctl, st = this.stats, surf = SURFACE[this.surface];
@@ -407,7 +411,7 @@ export class Sled {
     this.airTime += dt;
     if (this.leftGround && this.airTime > 0.09) { this.leftGround = false; this.emit({ type: 'jump', id: this.index, x: this.x, y: this.y, z: this.z, speed: this.vy }); }
     this.vy -= AIR.gravity * dt;
-    this.y += this.vy * dt;
+    this.y += this.vy * dt; this.above = g === -Infinity ? 99 : this.y - g;
     if (g !== -Infinity && this.y <= g) {
       if (g - this.y > 1.6 && this.airTime > 0.3) { this.startRescue('fall'); return; }   // hit the far wall of a gap
       this.land(g);

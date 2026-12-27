@@ -90,6 +90,7 @@ export const AIR = {
   stick: 0.22,             // height above ground that still counts as contact on bumps
   minTrickAir: 0.32,       // seconds of air needed before a trick counts
   trickDone: 0.45,        // share of the trick that must be finished before landing, otherwise a wobble instead of a boost
+  trickRoom: 0.32,         // pressing DRIFT later than this before touchdown, with the stick pushed, prepares a drift instead of a trick
   trickTime: 0.62,         // length of a trick animation
   lipWindow: 0.28,         // seconds before the lip in which DRIFT already counts as a trick
   wobbleAngle: 0.55,       // landing sideways beyond this angle wobbles

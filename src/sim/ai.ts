@@ -250,10 +250,15 @@ export class Rival {
     if (player && !player.finished && this.race.time > 3) {
       // every rival likes its own place around the player, so there is always somebody to chase and somebody behind.
       // The places drift slowly, otherwise the order would never change
-      const slots = this.cfg.company, k = (this.sled.index + this.race.track.def.seed + this.shuffle) % slots.length;
-      const slot = slots[k] + 12 * Math.sin(this.race.time * 0.09 + k * 1.7);
+      // the nearest free place counts: the first rival takes the first one and so on, so a gap in front of the player always closes
+      const slots = this.cfg.company; let k = 0, first = 1e9, before = 0;
+      for (const o of this.race.sleds) { if (o === player || o.finished) continue; const q = o.progress - player.progress; if (o !== this.sled && o.progress > this.sled.progress) k++; if (q > 0) { before++; first = Math.min(first, q); } }
+      k = Math.min(k, slots.length - 1);
+      const slot = slots[k] + 14 * Math.sin(this.race.time * 0.13 + this.sled.index * 1.7 + this.shuffle);
+      // nobody in sight at the back of the field: those in front take it a little easier
+      const lonely = before >= 5 ? clamp((first - 25) / 50, 0, 1) : 0;
       const gap = clamp((player.progress + slot - this.sled.progress) / CATCH_UP_DISTANCE, -1, 1);
-      p *= gap > 0 ? 1 + this.cfg.catchUp * gap : 1 + this.cfg.holdBack * gap;
+      p *= gap > 0 ? 1 + this.cfg.catchUp * gap : 1 + this.cfg.holdBack * (1 + lonely) * gap;
     }
     return p;
   }

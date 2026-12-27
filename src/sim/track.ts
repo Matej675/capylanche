@@ -113,6 +113,8 @@ export interface TrackDef {
   startHeight: number;
   start: number;
   finish: number;
+  /** Crests (amp > 0: first flat, then steep) and dips (amp < 0) between s0 and s1. */
+  rolls?: { s0: number; s1: number; amp: number }[];
   main: Segment[];
   ramps: Ramp[];
   gaps: Gap[];
@@ -236,7 +238,11 @@ function buildMain(def: TrackDef): { route: Route; sections: Section[] } {
     s += g.len;
   }
   hwRaw[n - 1] = hw; gRaw[n - 1] = gRaw[n - 2]; r.surf[n - 1] = surf; r.left[n - 1] = left; r.right[n - 1] = right; bankMul[n - 1] = 1;
-  const k = gaussBlur(kRaw, 5), gr = gaussBlur(gRaw, 11), w = gaussBlur(hwRaw, 12), p = gaussBlur(pipeRaw, 14), bm = gaussBlur(bankMul, 10);
+  // crests and dips: the road runs flatter, then drops away (or the other way round). Heights at both ends stay the same
+  const roll = new Float32Array(n); for (const q of def.rolls ?? []) for (let i = Math.ceil(q.s0 / STEP); i < n && i * STEP < q.s1; i++) roll[i] += q.amp * Math.sin(2 * Math.PI * (i * STEP - q.s0) / (q.s1 - q.s0));
+  const k = gaussBlur(kRaw, 5), gr = gaussBlur(gRaw, 11), rl = gaussBlur(roll, 3);
+  for (let i = 0; i < n; i++) gr[i] += rl[i];
+  const w = gaussBlur(hwRaw, 12), p = gaussBlur(pipeRaw, 14), bm = gaussBlur(bankMul, 10);
   let x = 0, y = def.startHeight, z = 0, yaw = def.startHeading;
   for (let i = 0; i < n; i++) {
     r.x[i] = x; r.y[i] = y; r.z[i] = z; r.hw[i] = w[i]; r.pipe[i] = p[i]; r.mainS[i] = i * STEP;

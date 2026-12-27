@@ -75,7 +75,7 @@ void main() {
   col = mix(col * uShadows, col * uHighlights, smoothstep(0.05, 0.75, l));
   col = max(vec3(0.0), (col - 0.42) * uContrast + 0.42);
   float v = smoothstep(0.12, 0.95, r2); col *= 1.0 - uVignette * v;
-  col = mix(col, col * vec3(1.0, 0.35, 0.25) + vec3(0.12, 0.0, 0.0), uChroma * smoothstep(0.1, 0.7, r2));
+  col = mix(col, col * vec3(1.0, 0.35, 0.25) + vec3(0.12, 0.0, 0.0), uChroma * 0.6 * smoothstep(0.28, 0.95, r2));
   col = mix(col, vec3(0.93, 0.96, 1.0), uFlash); col *= 1.0 - uFade;
   // AgX output is already display-referred
   col += (hash(gl_FragCoord.xy + 0.5) - 0.5) / 255.0;
