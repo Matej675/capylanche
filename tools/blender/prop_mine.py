@@ -16,17 +16,17 @@ def frame_set(z, lod, r=.24, sag=0., snow=False, seed=0, W=7., H=5.):
     x = np.linspace(-W / 2 - .85, W / 2 + .85, 6 if lod == 0 else 3); g.add(tube(np.column_stack([x, H + r + .02 - sag * (1 - (x / (W / 2 + .85)) ** 2) * 0 + .03 * np.sin(x * 1.3 + seed), 0 * x + z]), r * 1.12, s6, 'timber', OLD, caps=True, wob=.05, endlayer='logend'))
     return g
 def mine_frame(lod):
-    """Tunnel support, clear opening 7 x 5 m, 0.6 m deep, with lagging boards that reach 1.5 m to each side so repeated frames look continuous."""
-    reseed(60); g = frame_set(0, lod, .25); r = np.random.default_rng(60); L = 3.0
-    for i in range(9 if lod == 0 else 5):
-        n = 9 if lod == 0 else 5; x = -3.7 + 7.4 * (i + .5) / n; g.add(box(7.4 / n * r.uniform(.72, .96), .06, L * r.uniform(.8, 1.0), .01 if lod == 0 else 0, 'timber', np.array(OLD2) * r.uniform(.7, 1.15), 2).move(x, 5.60 + r.uniform(-.01, .03), r.uniform(-.1, .1)))
+    """Tunnel support, clear opening 7 x 5 m, 0.6 m deep, with lagging boards that run on to the next frame."""
+    reseed(60); g = frame_set(0, lod, .25); r = np.random.default_rng(60); L = 7.4
+    for i in range(6 if lod == 0 else 4):
+        n = 6 if lod == 0 else 4; x = -3.7 + 7.4 * (i + .5) / n; g.add(box(7.4 / n * r.uniform(.42, .60), .06, L * r.uniform(.88, 1.02), .01 if lod == 0 else 0, 'timber', np.array(OLD2) * r.uniform(.7, 1.15), 2).move(x, 5.60 + r.uniform(-.01, .03), r.uniform(-.1, .1)))
     for s in (-1, 1):
-        for i in range(5 if lod == 0 else 3): n = 5 if lod == 0 else 3; g.add(box(.06, .5 * r.uniform(.6, .9), L * r.uniform(.75, 1.), .01 if lod == 0 else 0, 'timber', np.array(OLD2) * r.uniform(.7, 1.15), 2).move(s * (4.05 + .02 * i), .75 + i * 4.3 / n, r.uniform(-.1, .1)))
+        for i in range(5 if lod == 0 else 3): n = 5 if lod == 0 else 3; g.add(box(.06, .5 * r.uniform(.6, .9), L * r.uniform(.88, 1.02), .01 if lod == 0 else 0, 'timber', np.array(OLD2) * r.uniform(.7, 1.15), 2).move(s * (4.05 + .02 * i), .75 + i * 4.3 / n, r.uniform(-.1, .1)))
     if lod == 0:
         for s in (-1, 1):
             for y in (4.95, 5.25): g.add(tube([(s * 3.72 + .27 * math.sin(a), y, .27 * math.cos(a)) for a in np.linspace(0, 2 * np.pi, 9)], .028, 4, 'rope', (.8, .75, .7), vscale=2.4))
             g.add(box(.52, .10, .56, .01, 'rust').move(s * 3.72, 5.02, 0))
-    return finish(g, dist=1.6, ground=False)
+    return finish(g.set(snow=0), dist=1.6, ground=False)
 def mine_entrance(lod):
     """Portal: 7 x 5 m opening framed in timber, set into a rock face about 17 m wide and 11 m high. Tunnel runs towards -Z, forward +Z looks out of the mine."""
     reseed(61); g = Geo().add(*[frame_set(z, lod, .27 if z > -1 else .23, seed=int(-z)) for z in ((.35, -1.9, -4.2) if lod == 0 else (.35, -3.))]); r = np.random.default_rng(61)
@@ -65,7 +65,13 @@ def rail(lod):
     for i in range(5):
         z = -L / 2 + .3 + i * .6; g.add(box(1.9 + r.uniform(-.1, .1), .13, .22, .02 if lod == 0 else 0, 'timber', np.array(OLD2) * r.uniform(.8, 1.2), 0, jitter=.01 if lod == 0 else 0).ry(r.uniform(-.03, .03)).move(r.uniform(-.03, .03), .03, z))
         if lod == 0: [g.add(box(.17, .02, .15, 0, 'rust').move(s * GAUGE / 2, .10, z), box(.035, .035, .05, 0, 'rust').move(s * GAUGE / 2 + e * .07, .12, z)) for s in (-1, 1) for e in (-1, 1)]
-    return finish(g, dist=.5)
+    # bed of crushed rock: the sleepers lie in it, only their tops look out. No snow falls down here
+    X = [-1.75, -1.35, -1.12, -.8, -.4, 0, .4, .8, 1.12, 1.35, 1.75] if lod == 0 else [-1.7, -1.12, 0, 1.12, 1.7]; nz_ = 16 if lod == 0 else 2; B = np.zeros((nz_, len(X), 3))
+    for j in range(nz_):
+        for i, x in enumerate(X):
+            e = min(1, max(0, (1.75 - abs(x)) / .6)); z = -L / 2 + L * j / (nz_ - 1); k = 0 if j in (0, nz_ - 1) else 1; B[j, i] = (x, -.16 + .215 * e + k * e * r.uniform(-.022, .022), z)
+    bed = grid(B, 'rock', (.50, .40, .33), snow=0, flip=True); bed = bed if bed.fn()[:, 1].mean() > 0 else grid(B, 'rock', (.50, .40, .33), snow=0); g.add(bed)
+    return finish(g.set(snow=0), dist=.5)
 def minecart(lod):
     """Ore cart on the rails: wheels sit on y = 0.24 (rail top) so it can share the origin of rail_segment. 1.5 m long."""
     reseed(63); g = Geo(); T = RAIL_TOP; st = (.95, .85, .8); y0, y1 = T + .42, T + 1.18; b, t = (.36, .58), (.56, .84); 

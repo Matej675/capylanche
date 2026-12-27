@@ -1,6 +1,6 @@
 // Turns the track and the terrain function into chunked meshes.
 import * as THREE from 'three';
-import { clamp, clamp01, noise2, smoothstep } from '../../sim/math';
+import { lerp, clamp, clamp01, noise2, smoothstep } from '../../sim/math';
 import { STEP, type Route, type Track } from '../../sim/track';
 import type { SurfaceId } from '../../tuning';
 import type { Terrain } from './terrain';
@@ -174,6 +174,22 @@ const LIP = [[1.5, -0.04], [0.95, 0.10], [0.45, 0.21], [0.05, 0.24], [-0.28, 0.1
 export function gapMeshes(r: Route, track: Track, material: THREE.Material): THREE.Mesh[] {
   const pos: number[] = [], nor: number[] = [], w: number[] = [], rd: number[] = [], idx: number[] = [];
   const P = (s: number, d: number): [number, number, number] => { const cx = r.at(r.x, s), cz = r.at(r.z, s), fx = r.at(r.fx, s), fz = r.at(r.fz, s); return [cx - fz * d, r.at(r.y, s) + track.profile(r, s, d), cz + fx * d]; };
+  // the big canyon: ribs and bulges of old ice in the middle, bare rock towards both ends, always a little in front of the land behind it
+  const cliff = (rim: [number, number, number][], nx: number, nz: number, depth: number, d0: number, d1: number, hw: number): void => {
+    const R = 14, b = pos.length / 3, n = rim.length, G: number[] = [];
+    for (let j = 0; j <= R; j++) for (let i = 0; i < n; i++) {
+      const [x, y, z] = rim[i], t = j / R, dn = depth * Math.pow(t, 1.35), d = lerp(d0, d1, i / (n - 1)), a = Math.abs(d), rib = 1 - Math.abs(noise2(d * 0.17, 3 + dn * 0.012, 31)), knob = noise2(d * 0.42, dn * 0.10, 32), ledge = noise2(d * 0.06, dn * 0.21, 33);
+      const out = (rib * rib * 2.4 + knob * 0.7 + Math.max(0, ledge) * 1.5) * smoothstep(0, 0.16, t) + 7.5 * Math.pow(t, 0.8) - 7 * smoothstep(hw + 17, hw + 25, a) + 0.1;
+      const e = a - hw - 3 + noise2(d * 0.3, dn * 0.16, 34) * 4 + noise2(d * 0.9, dn * 0.5, 35) * 1.5, ice = 1 - smoothstep(-1.2, 1.2, e);
+      G.push(x + nx * out, y - dn + 0.02, z + nz * out); w.push(ice, 1 - ice, 0, 0); rd.push(0, d, 50);
+    }
+    for (let j = 0; j <= R; j++) for (let i = 0; i < n; i++) {
+      const q = (jj: number, ii: number): number => (Math.min(R, Math.max(0, jj)) * n + Math.min(n - 1, Math.max(0, ii))) * 3, l = q(j, i - 1), r1 = q(j, i + 1), u = q(j - 1, i), v = q(j + 1, i);
+      const ax = G[r1] - G[l], ay = G[r1 + 1] - G[l + 1], az = G[r1 + 2] - G[l + 2], bx = G[v] - G[u], by = G[v + 1] - G[u + 1], bz = G[v + 2] - G[u + 2]; let cx = ay * bz - az * by, cy = az * bx - ax * bz, cz = ax * by - ay * bx; const k = (cx * nx + cz * nz < 0 ? -1 : 1) / (Math.hypot(cx, cy, cz) || 1); cx *= k; cy *= k; cz *= k; nor.push(cx, cy, cz);
+    }
+    for (const v of G) pos.push(v);
+    for (let j = 0; j < R; j++) for (let i = 0; i < n - 1; i++) { const a = b + j * n + i; idx.push(a, a + 1, a + n, a + 1, a + n + 1, a + n); }
+  };
   const sheet = (rim: [number, number, number][], nx: number, nz: number, depth: number, lean: number, pit = 0): void => {
     const R = 9, b = pos.length / 3, n = rim.length;
     for (let j = 0; j <= R; j++) for (let i = 0; i < n; i++) { const [x, y, z] = rim[i], t = j / R, dn = depth * Math.pow(t, 1.25), q = (noise2(x * 0.23 + z * 0.17, y * 0.11 - dn * 0.16, 31) * 1.5 + noise2(x * 0.7 + z * 0.5, dn * 0.35, 32) * 0.5) * smoothstep(0, 0.2, t) * Math.min(1.6, depth * 0.1) + lean * t - 0.1; pos.push(x - nx * q, y - dn + 0.02, z - nz * q); nor.push(nx, 0.15, nz); w.push(1, 0, 0, 0); rd.push(-pit * t, 0, 0); }
@@ -181,10 +197,10 @@ export function gapMeshes(r: Route, track: Track, material: THREE.Material): THR
   };
   for (const g of r.gaps) {
     if (g.kind !== 'canyon' && g.kind !== 'crevasse') continue;
-    const full = g.d0 === undefined, hw = r.at(r.hw, g.s0), a = Math.max(-hw - (full ? 26 : 1.5), g.d0 ?? -99), b = Math.min(hw + (full ? 26 : 1.5), g.d1 ?? 99), n = full ? 34 : 9, depth = full ? 40 : 9;
+    const full = g.d0 === undefined, hw = r.at(r.hw, g.s0), a = Math.max(-hw - (full ? 26 : 1.5), g.d0 ?? -99), b = Math.min(hw + (full ? 26 : 1.5), g.d1 ?? 99), n = full ? 66 : 9, depth = full ? 42 : 9;
     const row = (s: number): [number, number, number][] => Array.from({ length: n + 1 }, (_, i) => P(s, a + (b - a) * i / n)), fx = r.at(r.fx, g.s0), fz = r.at(r.fz, g.s0);
-    sheet(row(g.s0), fx, fz, depth, full ? -3 : -0.6, full ? 0 : 9); sheet(row(g.s1), -fx, -fz, depth, full ? -3 : -0.6, full ? 0 : 9);
-    if (full) continue;
+    if (full) { cliff(row(g.s0), fx, fz, depth, a, b, hw); cliff(row(g.s1), -fx, -fz, depth, a, b, hw); continue; }
+    sheet(row(g.s0), fx, fz, depth, -0.6, 9); sheet(row(g.s1), -fx, -fz, depth, -0.6, 9);
     const side = (d: number): [number, number, number][] => Array.from({ length: 5 }, (_, i) => P(g.s0 + (g.s1 - g.s0) * i / 4, d));
     for (const [d, sg] of [[a, 1], [b, -1]] as const) sheet(side(d), -fz * sg, fx * sg, depth, -0.6, 9);
     // a dark floor, and a rounded lip of wind-blown snow all around so the hole is seen from far away

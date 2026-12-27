@@ -28,6 +28,7 @@ export const STEER = {
   grip: 6.2,               // 1/s, how fast the sliding sled bites into the new direction. Lower = more slidy
   turnDrag: 0.075,         // speed lost in hard turns without drifting (share of base speed)
   airYaw: 0.75,            // turn rate in the air
+  bank: 0.6,               // how much a banked bend pulls the sled round (1 = like a marble in a gutter)
 };
 
 export const DRIFT = {

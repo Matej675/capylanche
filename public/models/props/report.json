@@ -439,18 +439,18 @@
 ],
 "mine_frame": [
 {
-"solid": 1484
+"solid": 1352
 },
 {
-"solid": 246
+"solid": 234
 }
 ],
 "rail_segment": [
 {
-"solid": 744
+"solid": 1044
 },
 {
-"solid": 72
+"solid": 80
 }
 ],
 "minecart": [

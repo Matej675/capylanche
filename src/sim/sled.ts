@@ -358,6 +358,8 @@ export class Sled {
     const pull = AIR.gravity * 0.55 * this.ny * dt;
     const pipe = r.at(r.pipe, this.p.s);
     if (pipe > 0.05) { this.vx += this.nx * pull * pipe; this.vz += this.nz * pull * pipe; }
+    // a banked bend carries the sled round: only the part across the road, so nobody gains speed from it
+    else { const rx = -r.at(r.fz, this.p.s), rz = r.at(r.fx, this.p.s), a = (this.nx * rx + this.nz * rz) * pull * STEER.bank; this.vx += rx * a; this.vz += rz * a; }
   }
 
   private approach(v: number, target: number, dt: number, accel: number, boosted: boolean, brake: boolean): number {

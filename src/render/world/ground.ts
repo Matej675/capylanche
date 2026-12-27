@@ -71,8 +71,8 @@ export function groundMaterial(tx: GroundTextures, look: GroundLook, sunDir: THR
         vec2 p = vWp.xz; bool hang = false; float col_ = 0.0;
         #ifdef ROAD
         // faces that hang straight down (the back of a jump, the frozen fall) are drawn from the side, otherwise the pattern would smear
-        vec3 Ng = cross(dFdx(vWp), dFdy(vWp)); hang = abs(Ng.y) < 0.24 * length(Ng);
-        if (hang) { float x_ = abs(Ng.x) > abs(Ng.z) ? vWp.z : vWp.x; col_ = texture2D(tSnow, vec2(x_ * 0.21, vWp.y * 0.018)).z; p = vec2(x_ + (col_ - 0.5) * 1.4, vWp.y * 0.32); }
+        vec3 Ng = cross(dFdx(vWp), dFdy(vWp)); bool wall_ = vRoad.z > 20.0; hang = wall_ || abs(Ng.y) < 0.24 * length(Ng);
+        if (hang) { float x_ = vRoad.y == 0.0 ? (abs(Ng.x) > abs(Ng.z) ? vWp.z : vWp.x) : vRoad.y; col_ = texture2D(tSnow, vec2(x_ * 0.21, vWp.y * 0.018)).z; p = vec2(x_ + (col_ - 0.5) * 1.4, vWp.y * 0.32); }
         #endif
         #if defined(INSIDE) && !defined(ROAD)
         p = vArc;                                         // walls and ceiling are unrolled, so no pattern gets stretched
@@ -98,7 +98,7 @@ export function groundMaterial(tx: GroundTextures, look: GroundLook, sunDir: THR
           alb = mix(alb, road, packed_ * 0.9); rough = mix(rough, 0.62 - 0.16 * wear, packed_);
         }
         #endif
-        #if defined(ROAD) && !defined(INSIDE)
+        #ifdef ROAD
         // a line of blue dye along both sides, sprayed by hand, like on a real downhill course
         float side_ = abs(vRoad.y), toEdge = side_ / max(abs(vRoad.z), 0.02) - side_, w_ = fwidth(vRoad.y) * 0.7;
         float dye = (1.0 - smoothstep(0.13, 0.20 + w_, abs(toEdge - 0.62))) * step(0.3, abs(vRoad.z)) * clamp(0.38 + h * 0.75, 0.0, 1.0) * clamp(0.32 / (0.32 + w_), 0.35, 1.0);
@@ -110,7 +110,11 @@ export function groundMaterial(tx: GroundTextures, look: GroundLook, sunDir: THR
         #if defined(INSIDE) && !defined(ROAD)
         steep = 0.0;                                      // in the caves only painted rock counts: snow drifts lean against steep walls there
         #endif
-        rockW = hang ? 0.0 : clamp(max(rockW, steep) , 0.0, 1.0);
+        #ifdef ROAD
+        rockW = vRoad.z > 20.0 ? rockW : hang ? 0.0 : clamp(max(rockW, steep), 0.0, 1.0); if (vRoad.z > 20.0) iceW = vW.x;
+        #else
+        rockW = clamp(max(rockW, steep), 0.0, 1.0);
+        #endif
         #ifdef ROAD
         if (vRoad.x < -0.001) rockW = 0.0;               // crevasses and their snow lips: no rock
         #endif
@@ -199,7 +203,10 @@ export function groundMaterial(tx: GroundTextures, look: GroundLook, sunDir: THR
           gAo *= ao_; gGlow *= ao_;
         }
         #endif
-        #if defined(ROAD) && !defined(INSIDE)
+        #ifdef ROAD
+        #ifdef INSIDE
+        dye *= step(uInside.r, uInside.b) * 1.2;                    // in the ice cave it shows where the road ends, in the mine there is no snow to spray
+        #endif
         alb = mix(alb, vec3(0.035, 0.17, 0.62), dye * 0.8 * snowy + dye * 0.8 * gIce); gGlow *= 1.0 - dye * 0.8;
         #endif
         gMirror = gIce * smoothstep(0.86, 0.95, N.y) * (1.0 - smoothstep(60.0, 110.0, dist));

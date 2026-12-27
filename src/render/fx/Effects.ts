@@ -49,7 +49,7 @@ type RGB = readonly [number, number, number];
 /** charge colours: faint white, blue, orange, purple */
 const DRIFT: readonly RGB[] = [[1.0, 1.5, 2.0], [0.35, 1.9, 9.0], [9.5, 2.9, 0.25], [5.2, 0.75, 9.5]];
 /** The thrown snow takes on the colour of the charge: glowing sparks alone are lost on a white slope. */
-const DRIFT_SNOW: readonly RGB[] = [[1, 1, 1], [0.44, 0.84, 1.60], [1.55, 0.88, 0.42], [0.98, 0.58, 1.62]];
+const DRIFT_SNOW: readonly RGB[] = [[1, 1, 1], [0.66, 0.92, 1.38], [1.34, 0.93, 0.62], [1.0, 0.74, 1.36]];
 const BOOST_COL: readonly RGB[] = [[8.0, 3.6, 0.8], [0.6, 2.4, 9.0], [9.5, 3.0, 0.35], [5.4, 0.9, 9.5]];
 const PARTY: readonly RGB[] = [[1.0, 0.18, 0.16], [1.0, 0.72, 0.10], [0.16, 0.62, 1.0], [0.25, 0.85, 0.35], [0.95, 0.30, 0.75], [1.0, 0.95, 0.85]];
 const TRACK_HALF: Record<string, number> = { classic: 0.115, bob: 0.13, ring: 0.34, skeleton: 0.085, log: 0.19, tub: 0.15 };
@@ -202,8 +202,8 @@ export class Effects {
         P.tint(ds[0], ds[1], ds[2], 1, 1.15 * this.big, 1.1); emit(PRE.plume, (34 + 50 * wild) * c, 0.62, 1.5, 4.5 + 3 * wild, 1.8, 4 + 2.4 * wild); emit(PRE.grains, (30 + 50 * wild) * c, 0.6, 2, 6, 2.5, 6 + wild * 2);
         P.tint(1, 1, 1, 1, this.big); emit(PRE.mist, 14 * c, 0.4, 0.5, 2, 0.6, 1.8);
       } else if (surf === 'snow') {
-        P.tint(ds[0], ds[1], ds[2], 0.55 + 0.45 * wild, (0.55 + (lit ? 0.45 : 0.6) * wild) * this.big);
-        if (drifting && outer) { emit(PRE.plume, 56 * c, 0.64, 2.5, 6.5, 2.2, 5.6); emit(PRE.grains, 70 * c, 0.62, 3, 8, 2.8, 7.2); emit(PRE.lump, 14 * c, 0.6, 2, 6, 2, 5); }
+        P.tint(ds[0], ds[1], ds[2], 0.55 + 0.45 * wild, (0.55 + (lit ? 0.22 : 0.34) * wild) * this.big);
+        if (drifting && outer) { emit(PRE.plume, 40 * c, 0.56, 3.0, 7.0, 1.7, 4.4); emit(PRE.grains, 92 * c, 0.62, 3, 8, 2.8, 7.2); emit(PRE.lump, 14 * c, 0.6, 2, 6, 2, 5); }
         else { emit(PRE.powder, (26 + 24 * wild) * c, 0.6, 0.8, 2.6 + 2 * wild, 0.7, 2.2 + 2 * wild); emit(PRE.grains, (20 + 26 * wild) * c, 0.6, 1, 4, 1.4, 3.8 + 2 * wild); }
         P.tint(1, 1, 1, 1, this.big); if (drifting) emit(PRE.mist, 10 * c, 0.35, 0.5, 2, 0.5, 1.6);
       } else if (surf === 'ice') {
