@@ -2,7 +2,7 @@
 // They bounce in the vertex shader, so a full grandstand costs no animation time.
 import * as THREE from 'three';
 import { shadeOnly } from '../render/shadows';
-import { CAPYS, COLORS } from '../shared/roster';
+import { COLORS } from '../shared/roster';
 import { Rng } from '../sim/math';
 import { CapybaraView } from '../render/capybara/CapybaraView';
 import { defaultPose } from '../render/capybara/types';
@@ -13,6 +13,8 @@ interface Baked { body: THREE.BufferGeometry; neck: THREE.Vector3; top: THREE.Ve
 let baked: Baked[] | null = null;
 const CAPSULE = new THREE.CapsuleGeometry(0.33, 0.62, 2, 7); CAPSULE.translate(0, 0.64, 0);
 const FURRY = 9, FUR_NEAR = 15;   // spectators per pose with real fur, and within how many metres
+// what capybaras really look like, from the most common coat to the rarest
+const COATS = ['#8d5f38', '#7a4d2c', '#9d6f42', '#6a4429', '#8a6a4c', '#a87c4c', '#553a29', '#b98f5e', '#7d6655', '#c9a878'];
 const SHADE = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
 
 /** Freezes a pose and merges close vertices: about a tenth of the triangles, enough for figures seen from ten metres and more. */
@@ -76,17 +78,18 @@ export class Crowd {
         if (!face) return;
         s.vertexShader = 'attribute vec3 rest; varying vec3 vRest;\n' + s.vertexShader.replace('#include <begin_vertex>', `vRest = rest;
         #include <begin_vertex>
-        ${shells ? `{ vShell = float(gl_InstanceID % ${shells} + 1) / ${shells}.0; float bare = smoothstep(0.84, 0.92, rest.y) * smoothstep(0.02, 0.18, rest.z), paw = 1.0 - smoothstep(0.05, 0.12, rest.y); transformed += (objectNormal * vShell + vec3(0.0, -0.35, 0.0) * vShell * vShell) * 0.040 * (1.0 - 0.78 * max(bare, paw)); }` : ''}`);
+        ${shells ? `{ vShell = float(gl_InstanceID % ${shells} + 1) / ${shells}.0; float bare = smoothstep(0.84, 0.92, rest.y) * smoothstep(0.02, 0.18, rest.z), paw = 1.0 - smoothstep(0.05, 0.12, rest.y); transformed += (objectNormal * vShell + vec3(0.0, -0.35, 0.0) * vShell * vShell) * 0.021 * (1.0 - 0.78 * max(bare, paw)); }` : ''}`);
         if (shells) s.vertexShader = 'varying float vShell;\n' + s.vertexShader;
         s.fragmentShader = `varying vec3 vRest; ${shells ? 'varying float vShell;' : ''} float cHash(vec3 p) { return fract(sin(dot(p, vec3(12.99, 78.23, 37.72))) * 43758.5); }
           float cNoise(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(cHash(i), cHash(i + vec3(1, 0, 0)), f.x), mix(cHash(i + vec3(0, 1, 0)), cHash(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(cHash(i + vec3(0, 0, 1)), cHash(i + vec3(1, 0, 1)), f.x), mix(cHash(i + vec3(0, 1, 1)), cHash(i + vec3(1, 1, 1)), f.x), f.y), f.z); }\n` + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
           { vec3 q = vec3(abs(vRest.x), vRest.yz); float head = smoothstep(0.84, 0.92, q.y);
-            ${shells ? `vec3 g_ = vRest * 82.0, c_ = floor(g_); float st = cHash(c_ + 3.0), rr = length(fract(g_) - 0.5); if (st * (1.0 - rr * 0.75) < vShell * 0.72) discard; diffuseColor.rgb *= (0.55 + 0.62 * vShell) * (0.80 + 0.40 * cHash(c_ + 9.0));` : ''}
+            ${shells ? `vec3 g_ = vRest * vec3(118.0, 104.0, 118.0), c_ = floor(g_); float st = cHash(c_ + 3.0), rr = length(fract(g_) - 0.5); if (st * (1.0 - rr * 0.75) < vShell * 0.72) discard; diffuseColor.rgb *= (0.62 + 0.50 * vShell) * (0.86 + 0.28 * cHash(c_ + 9.0));` : ''}
             diffuseColor.rgb *= 0.74 + 0.30 * cNoise(vRest * vec3(74.0, 30.0, 74.0)) + 0.24 * cNoise(vRest * vec3(19.0, 9.0, 19.0));                                              // fur
-            diffuseColor.rgb *= mix(vec3(1.0), vec3(0.60, 0.55, 0.52), head * smoothstep(0.17, 0.37, q.z));                       // muzzle
+            diffuseColor.rgb *= mix(vec3(1.0), vec3(0.52, 0.47, 0.45), head * smoothstep(0.17, 0.37, q.z));                       // muzzle
             diffuseColor.rgb *= 1.0 - 0.72 * smoothstep(0.075, 0.045, length((q - vec3(0.0, 1.10, 0.425)) * vec3(0.8, 1.0, 0.9)));  // nose
             diffuseColor.rgb *= 1.0 - 0.60 * head * smoothstep(0.012, 0.004, abs(q.y - 0.965 - 0.05 * q.x)) * smoothstep(0.2, 0.26, q.z); // mouth
-            float eye = length((q - vec3(0.150, 1.112, 0.140)) * vec3(1.0, 1.15, 0.9)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.012, 0.008, 0.007), smoothstep(0.044, 0.034, eye)); }`); };
+            float eye = length((q - vec3(0.150, 1.112, 0.140)) * vec3(1.0, 1.15, 0.9)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.012, 0.008, 0.007), smoothstep(0.044, 0.034, eye));
+            float nostril = length((q - vec3(0.052, 1.128, 0.43)) * vec3(1.0, 1.5, 0.35)); diffuseColor.rgb *= 1.0 - 0.8 * smoothstep(0.034, 0.018, nostril); }`); };
       if (shells) q.customProgramCacheKey = () => 'crowdShell' + shells; else q.customProgramCacheKey = () => face ? 'crowdFur' : 'crowd'; return q;
     };
     const fur = mat(0.95, true), fuzz = this.layers ? mat(0.95, true, this.layers) : null, wool = mat(0.9, false), color = new THREE.Color(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
@@ -103,7 +106,7 @@ export class Crowd {
       const body = new THREE.InstancedMesh(b.body, fur, list.length), wear = new THREE.InstancedMesh(wool3(true), wool, list.length), knit = new THREE.InstancedMesh(wool3(false), wool, list.length), plain = new THREE.InstancedMesh(simple.body, fur, list.length), dot = new THREE.InstancedMesh(tiny.body, fur, list.length);
       list.forEach((q, i) => {
         const s = rng.range(0.86, 1.12); M.compose(P.set(q.x, q.y, q.z), Q.setFromAxisAngle(up, q.yaw), S.setScalar(s)); body.setMatrixAt(i, M); wear.setMatrixAt(i, M);
-        body.setColorAt(i, color.set(CAPYS[Math.floor(rng.next() * CAPYS.length)].fur.base)); wear.setColorAt(i, color.set(COLORS[Math.floor(rng.next() * COLORS.length)].main));
+        body.setColorAt(i, color.set(COATS[Math.floor(rng.next() ** 1.25 * COATS.length)]).multiplyScalar(rng.range(0.86, 1.12))); wear.setColorAt(i, color.set(COLORS[Math.floor(rng.next() * COLORS.length)].main));
       });
       for (const q of [plain, dot, knit]) q.setColorAt(0, color); const n0 = list.length; const coat = fuzz ? new THREE.InstancedMesh(b.body, fuzz, FURRY * this.layers) : null; if (coat) { coat.setColorAt(0, color); coat.frustumCulled = false; coat.receiveShadow = true; coat.name = 'crowd'; this.meshes.push(coat); this.group.add(coat); }
       this.sets.push({ body, plain, dot, wear, knit, coat, m: body.instanceMatrix.array.slice(0, n0 * 16) as Float32Array, c: body.instanceColor!.array.slice(0, n0 * 3) as Float32Array, w: wear.instanceColor!.array.slice(0, n0 * 3) as Float32Array });
