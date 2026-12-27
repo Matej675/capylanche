@@ -72,7 +72,7 @@ export class World {
       add(gapMeshes(r, track, road));
     }
     this.structures = new Structures(track, this.terrain, props, { land, cave: caveWall, mine: mineWall }); s.add(this.structures.group);
-    this.land = terrainMeshes(this.terrain, land, this.structures.holeAt); for (const b of this.land) { for (const m of [b.near, b.far]) if (m) s.add(m); if (b.far) { const q = shadeOnly(new THREE.Mesh(b.far.geometry, POST_MAT), !!b.near, true); q.position.y = -1.2; q.updateMatrixWorld(); q.matrixWorldAutoUpdate = false; q.name = 'terrainShade'; s.add(q); } }
+    this.land = terrainMeshes(this.terrain, land, this.structures.holeAt); for (const b of this.land) { for (const m of [b.near, b.far]) if (m) s.add(m); if (b.near) b.near.castShadow = true; if (b.far) { const q = shadeOnly(new THREE.Mesh(b.far.geometry, POST_MAT), false, true); q.position.y = -1.2; q.updateMatrixWorld(); q.matrixWorldAutoUpdate = false; q.name = 'terrainShade'; s.add(q); } }
     s.add(farMountains(this.terrain, farA, tx, th.far.base, th.ground.snow, th.ground.rock));
     this.paint = rampPaint(track); if (this.paint) s.add(this.paint);
     this.nets = nets(track, this.terrain); s.add(this.nets);
