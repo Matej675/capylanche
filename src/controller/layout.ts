@@ -16,7 +16,7 @@ export function computeLayout(w: number, h: number, safe: Safe, size: { stick: n
   const sd = Math.min(clamp(unit * 0.52, 156, 218) * size.stick, height * 0.80, w * 0.33);
   const stick = { d: sd, x: safe.left + edge + sd / 2, y: top + height - sd / 2 - Math.max(12, (height - sd) * 0.24) };
 
-  let bd = clamp(unit * 0.42, 126, 180) * size.buttons;
+  let bd = Math.max(110, clamp(unit * 0.42, 126, 180) * size.buttons);
   const gap = clamp(height * 0.05, 14, 22);
   const pad = 10;
   // ITEM + gap + DRIFT must fit in the height (snow on ITEM included).

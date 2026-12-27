@@ -20,6 +20,8 @@ export class Stages {
   /** Bumped by clear(), so a scene that finishes loading after a race started is thrown away. */
   private era = 0;
   onProgress: (p: number) => void = () => {};
+  /** Is a scene being shown right now? The menus paint a still picture while there is none. */
+  onLive: (live: boolean) => void = () => {};
 
   constructor(private readonly host: StageHost) {}
 
@@ -33,7 +35,7 @@ export class Stages {
       p = this.create(name).then(s => {
         if (era !== this.era) { s.dispose(); return null; }
         (this.live as Record<string, Stage>)[name] = s;
-        if (this.want === name) this.host.set(s);
+        if (this.want === name) this.put(s);
         return s;
       }).catch((e: unknown) => { console.warn('menu scene', name, e); if (era === this.era) delete this.made[name]; return null; });
       (this.made as Record<string, unknown>)[name] = p;
@@ -43,15 +45,22 @@ export class Stages {
 
   show(name: StageName | null): void {
     this.want = name;
-    if (!name) { this.host.set(null); return; }
+    if (!name) { this.put(null); return; }
     const s = this.live[name];
-    if (s) this.host.set(s); else void this.prepare(name);
+    if (s) this.put(s); else { if (!this.shown) this.onLive(false); void this.prepare(name); }
+  }
+
+  private shown: Stage | null = null;
+  private put(s: Stage | null): void {
+    this.shown = s;
+    this.host.set(s);
+    this.onLive(!!s);
   }
 
   clear(): void {
     this.era++;
     this.want = null;
-    this.host.set(null);
+    this.put(null);
     for (const k of Object.keys(this.live) as StageName[]) { this.live[k]?.dispose(); delete this.live[k]; }
     for (const k of Object.keys(this.made) as StageName[]) delete this.made[k];
   }

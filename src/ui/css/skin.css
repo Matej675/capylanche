@@ -1,0 +1,8 @@
+/* Materials. Swapped for the rendered wood and ice pictures once they exist. */
+.panel, .sign, .btn, .card, .trackcard, .level, .step, .tip, .ribbon, .banner span, .capy-ui > .tutorial { background: linear-gradient(#7d4b25, #5d3517); border-radius: 2.4rem; box-shadow: inset 0 .25rem 0 #d29a5e, inset 0 0 0 .8rem #8d5a30, inset 0 0 0 1rem #331b0c, 0 .8rem 0 #2a160a, 0 1.6rem 2.4rem rgba(8, 18, 36, .45); }
+.tile, .chip, .set { background: #3a2010; border-radius: 1.8rem; box-shadow: inset 0 .3rem .5rem rgba(0, 0, 0, .6), 0 .15rem 0 rgba(255, 215, 160, .3); }
+.tile.sel, .chip.sel { background: linear-gradient(#f4fbff, #a9d3e8); box-shadow: inset 0 0 0 .4rem #fff; }
+.btn.go { background: linear-gradient(color-mix(in srgb, var(--accent) 80%, #fff), var(--accent) 40%, color-mix(in srgb, var(--accent) 70%, #000)); color: var(--accent-ink); }
+.level.sel { background: linear-gradient(#f4fbff, #a9d3e8); color: #1c3350; } .level.sel .peaks { color: #d57a16; }
+.locknote, .lockbar, .best, .unlock { background: linear-gradient(#f4fbff, #a9d3e8); color: #1c3350; border-radius: 2rem; box-shadow: 0 .5rem 0 #5f97b3; }
+.snow { background: linear-gradient(#fff, #dcecf6); border-radius: 2rem 2rem 1.2rem 1.2rem; }

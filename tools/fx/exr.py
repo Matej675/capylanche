@@ -10,7 +10,12 @@ def read(path):
         nonlocal p
         e = b.index(b'\0', p); s = b[p:e].decode('latin1'); p = e + 1; return s
     while b[p] != 0:
-        n = cstr(); t = cstr(); l = struct.unpack_from('<i', b, p)[0]; p += 4; h[n] = (t, b[p:p + l]); p += l
+        n = cstr(); t = cstr(); l = struct.unpack_from('<i', b, p)[0]; p += 4
+        if t == 'chlist':       # these files state a wrong size for the channel list, so walk it instead
+            q = p
+            while b[q] != 0: q = b.index(b'\0', q) + 17
+            l = q + 1 - p
+        h[n] = (t, b[p:p + l]); p += l
     p += 1
     ch = []; c = h['channels'][1]; q = 0
     while c[q] != 0:

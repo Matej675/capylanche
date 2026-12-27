@@ -735,3 +735,38 @@ def preview(path, cam=(2.6, 1.9, -4.2), at=(0, .5, 0), lens=45, res=(900, 600), 
         sc.world.use_nodes = True; bg = sc.world.node_tree.nodes.get('Background') or sc.world.node_tree.nodes.new('ShaderNodeBackground'); bg.inputs[0].default_value = (.45, .62, .95, 1); bg.inputs[1].default_value = .7
         if not sc.world.node_tree.nodes.get('World Output'): w = sc.world.node_tree.nodes.new('ShaderNodeOutputWorld'); sc.world.node_tree.links.new(bg.outputs[0], w.inputs[0])
     sc.view_settings.view_transform = 'AgX'; sc.render.resolution_x, sc.render.resolution_y = res; sc.render.filepath = path; bpy.ops.render.render(write_still=True)
+
+# ------------------------------------------------------------------ hero pictures (Cycles, transparent)
+
+def emissive(name, col, strength):
+    m = bpy.data.materials.new(name); m.use_nodes = True; t = m.node_tree; t.nodes.clear(); e = t.nodes.new('ShaderNodeEmission'); e.inputs[0].default_value = (*col, 1); e.inputs[1].default_value = strength
+    o = t.nodes.new('ShaderNodeOutputMaterial'); t.links.new(e.outputs[0], o.inputs[0]); return m
+
+def hero(path, view, size=(256, 256), roll=0, lens=75, fill=.92, spp=64, ss=2, shadow=False, exposure=0.0, extra_pts=None, floor_y=0.0, key=1.0, look='AgX - Medium High Contrast'):
+    """Three-quarter product shot: warm key, strong cool rims, dark gradient reflections. view = direction from target to camera (game space)."""
+    sc = bpy.context.scene; sc.cycles.samples = spp; sc.cycles.use_denoising = True; sc.render.film_transparent = True; sc.render.image_settings.file_format = 'PNG'; sc.render.image_settings.color_mode = 'RGBA'; sc.render.image_settings.color_depth = '8'
+    sc.view_settings.view_transform = 'AgX'
+    try: sc.view_settings.look = look
+    except TypeError: pass
+    sc.view_settings.exposure = exposure
+    V = []
+    dg = bpy.context.evaluated_depsgraph_get()
+    for o in bpy.data.objects:
+        if o.type in ('MESH', 'FONT') and not o.get('nofit'):
+            me = o.evaluated_get(dg).to_mesh(); a = np.zeros(len(me.vertices) * 3); me.vertices.foreach_get('co', a); V.append(a.reshape(-1, 3) @ np.array(o.matrix_world)[:3, :3].T + np.array(o.matrix_world)[:3, 3])
+    V = np.vstack(V); d = nrm(np.array([view[0], -view[2], view[1]])); R_ = np.linalg.norm(V.max(0) - V.min(0)) / 2; c = (V.max(0) + V.min(0)) / 2
+    f = -d; r = nrm(np.cross(f, [0, 0, 1])); u = np.cross(r, f); a = math.radians(roll); r, u = r * math.cos(a) + u * math.sin(a), u * math.cos(a) - r * math.sin(a)
+    asp = size[0] / size[1]; half = 18 / lens; hx, hy = (half, half / asp) if asp >= 1 else (half * asp, half); D = R_ * 4
+    for _ in range(12):
+        P = V - (c + d * D); z = P @ f; x = (P @ r) / z; y = (P @ u) / z; cx, cy = (x.max() + x.min()) / 2, (y.max() + y.min()) / 2
+        c = c + r * cx * D + u * cy * D; k = max((x.max() - x.min()) / 2 / hx, (y.max() - y.min()) / 2 / hy) / fill; D *= k ** .8
+    cam = bpy.data.cameras.new('hero'); cam.lens = lens; cam.sensor_width = 36; co = bpy.data.objects.new('hero', cam); bpy.context.collection.objects.link(co)
+    co.matrix_world = Matrix(np.vstack([np.column_stack([r, u, -f, c + d * D]), [0, 0, 0, 1]]).tolist()); sc.camera = co
+    def area(dirv, dist, sz, power, col):
+        l = bpy.data.lights.new('a', 'AREA'); l.size = sz * R_; l.energy = power * R_ * R_; l.color = col; o = bpy.data.objects.new('a', l); p = c + (r * dirv[0] + u * dirv[1] + d * dirv[2]) * dist * R_; o.location = p.tolist(); o.rotation_euler = Vector((c - p).tolist()).to_track_quat('-Z', 'Y').to_euler(); bpy.context.collection.objects.link(o); o['nofit'] = 1
+    area((-.75, .95, .75), 3.2, 1.3, 260 * key, (1, .86, .68)); area((1.2, .55, -.9), 3.0, 1.6, 420, (.50, .74, 1)); area((-1.25, .2, -.95), 3.0, 1.2, 260, (.62, .80, 1)); area((.9, -.35, 1.2), 3.6, 2.6, 46, (.72, .84, 1)); area((.0, 1.5, -.1), 3.0, 1.8, 90, (1, .95, .9))
+    w = sc.world; w.use_nodes = True; t = w.node_tree; t.nodes.clear(); tc = t.nodes.new('ShaderNodeTexCoord'); sp = t.nodes.new('ShaderNodeSeparateXYZ'); t.links.new(tc.outputs['Generated'], sp.inputs[0]); mr = t.nodes.new('ShaderNodeValToRGB'); mr.color_ramp.elements[0].position = .30; mr.color_ramp.elements[0].color = (.035, .05, .085, 1); mr.color_ramp.elements[1].position = .85; mr.color_ramp.elements[1].color = (.42, .60, .95, 1)
+    ma = t.nodes.new('ShaderNodeMapRange'); ma.inputs[1].default_value = -1; ma.inputs[2].default_value = 1; t.links.new(sp.outputs[2], ma.inputs[0]); t.links.new(ma.outputs[0], mr.inputs[0]); bg = t.nodes.new('ShaderNodeBackground'); bg.inputs[1].default_value = .55; t.links.new(mr.outputs[0], bg.inputs[0]); o = t.nodes.new('ShaderNodeOutputWorld'); t.links.new(bg.outputs[0], o.inputs[0])
+    if shadow:
+        bpy.ops.mesh.primitive_plane_add(size=30, location=(0, 0, floor_y)); g_ = bpy.context.active_object; g_.is_shadow_catcher = True; g_['nofit'] = 1
+    sc.render.resolution_x, sc.render.resolution_y = size[0] * ss, size[1] * ss; sc.render.filepath = path; bpy.ops.render.render(write_still=True); return path

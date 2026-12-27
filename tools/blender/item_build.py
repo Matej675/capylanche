@@ -235,9 +235,20 @@ ALL = dict(rpg=rpg, grenade=grenade, boosters=boosters, harpoon=harpoon, yuzu=yu
 SPEC = dict(rpg=(1024, 900), grenade=(512, 420), boosters=(512, 420), harpoon=(1024, 900), yuzu=(256, 160), mate=(512, 420), horn=(512, 360), hotspring=(1024, 700))
 CAM = dict(rpg=((1.7, .75, 1.55), (0, .0, .12)), grenade=((.55, .52, -.75), (0, .17, 0)), boosters=((1.0, .6, -1.1), (0, 0, 0)), harpoon=((1.7, .5, 1.3), (0, -.04, .0)), yuzu=((.6, .45, .8), (0, .03, 0)), mate=((.45, .62, .85), (.02, .24, 0)), horn=((.5, .55, 1.7), (0, .05, 0)), hotspring=((2.6, 2.6, 3.6), (0, 0, 0)))
 
+def crate():
+    """Ice block: a bevelled cube with fracture facets split off its edges. Geometry only, the shader does the rest."""
+    reset(); H = .65; bm = bmesh.new(); bmesh.ops.create_cube(bm, size=2 * H); rs = np.random.RandomState(11)
+    for i in range(15):
+        e = rs.choice([-1, 1], 3).astype(float); e[rs.randint(3)] = rs.uniform(-.75, .75) if i > 3 else rs.choice([-1, 1]); n = nrm(np.where(np.abs(e) >= 1, e, 0) + rs.randn(3) * .20); c = e * H; d = float(np.dot(c, n)) - rs.uniform(.035, .10 if i > 3 else .13)
+        bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=n * d, plane_no=n, clear_outer=True); b = [q for q in bm.edges if q.is_boundary]; bmesh.ops.contextual_create(bm, geom=b)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:]); bmesh.ops.bevel(bm, geom=[q for q in bm.edges], offset=.030, segments=1, profile=.6, affect='EDGES', clamp_overlap=True)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=.004); me = bpy.data.meshes.new('crate'); bm.to_mesh(me); bm.free(); o = bpy.data.objects.new('crate_LOD0', me); bpy.context.collection.objects.link(o)
+    me.polygons.foreach_set('use_smooth', [True] * len(me.polygons)); w = o.modifiers.new('w', 'WEIGHTED_NORMAL'); w.keep_sharp = False; w.weight = 90; sel(o); bpy.ops.object.modifier_apply(modifier='w'); print('crate tris', tris(o)); export([o], OUT + '/crate.glb')
+
 if __name__ == '__main__':
     a = sys.argv[1:]; ids = list(ALL) if not a or a[0] == 'all' else a[0].split(','); spp = int(a[a.index('--spp') + 1]) if '--spp' in a else 2
-    for i in ids:
+    for i in ids + (['crate'] if a and a[0] == 'all' else []):
+        if i == 'crate': crate(); continue
         reset(); RNG.seed(sum(map(ord, i))); M = ALL[i]()
         if '--preview' in a: build(M, draft=True, ground=i in ('hotspring',)); c, t = CAM[i]; preview(SCRATCH + f'/shots/i_{i}.png', c, t, 60, res=(720, 480), spp=16)
         else: r, l1 = SPEC[i]; build(M, res=r, spp=spp, ss=int(a[a.index('--ss') + 1]) if '--ss' in a else 2, out=f'{OUT}/{i}.glb', lod1=l1, ao_scale=.55 if i != 'hotspring' else 1.2, ground=i in ('hotspring',))

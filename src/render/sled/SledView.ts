@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { SLEDS, type SledId } from '../../shared/roster';
+import { loadGltf } from '../items/gltfCache';
 import { createHotWater, tickHotWater, type HotWaterMaterial } from '../items/hotWater';
 import type { SledPose } from './types';
 
@@ -32,16 +32,16 @@ const FEEL: Record<SledId, { k: number; c: number; squash: number; steer: number
 
 /**
  * Loads all six sleds plus the strap-on booster. `base` is `import.meta.env.BASE_URL`.
- * Pass your own `loader` when it has KTX2/meshopt support attached.
+ * Call `setItemLoader` (items/gltfCache) first if the files need a loader with KTX2/meshopt support.
  */
-export async function loadSleds(base: string, onProgress?: (done: number, total: number) => void, loader = new GLTFLoader()): Promise<SledAssets> {
+export async function loadSleds(base: string, onProgress?: (done: number, total: number) => void): Promise<SledAssets> {
   const total = SLEDS.length + 1; let done = 0;
   const step = <T,>(v: T): T => { onProgress?.(++done, total); return v; };
   const water = createHotWater(base, { radius: 0.58, depth: 0.42, deep: 0x04564c, shallow: 0x3fd0b0, foam: 0.75, scale: 1.0 });
   const ember = createEmber();
   const [boost, ...gltfs] = await Promise.all([
-    loader.loadAsync(`${base}models/items/boosters.glb`).then(step),
-    ...SLEDS.map(s => loader.loadAsync(`${base}models/sleds/${s.id}.glb`).then(step)),
+    loadGltf(`${base}models/items/boosters.glb`).then(step),
+    ...SLEDS.map(s => loadGltf(`${base}models/sleds/${s.id}.glb`).then(step)),
   ]);
   const models = {} as Record<SledId, SledModel>;
   SLEDS.forEach((s, i) => { models[s.id] = readSled(s.id, gltfs[i].scene, water, ember); });

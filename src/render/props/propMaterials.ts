@@ -219,6 +219,16 @@ diffuseColor.rgb = mix(iC * pTint * vPI.rgb, uSnowTint * mix(vec3(1.), pTint, .4
 const ICE_NORMAL = /* glsl */`
 { vec3 n0 = texture(uSolidN, vec3(iq.xy * 1.7 + iq.zy * .6, 1.)).xyz * 2. - 1.; normal = normalize(normal + (viewMatrix * vec4(n0.x, n0.y, -n0.x, 0.)).xyz * mix(.22, .05, pSnow)); }`;
 
+const WATER_MAP = /* glsl */`
+propFade(vPI.w);
+vec3 pTint = vPC.rgb * vPC.rgb * 2.; vec2 wp = vPW.xz;
+// Two drifting layers of the snow normal map make lazy ripples; milky mineral water stays bright.
+vec2 w0 = texture(uSolidN, vec3(wp * .23 + vec2(uTime * .021, uTime * .013), 0.)).xy - .5, w1 = texture(uSolidN, vec3(wp * .41 - vec2(uTime * .017, uTime * .026), 0.)).xy - .5;
+float wr = length(w0 + w1); vec3 wC = mix(vec3(.10, .46, .50), vec3(.36, .74, .74), smoothstep(.0, .22, wr) * .5 + .25) * pTint;
+diffuseColor.rgb = wC;
+`;
+const WATER_NORMAL = /* glsl */`{ vec2 r = (w0 + w1) * .55; normal = normalize(normal + (viewMatrix * vec4(r.x, 0., r.y, 0.)).xyz); }`;
+
 export interface PatchOpts { key: MatKey; inst: boolean; bake?: 0 | 1 | 2 | 3 }
 
 const cache = new Map<string, THREE.Material>();
@@ -278,6 +288,7 @@ const FRAG: Partial<Record<MatKey, { pars: string; map: string; normal: string; 
     map: ROCK_MAP, normal: ROCK_NORMAL, rough: 'float roughnessFactor = mix(clamp(pM.z, .55, 1.), .82, pSnow);',
   },
   foliage: { pars: 'uniform sampler2D uFoliageD, uFoliageN;', map: FOLIAGE_MAP, normal: FOLIAGE_NORMAL, rough: 'float roughnessFactor = mix(.78, .84, pSnow);' },
+  water: { pars: 'uniform sampler2DArray uSolidD, uSolidN;', map: WATER_MAP, normal: WATER_NORMAL, rough: 'float roughnessFactor = .06;', emissive: 'totalEmissiveRadiance += wC * mix(.04, .35, uNight);' },
   impostor: { pars: 'uniform sampler2D uImpD, uImpN; uniform vec2 uImpSize; varying vec2 vPUv1; flat varying vec3 vPYaw; varying float vPMix;', map: IMPOSTOR_MAP, normal: IMPOSTOR_NORMAL, rough: 'float roughnessFactor = .85;' },
   ice: {
     pars: 'uniform sampler2DArray uSolidD, uSolidN; varying vec3 vPObj; varying vec3 vPObjN; flat varying vec2 vPYw;', map: ICE_MAP, normal: ICE_NORMAL, rough: 'float roughnessFactor = mix(.10 + .25 * c0.a, .82, pSnow);',

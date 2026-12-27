@@ -168,5 +168,261 @@
 {
 "ice": 180
 }
+],
+"cabin_a": [
+{
+"solid": 6750,
+"ice": 1020
+},
+{
+"solid": 1410,
+"ice": 288
+}
+],
+"cabin_b": [
+{
+"solid": 9768,
+"ice": 1260
+},
+{
+"solid": 1836,
+"ice": 324
+}
+],
+"chalet": [
+{
+"solid": 17746,
+"ice": 1860
+},
+{
+"solid": 3462,
+"ice": 504
+}
+],
+"church": [
+{
+"solid": 10754,
+"ice": 1800
+},
+{
+"solid": 2156,
+"ice": 504
+}
+],
+"lantern_post": [
+{
+"solid": 868
+},
+{
+"solid": 365
+}
+],
+"string_lights": [
+{
+"solid": 1077
+},
+{
+"solid": 152
+}
+],
+"hay_bale": [
+{
+"solid": 1014
+},
+{
+"solid": 206
+}
+],
+"hot_spring_pool": [
+{
+"solid": 6786,
+"water": 220
+},
+{
+"solid": 2230,
+"water": 122
+}
+],
+"grandstand": [
+{
+"solid": 2112
+},
+{
+"solid": 1110
+}
+],
+"podium": [
+{
+"solid": 3352,
+"ice": 132
+},
+{
+"solid": 2596,
+"ice": 132
+}
+],
+"flag_a": [
+{
+"solid": 292
+},
+{
+"solid": 144
+}
+],
+"prayer_flags": [
+{
+"solid": 432
+},
+{
+"solid": 148
+}
+],
+"banner_arch_start": [
+{
+"solid": 17260,
+"ice": 2520
+},
+{
+"solid": 6100,
+"ice": 648
+}
+],
+"banner_arch_finish": [
+{
+"solid": 17702,
+"ice": 2520
+},
+{
+"solid": 6396,
+"ice": 648
+}
+],
+"fence": [
+{
+"solid": 1036
+},
+{
+"solid": 316
+}
+],
+"net_fence": [
+{
+"solid": 448,
+"foliage": 64
+},
+{
+"solid": 72,
+"foliage": 32
+}
+],
+"sign_arrow_left": [
+{
+"solid": 584
+},
+{
+"solid": 361
+}
+],
+"sign_arrow_right": [
+{
+"solid": 584
+},
+{
+"solid": 361
+}
+],
+"sign_jump": [
+{
+"solid": 467
+},
+{
+"solid": 160
+}
+],
+"sign_ice": [
+{
+"solid": 834
+},
+{
+"solid": 507
+}
+],
+"sign_mine": [
+{
+"solid": 831
+},
+{
+"solid": 504
+}
+],
+"sign_lift": [
+{
+"solid": 726
+},
+{
+"solid": 399
+}
+],
+"sign_bridge": [
+{
+"solid": 494
+},
+{
+"solid": 187
+}
+],
+"sign_lake": [
+{
+"solid": 901
+},
+{
+"solid": 574
+}
+],
+"lift_tower": [
+{
+"solid": 2864
+},
+{
+"solid": 945
+}
+],
+"lift_chair": [
+{
+"solid": 812
+},
+{
+"solid": 480
+}
+],
+"lift_station": [
+{
+"solid": 5156,
+"ice": 1620
+},
+{
+"solid": 2092,
+"ice": 432
+}
+],
+"bridge_plank_section": [
+{
+"solid": 2008,
+"ice": 480
+},
+{
+"solid": 576,
+"ice": 144
+}
+],
+"bridge_broken_end": [
+{
+"solid": 1940,
+"ice": 420
+},
+{
+"solid": 872,
+"ice": 126
+}
 ]
 }

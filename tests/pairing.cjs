@@ -40,29 +40,29 @@ k.run('pairing', 170000, async (kit, peer) => {
   for (let i = 0; i < 40; i++) await f.tap(1, L.big.x, L.big.y, 5);
   await sleep(300);
   check('40 rapid drift presses arrive exactly once each', await count('drift') === 40, await count('drift'));
-  const net = await phone.context().newCDPSession(phone);
-  await net.send('Network.enable');
-  const lossy = o => net.send('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1, ...o });
   await clear();
-  await lossy({ packetLoss: 30 });
+  Object.assign(peer.net, { loss: 0.3, delay: 5, jitter: 40, seen: 0, lost: 0 });
   for (let i = 0; i < 40; i++) { await f.tap(1, L.big.x, L.big.y, 15); await sleep(15); }
-  await lossy({ packetLoss: 0 });
   await until('all presses in', async () => await count('drift') >= 40, 6000).catch(() => {});
   await sleep(400);
-  check('40 presses with 30% packet loss arrive exactly once each', await count('drift') === 40, await count('drift'));
+  check('40 presses with 30% packet loss and jitter arrive exactly once each', await count('drift') === 40 && peer.net.lost > 50, `${await count('drift')}, ${peer.net.lost} of ${peer.net.seen} packets lost`);
+  const flaps = await mark();
+  await sleep(4000);
+  check('jitter and loss alone never count as a lost phone', flaps >= 0 && await host.evaluate(() => window.states.length) === 0);
+  Object.assign(peer.net, { loss: 0, delay: 0, jitter: 0 });
   await until('link healthy again', async () => await hostState(host) === 'connected');
 
   // ---- Wi-Fi blip: everything is dropped, then comes back
   await f.down(1, L.stick.x + 100, L.stick.y);
   await until('steering right', async () => (await input(host)).x > 0.9);
   let from = await mark();
-  await lossy({ offline: true, packetLoss: 100 });
+  peer.wifi(false);
   let ms = await lostAfter(from);
   check('silent phone is reported within 1 s', ms < 1000, `${ms.toFixed(0)} ms`);
   const dead = await input(host);
   check('input is neutral while lost', dead.x === 0 && !dead.driftHeld && !dead.brakeHeld);
   await sleep(1500);
-  await lossy({ packetLoss: 0 });
+  peer.wifi(true);
   t = Date.now();
   await until('back after blip', async () => await hostState(host) === 'connected', 15000);
   check('comes back by itself after a 2 s blip', true, `${Date.now() - t} ms`);
@@ -71,12 +71,12 @@ k.run('pairing', 170000, async (kit, peer) => {
   await f.up(1);
 
   // ---- long outage: the old connection is dead, a new one must be made
-  await lossy({ offline: true, packetLoss: 100 });
+  peer.wifi(false);
   await until('lost', async () => await hostState(host) === 'lost', 4000);
   await until('phone says so', async () => await view(phone) === 'reconnecting', 12000);
   check('phone shows Reconnecting', true);
   await sleep(6000);
-  await lossy({ packetLoss: 0 });
+  peer.wifi(true);
   kit.noise.length = 0;            // the browser itself logs sockets that fail while offline
   t = Date.now();
   await until('back after a long outage', async () => await hostState(host) === 'connected', 20000);

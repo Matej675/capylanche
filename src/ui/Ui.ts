@@ -10,6 +10,7 @@
 import './css/base.css';
 import './css/screens.css';
 import './css/hud.css';
+import './css/skin.css';
 import type { AudioEngine, SfxName } from '../audio/AudioEngine';
 import type { HostLink, LinkState } from '../net/HostLink';
 import type { Button } from '../shared/protocol';
@@ -76,11 +77,12 @@ export class Ui implements UiApi {
   constructor(d: UiDeps) {
     this.root = d.root; this.link = d.link; this.audio = d.audio; this.game = d.game;
     this.stages = new Stages(d.stage);
+    this.stages.onLive = live => this.root.classList.toggle('noscene', !live && this.phase === 'menu');
     this.root.classList.add('capy-ui');
     this.hudView = new Hud(this);
     this.tutorial = new TutorialCard(this);
     this.confetti = new Confetti();
-    this.root.append(this.hudView.el, this.tutorial.el, this.layer, this.over, this.ring, this.confetti.el, this.wipe);
+    this.root.append(h('div', 'backdrop'), this.hudView.el, this.tutorial.el, this.layer, this.over, this.ring, this.confetti.el, this.wipe);
     this.applyAccent();
     onSettings(s => {
       this.audio.setVolumes({ music: s.music, sfx: s.effects, voice: s.voices });
@@ -250,6 +252,14 @@ export class Ui implements UiApi {
       this.music('menu');
       next();
     });
+  }
+
+  /** From the results: the race still renders in the background until now. */
+  leaveRaceTo(next: () => void): void {
+    this.phase = 'menu';
+    if (this.game.racing) this.game.quitRace();
+    this.audio.stopWorld();
+    next();
   }
 
   restartRace(): void {

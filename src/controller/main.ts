@@ -4,6 +4,7 @@ import { CODE_ALPHABET, CODE_LENGTH, DEFAULT_STATE, isCode, normaliseCode, type 
 import { PhoneLink } from '../net/PhoneLink';
 import { load } from './art';
 import { canVibrate, installGuards, onGesture, vibrate } from './device';
+import { computeLayout } from './layout';
 import { Pad } from './pad';
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
@@ -174,7 +175,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) pad.r
 addEventListener('hashchange', () => { const c = normaliseCode(location.hash.slice(1)); if (isCode(c) && c !== link.code) connect(c); });
 
 installGuards();
-void document.fonts?.load('20px Lilita');
+void document.fonts?.load('20px "Capy Display"');
 void load('controller/stick_base.webp');
 
 const fromUrl = normaliseCode(location.hash.slice(1));
@@ -189,4 +190,4 @@ if (isCode(fromUrl)) {
 }
 
 // Only for the automated tests, which always run with their own pairing server.
-if (new URLSearchParams(location.search).has('peer')) Object.assign(window, { __pad: pad, __link: link });
+if (new URLSearchParams(location.search).has('peer')) Object.assign(window, { __pad: pad, __link: link, __computeLayout: computeLayout });

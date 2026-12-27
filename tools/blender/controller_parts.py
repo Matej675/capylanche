@@ -40,9 +40,9 @@ def icon_brake(d, to, k):
     """Stop sign with a mitten, palm out."""
     t = math.pi / 8
     poly(d, to, k, [(0.80 * math.cos(t + i * math.pi / 4), 0.80 * math.sin(t + i * math.pi / 4)) for i in range(8)], 0.05)
-    body = [(-0.27, -0.46), (-0.27, 0.22)] + arc_pts(-0.01, 0.22, 0.26, 180, 0, 40) + [(0.25, -0.46)]
+    body = [(-0.33, -0.50), (-0.33, 0.24)] + arc_pts(-0.04, 0.24, 0.29, 180, 0, 40) + [(0.25, -0.50)]
     d.polygon([to(q) for q in body], fill=0)
-    p = [to((0.17, -0.20)), to((0.42, 0.04))]
+    p = [to((0.17, -0.20)), to((0.44, 0.07))]
     d.line(p, fill=0, width=int(0.23 * k))
     for x, y in p: d.ellipse((x - 0.115 * k, y - 0.115 * k, x + 0.115 * k, y + 0.115 * k), fill=0)
 
@@ -118,7 +118,7 @@ def button(name, px, icon=None, down=False, icon_size=0.5, collar=0.20, window=F
     if window:                                            # recessed pane that will hold the item picture
         dw = cap_r * 0.80 - R
         zc = zc - 0.10 * smooth(-0.03, 0.05, dw)
-        dk = 0.62 * smooth(-0.02, 0.10, dw)
+        dk = 0.80 * smooth(-0.02, 0.10, dw)
         frost = frost * smooth(0.06, -0.04, dw)
     if icon:
         fn = ICONS[icon]
@@ -132,7 +132,7 @@ def button(name, px, icon=None, down=False, icon_size=0.5, collar=0.20, window=F
         dk = np.maximum(dk, recess * 0.94)
         frost = frost * (1 - recess)
         mesh('icon', g, zi, di > -0.012, enamel())
-    mesh('cap', g, zc, dc > 0, ice(seed=seed * 1.37), frost=frost, dark=dk)
+    mesh('cap', g, zc, dc > 0, ice(seed=seed * 1.37, cracks=0.35 if window else 1.0), frost=frost, dark=dk)
 
     # Snow on the top edge; when pressed, half of it has been shaken off.
     if down: m = snow_arc(g, 1.0 - collar * 0.55, 1.0 + 0.085 * snow_fat, 66, 124, seed + 31, 15)

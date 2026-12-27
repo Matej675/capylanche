@@ -82,7 +82,7 @@ function bend(src: THREE.BufferGeometry, id: CapyId, isBody: boolean): THREE.Buf
 }
 
 async function texture(loader: THREE.TextureLoader, url: string, srgb: boolean, repeat = false): Promise<THREE.Texture> {
-  const t = await loader.loadAsync(url); t.flipY = false; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = 4;
+  const t = await loader.loadAsync(url).catch(() => { console.warn('capybara texture missing: ' + url); return new THREE.Texture(); }); t.flipY = false; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = 4;
   if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
   return t;
 }

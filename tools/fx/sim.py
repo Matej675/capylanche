@@ -11,7 +11,7 @@ import numpy as np
 import scipy.fft as sf
 from numba import njit, prange, set_num_threads
 
-set_num_threads(3)
+set_num_threads(2)
 F = np.float32
 
 
@@ -92,13 +92,24 @@ def vorticity(u, v, w, eps):
                 u[i, j, k] += eps * (gy * oz[i, j, k] - gz * oy[i, j, k]); v[i, j, k] += eps * (gz * ox[i, j, k] - gx * oz[i, j, k]); w[i, j, k] += eps * (gx * oy[i, j, k] - gy * ox[i, j, k])
 
 
+@njit(parallel=True, fastmath=True, cache=True)
+def smooth(q, a, out):
+    """Removes the odd-even pattern that central differences cannot see."""
+    n0, n1, n2 = q.shape
+    for i in prange(n0):
+        for j in range(n1):
+            for k in range(n2):
+                if i == 0 or j == 0 or k == 0 or i == n0 - 1 or j == n1 - 1 or k == n2 - 1: out[i, j, k] = q[i, j, k] * .9
+                else: out[i, j, k] = q[i, j, k] * (1 - a) + a / 6 * (q[i - 1, j, k] + q[i + 1, j, k] + q[i, j - 1, k] + q[i, j + 1, k] + q[i, j, k - 1] + q[i, j, k + 1])
+
+
 def noise3(n, beta, rng, lo=0):
     """Gaussian random field with a power-law spectrum."""
     k = np.fft.fftfreq(n) * n; kz = np.fft.rfftfreq(n) * n
     kk = np.sqrt(k[:, None, None] ** 2 + k[None, :, None] ** 2 + kz[None, None, :] ** 2); kk[0, 0, 0] = 1
     a = kk ** (-beta / 2); a[kk < lo] = 0; a[0, 0, 0] = 0
-    f = sf.rfftn(rng.standard_normal((n, n, n)).astype(F), workers=3) * a
-    q = sf.irfftn(f, s=(n, n, n), workers=3).astype(F)
+    f = sf.rfftn(rng.standard_normal((n, n, n)).astype(F), workers=2) * a
+    q = sf.irfftn(f, s=(n, n, n), workers=2).astype(F)
     return q / q.std()
 
 
@@ -168,9 +179,9 @@ def run(kind, outdir, n):
     X, Y, Z = np.meshgrid(ax, ax, ax, indexing='ij'); X = X.astype(F); Y = Y.astype(F); Z = Z.astype(F)
     R = np.sqrt(X * X + Y * Y + Z * Z)
     n1 = noise3(n, 3.4, rng, 2); n2 = noise3(n, 3.0, rng, 5)
-    cfg = {'smoke': dict(r=.15, burst=3.0, turb=1.1, buoy=.012, vort=.30, steps=110, first=6, sig=.42, half=.47, dens=1.0),
-           'snow': dict(r=.12, burst=4.2, turb=1.9, buoy=0, vort=.42, steps=84, first=5, sig=.34, half=.48, dens=1.0),
-           'billow': dict(r=.23, burst=2.0, turb=1.3, buoy=.02, vort=.34, steps=90, first=12, sig=.75, half=.46, dens=1.0)}[kind]
+    cfg = {'smoke': dict(r=.14, burst=3.2, turb=2.6, buoy=.02, vort=.16, steps=96, first=6, sig=.42, half=.47, dens=1.0),
+           'snow': dict(r=.12, burst=4.2, turb=3.2, buoy=0, vort=.22, steps=72, first=5, sig=.34, half=.48, dens=1.0),
+           'billow': dict(r=.21, burst=2.0, turb=2.2, buoy=.03, vort=.12, steps=80, first=10, sig=.75, half=.46, dens=1.0)}[kind]
     r = cfg['r']
     # many small overlapping blobs: gives lobes from the very first frame
     d = np.zeros((n, n, n), F)
@@ -186,12 +197,10 @@ def run(kind, outdir, n):
     s = np.sqrt((u * u + v * v + w * w).mean()); env = np.exp(-(R / (r * 1.7)) ** 2)
     u = (u / s * cfg['turb'] * env * scale).astype(F); v = (v / s * cfg['turb'] * env * scale).astype(F); w = (w / s * cfg['turb'] * env * scale).astype(F)
     # expansion of the burst comes from a divergence source, so it stays physically plausible
-    lam = 2 * np.cos(np.pi * np.arange(n) * 2 / n) - 2
     k1 = np.pi * np.arange(n) / n
     # eigenvalues of the wide central-difference laplacian used by divergence()/subgrad()
     e = -np.sin(k1) ** 2
-    E3 = (e[:, None, None] + e[None, :, None] + e[None, None, :]).astype(F); E3[np.abs(E3) < 1e-3] = -1e9
-    lap = (2 * np.cos(k1) - 2); L3 = (lap[:, None, None] + lap[None, :, None] + lap[None, None, :]).astype(F); L3[0, 0, 0] = -1e9
+    E3 = (e[:, None, None] + e[None, :, None] + e[None, None, :]).astype(F); E3[np.abs(E3) < 2e-3] = -1e9; E3 = np.minimum(E3, -0.0) - .06 * (np.sin(k1 / 2) ** 8)[:, None, None].astype(F) - .06 * (np.sin(k1 / 2) ** 8)[None, :, None].astype(F) - .06 * (np.sin(k1 / 2) ** 8)[None, None, :].astype(F)
     src = np.exp(-(R / r) ** 2).astype(F) * np.clip(1 + .8 * n1, 0, 3)
     frames = []; T = cfg['steps']; pick = np.linspace(cfg['first'], T, 16)
     pick = cfg['first'] + (T - cfg['first']) * (np.linspace(0, 1, 16) ** 1.25)
@@ -214,12 +223,12 @@ def run(kind, outdir, n):
         vorticity(u, v, w, cfg['vort'] * (.35 + .65 * np.exp(-it / 60)))
         divergence(u, v, w, div)
         rhs = div - (q * src).astype(F)
-        p = sf.idctn(sf.dctn(rhs, type=2, workers=3) / L3, type=2, workers=3).astype(F)
+        p = sf.idctn(sf.dctn(rhs, type=2, workers=2) / E3, type=2, workers=2).astype(F)
         subgrad(p, u, v, w)
         drag = np.float32(1 - (.012 if kind != 'snow' else .03)); 
         u2 = mac(u, u, v, w, 1.) * drag; v2 = mac(v, u, v, w, 1.) * drag; w2 = mac(w, u, v, w, 1.) * drag
         d = mac(d, u, v, w, 1.)
-        u, v, w = u2, v2, w2
+        smooth(u2, .10, u); smooth(v2, .10, v); smooth(w2, .10, w)
         d *= np.float32({'smoke': .992, 'snow': .985, 'billow': .998}[kind])
         if it % 20 == 0: print(kind, it, f'{time.time() - t0:.0f}s max|u|={np.abs(u).max():.2f} d={d.sum() / n**3:.4f}', flush=True)
     np.save(f'{outdir}/{kind}.npy', np.array(frames, np.float16))

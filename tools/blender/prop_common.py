@@ -231,7 +231,9 @@ def to_obj(P, F, name='m'):
 def eval_mesh(ob, remove=True):
     bpy = bpy_(); dg = bpy.context.evaluated_depsgraph_get(); e = ob.evaluated_get(dg); me = e.to_mesh(); me.calc_loop_triangles()
     P = np.zeros(len(me.vertices) * 3); me.vertices.foreach_get('co', P); F = np.zeros(len(me.loop_triangles) * 3, int); me.loop_triangles.foreach_get('vertices', F); e.to_mesh_clear()
-    if remove: m = ob.data; bpy.data.objects.remove(ob); bpy.data.meshes.remove(m) if m.users == 0 else None
+    if remove:
+        m = ob.data; bpy.data.objects.remove(ob)
+        if m.users == 0: (bpy.data.meshes if isinstance(m, bpy.types.Mesh) else bpy.data.curves).remove(m)
     return P.reshape(-1, 3), F.reshape(-1, 3)
 def decimate(P, F, target, sym=False):
     if len(F) <= target: return P, F

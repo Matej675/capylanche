@@ -12,7 +12,8 @@ let wantAwake = false;
 let guarded = false;
 
 export function vibrate(pattern: number | number[]): void {
-  if (!canVibrate) return;
+  // Chrome logs an error for every try before the first tap (for example right after a reload).
+  if (!canVibrate || navigator.userActivation?.hasBeenActive === false) return;
   try { navigator.vibrate(pattern); } catch { /* blocked until the first tap */ }
 }
 

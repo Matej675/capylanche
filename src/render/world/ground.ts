@@ -70,9 +70,9 @@ export function groundMaterial(tx: GroundTextures, look: GroundLook, sunDir: THR
           vec3 g = texture2D(tGroomed, vRoad.yx * vec2(0.115, 0.035)).xyz; float wear = 1.0 - smoothstep(0.15, 0.95, abs(vRoad.z));
           vec3 g2 = texture2D(tGroomed, vRoad.yx * vec2(0.31, 0.022) + 0.37).xyz;
           float cord = sin(vRoad.y * 6.2832 / 0.34) * 0.5 + 0.5; float cordW = near * (0.55 - 0.4 * wear) * smoothstep(0.2, 0.7, macro + 0.2);
-          vec2 tr = (g.xy - 0.5) * 1.5 + (g2.xy - 0.5) * 1.2 + vec2(cos(vRoad.y * 6.2832 / 0.34) * 0.32 * cordW, 0.0);
-          t = mix(t, t * 0.3 + tr, packed_);
-          vec3 road = mix(cShade * 0.93, cSnow, clamp(0.16 + g.z * 0.42 + g2.z * 0.34 + cord * cordW * 0.18, 0.0, 1.0)) * mix(1.0, 0.94, wear);
+          vec2 tr = (g.xy - 0.5) * 0.7 + (g2.xy - 0.5) * 0.55 + vec2(cos(vRoad.y * 6.2832 / 0.34) * 0.32 * cordW, 0.0);
+          t = mix(t, t * 0.6 + tr, packed_);
+          vec3 road = mix(cShade * 0.93, cSnow, clamp(0.12 + g.z * 0.28 + g2.z * 0.2 + h * 0.36 + cord * cordW * 0.16, 0.0, 1.0)) * mix(1.0, 0.94, wear);
           alb = mix(alb, road, packed_ * 0.9); rough = mix(rough, 0.62 - 0.16 * wear, packed_);
         }
         #endif
