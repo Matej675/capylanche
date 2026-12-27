@@ -203,16 +203,16 @@ export const CATCH_UP_DISTANCE = 50;
 /** The two rivals right behind a leading player: extra speed share, from which distance (m) on, and over how many metres it builds up. */
 export const CHASE = { help: 0.045, near: 9, over: 30 };
 
-/** Personal driving styles, multiplied with the difficulty values. */
-export const AI_STYLES: Record<string, { aggression: number; drift: number; routes: number; mistakes: number; line: number; items: number }> = {
-  balanced:  { aggression: 1.0, drift: 1.0, routes: 1.0, mistakes: 1.0, line: 0.0, items: 1.0 },
-  bully:     { aggression: 2.0, drift: 0.85, routes: 0.5, mistakes: 1.0, line: 0.1, items: 0.9 },
-  precise:   { aggression: 0.5, drift: 1.05, routes: 0.9, mistakes: 0.4, line: -0.05, items: 1.0 },
-  drifter:   { aggression: 0.8, drift: 1.3, routes: 0.8, mistakes: 1.2, line: 0.15, items: 1.0 },
-  daredevil: { aggression: 0.9, drift: 1.0, routes: 2.2, mistakes: 1.5, line: -0.15, items: 1.2 },
-  steady:    { aggression: 0.6, drift: 0.8, routes: 0.3, mistakes: 0.3, line: 0.05, items: 0.8 },
-  sniper:    { aggression: 1.3, drift: 1.0, routes: 0.8, mistakes: 0.8, line: 0.0, items: 1.6 },
-  chaotic:   { aggression: 1.4, drift: 1.1, routes: 1.5, mistakes: 1.8, line: 0.25, items: 1.8 },
+/** Personal driving styles (pace evens out what the habits cost, so every character can win), multiplied with the difficulty values. */
+export const AI_STYLES: Record<string, { aggression: number; drift: number; routes: number; mistakes: number; line: number; items: number; pace: number }> = {
+  balanced:  { aggression: 1.0, drift: 1.0, routes: 1.0, mistakes: 1.0, line: 0.0, items: 1.0, pace: 1.000 },
+  bully:     { aggression: 2.0, drift: 0.85, routes: 0.5, mistakes: 1.0, line: 0.1, items: 0.9, pace: 1.015 },
+  precise:   { aggression: 0.5, drift: 1.05, routes: 0.9, mistakes: 0.4, line: -0.05, items: 1.0, pace: 0.998 },
+  drifter:   { aggression: 0.8, drift: 1.3, routes: 0.8, mistakes: 1.2, line: 0.15, items: 1.0, pace: 1.000 },
+  daredevil: { aggression: 0.9, drift: 1.0, routes: 2.2, mistakes: 1.5, line: -0.15, items: 1.2, pace: 0.991 },
+  steady:    { aggression: 0.6, drift: 0.8, routes: 0.3, mistakes: 0.3, line: 0.05, items: 0.8, pace: 1.030 },
+  sniper:    { aggression: 1.3, drift: 1.0, routes: 0.8, mistakes: 0.8, line: 0.0, items: 1.6, pace: 1.004 },
+  chaotic:   { aggression: 1.4, drift: 1.1, routes: 1.5, mistakes: 1.8, line: 0.25, items: 1.8, pace: 0.994 },
 };
 
 /** Gentle steering help (on by default at Easy). */

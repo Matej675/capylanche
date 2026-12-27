@@ -267,7 +267,7 @@ export class Rival {
 
   /** Subtle help when far behind the player, subtle patience when far ahead. */
   pace(player: Sled | null): number {
-    let p = this.cfg.pace;
+    let p = this.cfg.pace * this.style.pace;
     if (player && !player.finished && this.race.time > 3) {
       // every rival likes its own place around the player, so there is always somebody to chase and somebody behind.
       // The places drift slowly, otherwise the order would never change

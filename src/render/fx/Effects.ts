@@ -474,7 +474,7 @@ export class Effects {
     // fast powder tongues along the ground in front
     const near = clamp01(1.6 - d / 110); n = this.count(44 * dens * near, dt); for (let i = 0; i < n; i++) { const p = points[at()]; P.tint(1, 1, 1, 0.9, rr(1.3, 2.6) * this.big); P.planeAt(p.x, p.y, p.z, 0, 1, 0); P.pa = vy / Math.max(sp, 1) * fx; P.pb = vy / Math.max(sp, 1) * fz; P.pc = p.y - P.pa * p.x - P.pb * p.z; P.spawn(PRE.haze, p.x + rs(w * 0.6) + fx * 1.5, p.y + 0.3, p.z + rs(w * 0.6) + fz * 1.5, vx * rr(1.05, 1.4), vy * 1.1 + rr(0.3, 3), vz * rr(1.05, 1.4)); }
     n = this.count(34 * dens * near, dt); for (let i = 0; i < n; i++) { const p = points[at()]; P.tint(1, 1, 1, 1, 2.0); P.spawn(PRE.grains, p.x + rs(w * 0.6), p.y + 0.5 + rnd() * 2, p.z + rs(w * 0.6), vx * rr(1.05, 1.45), vy + rr(2, 8), vz * rr(1.05, 1.45)); }
-    if (near > 0) { n = this.count(34 * dens * near, dt); for (let i = 0; i < n; i++) { const p = points[at()], s = mixN(0.12, 0.6, rnd() ** 2.6); this.chunks.add(CHUNK.snow, p.x + rs(w * 0.6) + fx, p.y + 0.5, p.z + rs(w * 0.6) + fz, vx * rr(1.05, 1.35), vy + rr(2, 7), vz * rr(1.05, 1.35), s, s * rr(0.7, 1.1), s, rr(0.7, 1.4), 0.88, 0.92, 0.98, 0, P.pa, P.pb, P.pc); } }
+    if (near > 0) { n = this.count(52 * dens * near, dt); for (let i = 0; i < n; i++) { const p = points[at()], s = mixN(0.14, 1.15, rnd() ** 2.4); this.chunks.add(CHUNK.snow, p.x + rs(w * 0.6) + fx, p.y + 0.5, p.z + rs(w * 0.6) + fz, vx * rr(1.05, 1.35), vy + rr(2, 7), vz * rr(1.05, 1.35), s, s * rr(0.7, 1.1), s, rr(0.7, 1.4), 0.88, 0.92, 0.98, 0, P.pa, P.pb, P.pc); } }
     P.tint();
   }
 

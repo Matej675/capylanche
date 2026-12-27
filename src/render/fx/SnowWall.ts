@@ -74,7 +74,7 @@ void main() {
 #endif
   float d = clamp(dot(n, uSunDir) * 0.55 + 0.45, 0.0, 1.0), h = clamp(vQ.y, 0.0, 1.0);
   // creases and the foot are darker, the crest is bright
-  float ao = mix(0.78, 1.0, smoothstep(0.30, 0.84, vQ.x)) * mix(0.92, 1.02, smoothstep(0.2, 0.85, g)) * mix(0.66, 0.98, smoothstep(0.0, 0.85, h));
+  float ao = mix(0.92, 1.0, smoothstep(0.30, 0.84, vQ.x)) * mix(0.97, 1.02, smoothstep(0.2, 0.85, g)) * mix(0.84, 1.04, smoothstep(0.0, 0.85, h));   // hardly any contrast: where it shows between the clouds it must not look like a hole
   vec3 alb = mix(vec3(0.80, 0.86, 0.94), vec3(0.97, 0.98, 1.0), smoothstep(0.25, 0.9, ao));
   float thin = pow(1.0 - rim, 2.0) * max(dot(-v, uSunDir), 0.0);
   vec3 col = alb * (uSun * (0.16 + d * d * 0.95 + thin * 0.4 * smoothstep(0.5, 1.0, h)) + uAmb * (0.98 + 0.22 * n.y)) * ao;

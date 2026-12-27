@@ -139,16 +139,19 @@ function placeNode(p: PannerNode, x: number, y: number, z: number) {
   else p.setPosition(x, y, z);
 }
 
+/** The second take of a loop runs a little slower than the first: a few seconds of sound then need minutes to come round to the same mix. */
+const TWIN = { rate: 0.87, a: 0.8, b: 0.6 };
 /** A looping source with its own gain, pitch and filter, started and stopped by need. */
 class Layer {
-  private src: AudioBufferSourceNode | null = null;
+  private src: AudioBufferSourceNode | null = null; private two: AudioBufferSourceNode | null = null; private ga: GainNode | null = null; private gb: GainNode | null = null;
   private g: GainNode;
   private lp: BiquadFilterNode;
   private vol = 0; private rt = 1; private hz = HZ_OPEN;
   private quietSince = 0;
 
-  constructor(private e: AudioEngine, private ctx: AnyCtx, public name: LoopName | null, dest: AudioNode) {
+  constructor(private e: AudioEngine, private ctx: AnyCtx, public name: LoopName | null, dest: AudioNode, twin = false) {
     this.g = ctx.createGain(); this.g.gain.value = 0;
+    if (twin) { this.ga = ctx.createGain(); this.gb = ctx.createGain(); this.ga.gain.value = TWIN.a; this.gb.gain.value = TWIN.b; this.ga.connect(this.g); this.gb.connect(this.g); }
     this.lp = ctx.createBiquadFilter(); this.lp.type = 'lowpass'; this.lp.frequency.value = HZ_OPEN; this.lp.Q.value = 0.4;
     this.g.connect(this.lp); this.lp.connect(dest);
   }
@@ -165,14 +168,13 @@ class Layer {
     if (vol > 0 && !this.src) {
       const buf = this.name ? this.e._loopBuffer(this.name) : null;
       if (!buf) return;
-      const s = this.ctx.createBufferSource();
-      s.buffer = buf; s.loop = true; s.playbackRate.value = rate;
       // The files carry 50 ms of overlap on both sides, so the codec's edges never reach the loop point.
-      const len = Math.max(0.1, buf.duration - 2 * LOOP_PAD);
-      s.loopStart = LOOP_PAD; s.loopEnd = LOOP_PAD + len;
-      s.connect(this.g);
+      const len = Math.max(0.1, buf.duration - 2 * LOOP_PAD), at = Math.random();
+      const run = (r: number, to: AudioNode, from: number): AudioBufferSourceNode => {
+        const s = this.ctx.createBufferSource(); s.buffer = buf; s.loop = true; s.playbackRate.value = r; s.loopStart = LOOP_PAD; s.loopEnd = LOOP_PAD + len; s.connect(to); s.start(now, LOOP_PAD + (from % 1) * len); return s;
+      };
       // A random start keeps eight sleds on the same snow from sounding like one.
-      s.start(now, LOOP_PAD + Math.random() * len);
+      const s = run(rate, this.ga ?? this.g, at); if (this.gb) this.two = run(rate * TWIN.rate, this.gb, at + 0.43);
       this.src = s; this.rt = rate; this.vol = 0; this.g.gain.cancelScheduledValues(0); this.g.gain.setValueAtTime(0, now);
       this.hz = hz; this.lp.frequency.cancelScheduledValues(0); this.lp.frequency.setValueAtTime(hz, now);
     }
@@ -180,7 +182,7 @@ class Layer {
     if (Math.abs(vol - this.vol) > 0.008 || (vol === 0 && this.vol !== 0)) { this.vol = vol; this.g.gain.setTargetAtTime(gain, now, tau); }
     if (vol > 0) {
       this.quietSince = 0;
-      if (Math.abs(rate - this.rt) > 0.006) { this.rt = rate; this.src!.playbackRate.setTargetAtTime(rate, now, tau); }
+      if (Math.abs(rate - this.rt) > 0.006) { this.rt = rate; this.src!.playbackRate.setTargetAtTime(rate, now, tau); this.two?.playbackRate.setTargetAtTime(rate * TWIN.rate, now, tau); }
       if (Math.abs(hz - this.hz) > this.hz * 0.03) { this.hz = hz; this.lp.frequency.setTargetAtTime(clamp(hz, 60, HZ_OPEN), now, tau); }
     } else if (this.quietSince === 0) this.quietSince = now;
     else if (now - this.quietSince > 0.6) this.kill();
@@ -190,14 +192,14 @@ class Layer {
     if (!this.src) return;
     const now = this.ctx.currentTime;
     this.g.gain.setTargetAtTime(0, now, 0.02);
-    try { this.src.stop(now + 0.12); } catch { /* fine */ }
-    this.src = null; this.vol = 0; this.quietSince = 0;
+    try { this.src.stop(now + 0.12); this.two?.stop(now + 0.12); } catch { /* fine */ }
+    this.src = this.two = null; this.vol = 0; this.quietSince = 0;
   }
 
   dispose() {
     this.kill();
-    const g = this.g, lp = this.lp;
-    setTimeout(() => { try { g.disconnect(); lp.disconnect(); } catch { /* fine */ } }, 250);
+    const g = this.g, lp = this.lp, { ga, gb } = this;
+    setTimeout(() => { try { ga?.disconnect(); gb?.disconnect(); g.disconnect(); lp.disconnect(); } catch { /* fine */ } }, 250);
   }
 }
 
@@ -300,11 +302,11 @@ export class SledSound {
       this.out.gain.value = 0.75;
     } else { this.out.connect(dest); this.out.gain.value = 1; }
     const o = this.out;
-    const mk = (n: LoopName | null) => new Layer(this.e, ctx, n, o);
-    this.a = mk(null); this.b = mk(null);
-    this.body = mk(SLED_LOOP[this.sledId] ?? 'sledClassic');
-    this.skid = mk('drift'); this.stopper = mk('brake'); this.charge = mk('charge'); this.jet = mk('boost'); this.rockets = mk('boosters');
-    if (this.isPlayer) this.wind = mk('wind');
+    const mk = (n: LoopName | null, twin = false) => new Layer(this.e, ctx, n, o, twin && this.isPlayer);   // only what you hear all the time
+    this.a = mk(null, true); this.b = mk(null, true);
+    this.body = mk(SLED_LOOP[this.sledId] ?? 'sledClassic', true);
+    this.skid = mk('drift', true); this.stopper = mk('brake'); this.charge = mk('charge'); this.jet = mk('boost'); this.rockets = mk('boosters');
+    if (this.isPlayer) this.wind = mk('wind', true);
     this.ready = true;
     this.last = ctx.currentTime;
   }
