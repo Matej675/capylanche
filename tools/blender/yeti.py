@@ -130,7 +130,7 @@ for x in (-1, 1):
 EYE = hp(.135, .028, .315); ER = .064 * HS
 def lid(x, up):
     c = A(x * EYE[0], EYE[1], EYE[2]); sph = ell(c, [ER * 1.17] * 3); n = A(x * -.20, 1, .10 if up else -.05); n /= np.linalg.norm(n)
-    return lambda p: smax(sph(p), (-(p - c) @ n + ER * .16) if up else ((p - c) @ n + ER * .52), .010)
+    return lambda p: smax(sph(p), (-(p - c) @ n + ER * .10) if up else ((p - c) @ n + ER * .52), .010)
 for x in (-1, 1):
     head.add(lid(x, True), 'head', .018).add(lid(x, False), 'head', .018)
     head.add(H((x * .140, -.052, .325), (.068, .022, .040)), 'head', .03)                     # tired bags
@@ -169,8 +169,8 @@ for x, r, z in TOE: foot.add(cap((fx + x * .92, r * .95, z - .14), (fx + x, r * 
 foot.cut(lambda p: p[:, 1] - .012, .02)
 
 # ---------------------------------------------------------------- colour, occlusion
-SKIN, SKIN_D, LIP, NOSE, PALM, BAG = map(lin, ('6f88a6', '4a5f7c', '475a76', '36455c', '8399b0', '5d6289'))
-ROOTC, UNDER, TIP, WARM, SHADE = map(lin, ('5f7694', '46597a', 'f3eee2', 'dccfb2', 'a9bdd6'))
+SKIN, SKIN_D, LIP, NOSE, PALM, BAG = map(lin, ('73869d', '4f6078', '43516a', '333e52', '8b9bae', '5c5f80'))
+ROOTC, UNDER, TIP, WARM, SHADE = map(lin, ('71839b', '66768f', 'fbf7ec', 'e6d9bc', 'b9cadd'))
 ALL = lambda p: np.minimum(np.minimum(body(p), head(p)), jaw(p))
 def ao(f, p, n, ds=(.02, .05, .11), w=(.4, .35, .25)): return np.clip(sum(k * np.clip(f(p + n * d) / d, 0, 1) for d, k in zip(ds, w)), .15, 1)
 hloc = lambda p: (p - HC) / HS
@@ -187,18 +187,18 @@ def paint_limb(p, n, f):
     pal = ss(.0, .7, n @ N) if f is hand else ss(.2, .7, -n[:, 1]); c = SKIN_D * 1.05 + (PALM - SKIN_D) * pal[:, None]; c = c * (1 + .12 * noise(p, 35, 5) + .06 * noise(p, 110, 6))[:, None]; return c * ao(f, p, n, (.015, .04, .08))[:, None] ** .9
 
 # ---------------------------------------------------------------- fur texture: four locks side by side, root at v = 0
-def fur_texture(S=2, W_=512, H_=512, n=4):
+def fur_texture(S=2, W_=1024, H_=512, n=4):
     im = Image.new('L', (W_ * S, H_ * S), 0); lum = Image.new('L', (W_ * S, H_ * S), 118); da, dl = ImageDraw.Draw(im), ImageDraw.Draw(lum); cw = W_ * S / n; r = np.random.default_rng(5)
     for i in range(n):
         x0 = (i + .5) * cw; tips = [(r.uniform(-.24, .24), r.uniform(.80, .985)) for _ in range(4 + i % 2)]
-        for j in range(210):
-            u = r.uniform(-.46, .46); tx, tl = tips[int(np.argmin([abs(t[0] * 1.6 - u) + r.uniform(0, .22) for t in tips]))]; L = tl * (1 - .55 * r.random() ** 2.2) * (1 - .5 * abs(u)); sh = int(np.clip(r.normal(178, 40), 70, 255)); w0 = r.uniform(9, 15) * S; wav = r.uniform(-.03, .03); ph = r.uniform(0, 6)
+        for j in range(520):
+            u = r.uniform(-.46, .46); tx, tl = tips[int(np.argmin([abs(t[0] * 1.6 - u) + r.uniform(0, .22) for t in tips]))]; L = tl * (1 - .55 * r.random() ** 2.2) * (1 - .5 * abs(u)); sh = int(np.clip(r.normal(182, 46), 60, 255)); w0 = r.uniform(6, 11) * S; wav = r.uniform(-.03, .03); ph = r.uniform(0, 6)
             pts = [];
             for s in np.linspace(0, 1, 26): y = s * L; k = ss(.25, 1.0, y); pts.append((x0 + cw * np.clip(u + (tx - u) * k * .9 + wav * np.sin(6 * s + ph), -.485, .485), y * H_ * S))
             for a, b, s in zip(pts[:-1], pts[1:], np.linspace(0, 1, 25)):
                 w = max(1, int(w0 * (1 - s) ** .8 + .6 * S)); da.line([a, b], fill=255, width=w); dl.line([a, b], fill=int(sh * (.62 + .38 * s)), width=w)
     im = im.resize((W_, H_), Image.LANCZOS); lum = lum.resize((W_, H_), Image.LANCZOS).filter(ImageFilter.UnsharpMask(1.2, 60, 0)); a = np.asarray(im).astype(float); l = np.asarray(lum).astype(float)
-    l = l / l[a > 128].mean() * 190; Image.fromarray(np.dstack([np.clip(l, 0, 255)] * 3 + [a]).astype(np.uint8), 'RGBA').save(os.path.join(OUT, 'fur.webp'), quality=88, method=6, exact=True)
+    l = l / l[a > 128].mean() * 212; Image.fromarray(np.dstack([np.clip(l, 0, 255)] * 3 + [a]).astype(np.uint8), 'RGBA').save(os.path.join(OUT, 'fur.webp'), quality=88, method=6, exact=True)
 
 # ---------------------------------------------------------------- fur locks
 class Soup:
@@ -229,8 +229,8 @@ def flow_len(p, n, part):
         w = body.weights(p, .12); arm = w[:, [BI['upperL'], BI['upperR']]].sum(1); fore = w[:, [BI['foreL'], BI['foreR']]].sum(1); leg = w[:, [BI['thighL'], BI['thighR'], BI['shinL'], BI['shinR']]].sum(1)
         ad = J['foreL'] - J['upperL']; ad = ad / np.linalg.norm(ad); fd = D * 1.0
         for ww, d in ((arm, ad), (fore, fd)): dd = np.stack([sx * d[0], np.full(len(p), d[1]), np.full(len(p), d[2])], 1); down = down * (1 - ww[:, None]) + dd * ww[:, None] + ww[:, None] * A(0, -.25, -.12)
-        L = .50 + .12 * arm + .10 * fore - .06 * leg; L += .10 * ss(3.2, 3.6, p[:, 1]); lift = lift + .12 * arm + .10 * fore
-        L *= 1 - .45 * leg * (1 - ss(.45, .8, p[:, 1])); L *= 1 - .25 * ss(.3, .7, p[:, 2]) * ss(2.4, 2.9, p[:, 1])
+        L *= 1; L = .50 + .12 * arm + .10 * fore - .06 * leg; L += .10 * ss(3.2, 3.6, p[:, 1]); lift = lift + .12 * arm + .10 * fore
+        up = ss(.45, .9, grad(body, p, .02)[:, 1]); lift = lift * (1 - .75 * up); L *= 1 - .15 * up; L *= 1 - .45 * leg * (1 - ss(.45, .8, p[:, 1])); L *= 1 - .25 * ss(.3, .7, p[:, 2]) * ss(2.4, 2.9, p[:, 1])
         L = np.minimum(L, np.maximum(.16, (p[:, 1] - .05) * .9))
     else:
         q = hloc(p); ax = np.abs(q[:, 0]); front = ss(.0, .25, q[:, 2])
@@ -288,11 +288,11 @@ raw = {}
 raw['body'] = nets(body, (-2.6, -.1, -1.2), (2.6, 4.5, 1.3), .05)
 lo, hi = HC - HS * A(.55, .62, .60), HC + HS * A(.55, .75, .65)
 raw['head'] = nets(head, lo, hi, .0165); raw['jaw'] = nets(jaw, lo, hi, .0165)
-raw['hand'] = nets(hand, J['handL'] - .55, J['handL'] + A(.75, .45, .75), .0165); raw['foot'] = nets(foot, (fx - .45, -.05, -.4), (fx + .5, .6, .95), .022)
+raw['hand'] = nets(hand, J['handL'] - A(.40, 1.05, .45), J['handL'] + A(.75, .45, .80), .0165); raw['foot'] = nets(foot, (fx - .45, -.05, -.4), (fx + .5, .6, .95), .022)
 print({k: len(v[1]) for k, v in raw.items()}, flush=True)
 fur_texture()
 glb = Glb(); glb.skeleton([(n, PAR[n], J[n]) for n in ORDER])
-SPEC = [dict(body=2200, head=5200, jaw=1500, hand=1700, foot=750, fb=1540, fh=420, fj=110, segs=3, wb=.30, wh=.17, sides=8, eye=14), dict(body=560, head=1150, jaw=330, hand=430, foot=170, fb=640, fh=200, fj=50, segs=2, wb=.46, wh=.25, sides=5, eye=8)]
+SPEC = [dict(body=1500, head=4300, jaw=1300, hand=1650, foot=700, fb=1880, fh=500, fj=130, segs=3, wb=.255, wh=.150, sides=8, eye=14), dict(body=560, head=1150, jaw=330, hand=430, foot=170, fb=690, fh=215, fj=50, segs=2, wb=.41, wh=.23, sides=5, eye=8)]
 for lod, S in enumerate(SPEC):
     sk = Soup()
     for nm, f in (('body', body), ('head', head), ('jaw', jaw), ('hand', hand), ('foot', foot)):
@@ -301,9 +301,9 @@ for lod, S in enumerate(SPEC):
         c = np.tile(UNDER, (len(v), 1)) * ao(ALL, v, n, (.08, .2, .4))[:, None] if nm == 'body' else paint_head(v, n, f) if nm in ('head', 'jaw') else paint_limb(v, n, f)
         if nm in ('hand', 'foot'): v, n, c, w, t = mirror_part(v, n, c, w, t)
         sk.add(v, n, np.zeros((len(v), 2)), c, w, t)
-    gl = Soup(); IV, IVD, HORN = lin('efe2c0'), lin('a88f5c'), lin('3a3f49'); sd = S['sides']; er = np.array([0, .20, .24, .52, .60, 1.0, 1.55, 2.2]) if lod == 0 else np.array([0, .22, .26, .56, 1.3, 2.1])
+    gl = Soup(); IV, IVD, HORN = lin('efe2c0'), lin('a88f5c'), lin('3a3f49'); sd = S['sides']; er = np.array([0, .25, .29, .52, .60, 1.0, 1.55, 2.2]) if lod == 0 else np.array([0, .25, .30, .56, 1.3, 2.1])
     for x in (-1, 1):
-        c = A(x * EYE[0], EYE[1], EYE[2]); col = lambda th, a: lin('050406') if th < .22 or (lod and th < .23) else (lin('c97b22') * (1.25 - 1.1 * abs(th - .40)) if th < .53 else lin('3a2a22') if th < .59 else lin('d8c9b4'))
+        c = A(x * EYE[0], EYE[1], EYE[2]); col = lambda th, a: lin('050406') if th < .27 else (lin('b07a35') * (1.25 - 1.1 * abs(th - .40)) if th < .53 else lin('3a2a22') if th < .59 else lin('d8c9b4'))
         ball(c, ER, (x * .04, -.05, 1), er, S['eye'], col, 'head', gl)
         a, b, c2, d = hp(x * .150, -.300, .400), hp(x * .172, -.225, .452), hp(x * .182, -.150, .462), hp(x * .172, -.085, .438); tube([a, b, c2, d], [.043 * HS, .037 * HS, .026 * HS, .004 * HS], sd, IVD, IV, 'jaw', gl)
         a, b, c2 = hp(x * .135, -.225, .345), hp(x * .138, -.285, .355), hp(x * .136, -.325, .350); tube([a, b, c2], [.026 * HS, .022 * HS, .004 * HS], max(4, sd - 2), IVD, IV, 'head', gl)
@@ -313,7 +313,7 @@ for lod, S in enumerate(SPEC):
         for (p, d, b) in NAIL:
             for x in (1, -1): q = p * A(x, 1, 1); ball(q, A(.030, .016, .042) if b != 'footL' else A(.042, .022, .055), d * A(x, 1, 1), [.12, .8, 1.5, 2.2], 6, lambda th, a: HORN * (1.5 - .4 * th), R(b) if x < 0 else b, gl)
     fu = Soup(); r = np.random.default_rng(3); wj = np.zeros((1, len(ORDER))); wj[0, BI['jaw']] = 1; wh = np.zeros((1, len(ORDER))); wh[0, BI['head']] = 1
-    def db(p): return 1 + 1.0 * ss(2.6, 3.4, p[:, 1]) * ss(.2, -.5, p[:, 2]) + .8 * ss(1.1, 1.5, np.abs(p[:, 0])) - .4 * ((hloc(p) ** 2).sum(1) < .16) * 1.
+    def db(p): return 1 + 1.0 * ss(2.6, 3.4, p[:, 1]) * ss(.2, -.5, p[:, 2]) + .8 * ss(1.1, 1.5, np.abs(p[:, 0])) + 1.1 * ss(3.2, 3.6, p[:, 1]) * ss(.9, .6, np.abs(p[:, 0]))
     p = scatter(*raw['body'], db, S['fb'], 1); locks(fu, 'body', body, p, body.weights(p, .12), S['wb'], S['segs'], r)
     p = scatter(*raw['head'], lambda p: ss(.55, .9, furmask_head(p)) * (1 + 1.4 * ss(-.05, .2, hloc(p)[:, 2])) * (hloc(p)[:, 1] > -.34) + 1e-6, S['fh'], 2); locks(fu, 'head', head, p, np.repeat(wh, len(p), 0), S['wh'], S['segs'], r)
     p = scatter(*raw['jaw'], lambda p: ss(-.36, -.40, hloc(p)[:, 1]) + ss(.19, .24, np.abs(hloc(p)[:, 0])) * (hloc(p)[:, 1] < -.30) + 1e-6, S['fj'], 3); locks(fu, 'jaw', jaw, p, np.repeat(wj, len(p), 0), S['wh'] * .95, S['segs'], r)

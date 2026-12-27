@@ -38,7 +38,7 @@
 @keyframes jitter { from { transform: translate(-.3rem, .2rem); } to { transform: translate(.3rem, -.2rem); } }
 .edge { left: 0; right: 0; bottom: 0; height: 24rem; opacity: 0; background: linear-gradient(transparent, rgba(214, 36, 22, .62)); display: none; } .edge.on { display: block; }
 
-.big { left: 0; right: 0; top: 50%; margin-top: -18rem; text-align: center; font: 400 32rem/1 Capy; color: #fff3dc; opacity: 0; -webkit-text-stroke-width: .09em !important; } .big.on { animation: count .7s var(--ease) both; } .big.go { color: #ffd257; animation: goo .9s var(--ease) both; }
+.hud > .big { left: 0; right: 0; top: 50%; margin-top: -18rem; text-align: center; font: 400 32rem/1 Capy; color: #fff3dc; opacity: 0; -webkit-text-stroke-width: .09em !important; } .hud > .big.on { animation: count .7s var(--ease) both; } .hud > .big.go { color: #ffd257; animation: goo .9s var(--ease) both; }
 @keyframes count { 0% { opacity: 0; transform: scale(2.1); } 26% { opacity: 1; transform: scale(1); } 80% { opacity: 1; transform: scale(.96); } 100% { opacity: 0; transform: scale(.8); } }
 @keyframes goo { 0% { opacity: 0; transform: scale(.4); } 24% { opacity: 1; transform: scale(1.12); } 65% { opacity: 1; transform: scale(1.05); } 100% { opacity: 0; transform: scale(1.7); } }
 .final { left: 0; right: 0; top: 19rem; text-align: center; font: 400 8rem/1 Capy; color: #ffd257; opacity: 0; -webkit-text-stroke-width: .13em !important; } .final.on { animation: final 2.4s var(--ease) both; } @keyframes final { 0% { opacity: 0; transform: translateX(-60rem) skewX(-14deg); } 14% { opacity: 1; transform: none; } 82% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateX(60rem) skewX(-14deg); } }

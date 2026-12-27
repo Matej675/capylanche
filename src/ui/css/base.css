@@ -16,12 +16,12 @@ html { font-size: calc(min(100vw / 1400, 100vh / 876) * 10); -webkit-text-size-a
   -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; touch-action: none;
 }
 .capy-ui *, .capy-ui *::before, .capy-ui *::after { box-sizing: border-box; }
-.capy-ui h1, .capy-ui h2, .capy-ui h3, .capy-ui p, .capy-ui ol { margin: 0; padding: 0; font-weight: inherit; list-style: none; }
-.capy-ui h1, .capy-ui h2, .capy-ui h3 { font-family: Capy, Round, sans-serif; font-weight: 400; line-height: 1.05; letter-spacing: .01em; }
-.capy-ui small { font-size: 2.2rem; line-height: 1.2; }
-.capy-ui button { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; outline: none; appearance: none; text-align: inherit; }
+:where(.capy-ui) :is(h1, h2, h3, p, ol) { margin: 0; padding: 0; font-weight: inherit; list-style: none; }
+:where(.capy-ui) :is(h1, h2, h3) { font-family: Capy, Round, sans-serif; font-weight: 400; line-height: 1.05; letter-spacing: .01em; }
+:where(.capy-ui) small { font-size: 2.2rem; line-height: 1.2; }
+:where(.capy-ui) button { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; outline: none; appearance: none; text-align: inherit; }
 .capy-ui i, .capy-ui b { font-style: normal; font-weight: 800; }
-.capy-ui svg { display: block; width: 100%; height: 100%; overflow: visible; }
+:where(.capy-ui) svg { display: block; width: 100%; height: 100%; overflow: visible; }
 
 .backdrop { position: absolute; inset: 0; opacity: 0; transition: opacity .35s; background: linear-gradient(#22385c, #5b6f95 45%, #d79a78 72%, #93aecb 73%, #dbe8f1); background-size: cover; background-position: center; }
 .noscene .backdrop { opacity: 1; }

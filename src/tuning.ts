@@ -165,12 +165,12 @@ export const ITEM_ODDS: Record<string, [number, number, number, number]> = {
 
 /** Small differences: about 5% between the extremes, so every sled can win. */
 export const SLED_STATS: Record<string, { top: number; accel: number; handling: number; weight: number; driftWide: number }> = {
-  classic:  { top: 1.000, accel: 1.00, handling: 1.00, weight: 1.00, driftWide: 1.0 },
-  bob:      { top: 1.016, accel: 0.90, handling: 0.99, weight: 1.05, driftWide: 1.0 },
-  ring:     { top: 0.990, accel: 1.14, handling: 1.02, weight: 0.78, driftWide: 1.02 },
-  skeleton: { top: 0.996, accel: 1.02, handling: 1.05, weight: 0.82, driftWide: 0.96 },
-  log:      { top: 1.006, accel: 0.98, handling: 0.955, weight: 1.32, driftWide: 1.02 },
-  tub:      { top: 1.010, accel: 0.95, handling: 0.975, weight: 1.2, driftWide: 1.08 },
+  classic:  { top: 1.004, accel: 1.00, handling: 1.00, weight: 1.00, driftWide: 1.0 },
+  bob:      { top: 1.006, accel: 0.92, handling: 0.99, weight: 1.05, driftWide: 1.0 },
+  ring:     { top: 1.001, accel: 1.14, handling: 1.02, weight: 0.78, driftWide: 1.02 },
+  skeleton: { top: 1.006, accel: 1.03, handling: 1.05, weight: 0.82, driftWide: 0.96 },
+  log:      { top: 1.008, accel: 0.98, handling: 0.955, weight: 1.32, driftWide: 1.02 },
+  tub:      { top: 1.003, accel: 0.95, handling: 0.975, weight: 1.2, driftWide: 1.08 },
 };
 
 export type Difficulty = 'easy' | 'normal' | 'hard';

@@ -78,7 +78,7 @@
 .bar { display: grid; grid-template-columns: 4rem 1fr; column-gap: 1.4rem; row-gap: .6rem; align-items: center; }
 .bar .ico { grid-row: span 2; width: 3.8rem; height: 3.8rem; color: var(--lantern); }
 .bar .cap { font-size: 2.2rem; line-height: 1; }
-.track { position: relative; height: 1.9rem; border-radius: 1rem; background: #22120a; box-shadow: inset 0 .25rem .4rem rgba(0, 0, 0, .7), 0 .15rem 0 rgba(255, 220, 170, .25); overflow: hidden; }
+.track:not(.screen) { position: relative; height: 1.9rem; border-radius: 1rem; background: #22120a; box-shadow: inset 0 .25rem .4rem rgba(0, 0, 0, .7), 0 .15rem 0 rgba(255, 220, 170, .25); overflow: hidden; }
 .track .fill { position: absolute; inset: .3rem; border-radius: .8rem; background: linear-gradient(#ffe2a0, #ffb63d 60%, #ee8d1f); transform-origin: 0 50%; transition: transform .42s var(--spring); }
 .track u { position: absolute; top: 0; bottom: 0; width: .3rem; background: #22120a; opacity: .55; } .track u:nth-of-type(1) { left: 20%; } .track u:nth-of-type(2) { left: 40%; } .track u:nth-of-type(3) { left: 60%; } .track u:nth-of-type(4) { left: 80%; }
 .strip { position: absolute; left: var(--m); bottom: 11rem; display: flex; gap: 1.6rem; }

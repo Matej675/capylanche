@@ -29,7 +29,7 @@ function material(kind: (typeof PARTS)[number], sway: { value: THREE.Vector3 }, 
       f = f.replace('void main() {', `
         float yHash(vec3 p) { p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
         float yNoise(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f); return mix(mix(mix(yHash(i), yHash(i + vec3(1,0,0)), f.x), mix(yHash(i + vec3(0,1,0)), yHash(i + vec3(1,1,0)), f.x), f.y), mix(mix(yHash(i + vec3(0,0,1)), yHash(i + vec3(1,0,1)), f.x), mix(yHash(i + vec3(0,1,1)), yHash(i + vec3(1,1,1)), f.x), f.y), f.z); }
-        float yH(vec3 p) { float a = yNoise(p * vec3(34., 60., 34.)), b = yNoise(p * 95.); return (1. - abs(2. * a - 1.)) * .0050 + b * .0022; }
+        float yH(vec3 p) { p = mat3(.36, .48, -.8, -.8, .6, 0., .48, .64, .6) * p; float a = yNoise(p * vec3(48., 85., 48.)), b = yNoise(p * 150.); return (1. - abs(2. * a - 1.)) * .0017 + b * .0009; }
         void main() { float yh = 0.;`)
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         { float d = length(vViewPosition), k = 1. - smoothstep(9., 22., d);
@@ -110,8 +110,8 @@ export class YetiView {
   private target(p: YetiPose, o: Rig): number {
     const sp = cl(p.speed), t = p.t, w = this.phase * Math.PI, s1 = Math.sin(w), c1 = Math.cos(w), b2 = Math.cos(w * 2), T = this.time;
     // heavy gallop: leaning in, chest counter-twisting, long arms rowing through the air
-    o.y = .02 + .15 * sp * (1 - b2) - .10; o.z = 0; o.pitch = .20 + .20 * sp; o.yaw = s1 * .10; o.roll = s1 * .07; o.chestP = .06 + .05 * b2; o.chestY = -s1 * .34; o.chestR = -s1 * .08;
-    o.headP = -.26 - .16 * sp - .05 * b2; o.headY = s1 * .16; o.headR = Math.sin(w + .6) * .09; o.jaw = .16 + .12 * Math.max(0, b2) + .05 * Math.sin(T * 9); o.turn = 0; o.stride = .55 + .45 * sp; o.lift = 1; o.spreadL = o.spreadR = .3;
+    o.y = .02 + .15 * sp * (1 - b2) - .10; o.z = 0; o.pitch = .22 + .27 * sp; o.yaw = s1 * .10; o.roll = s1 * .07; o.chestP = .06 + .05 * b2; o.chestY = -s1 * .34; o.chestR = -s1 * .08;
+    o.headP = -.28 - .22 * sp - .05 * b2; o.headY = s1 * .16; o.headR = Math.sin(w + .6) * .09; o.jaw = .16 + .12 * Math.max(0, b2) + .05 * Math.sin(T * 9); o.turn = 0; o.stride = .55 + .45 * sp; o.lift = 1; o.spreadL = o.spreadR = .3;
     for (const [a, s] of [[o.aL, -1], [o.aR, 1]] as const) { const k = s * s1, f = Math.max(0, k), r = Math.max(0, -k); a[0] = .62 + .12 * r; a[1] = -.62 + .12 * f; a[2] = .12 + 1.0 * k; a[3] = .15 - .35 * f + .2 * r; a[4] = -.75 + .85 * f; a[5] = .50 + .65 * f - .35 * r; a[6] = -.9; a[7] = -.35 * f; a[8] = -.25 * f - .3 * r; }
     o.curlL = .45 + .35 * s1; o.curlR = .45 - .35 * s1; let hz = 2.2 + 1.3 * sp;
     if (p.phase === 'horn') { Object.assign(o, { pitch: .1, chestY: 0, stride: 0, y: -.03 + .012 * Math.sin(T * 2), yaw: 0, roll: 0, headP: -.1, headY: 0, headR: 0, chestP: .1 + .02 * Math.sin(T * 2), chestR: 0, jaw: .06 }); mixA(o.aL, REST, REST, 0); mixA(o.aR, REST, REST, 0); o.curlL = o.curlR = .4; hz = 0; }
@@ -121,8 +121,8 @@ export class YetiView {
       o.y = mix(o.y, 5.4 * u * (1 - u) - .9 * (1 - u) * (1 - u), k); o.pitch = mix(o.pitch, mix(-.20, .34, u), k); o.chestP = mix(o.chestP, -.22, k); o.chestY *= 1 - k; o.yaw *= 1 - k; o.headP = mix(o.headP, -.18, k); o.headR = mix(o.headR, .10 * Math.sin(T * 26), k); o.headY *= 1 - k; o.jaw = mix(o.jaw, .74 + .05 * Math.sin(T * 40), k);
       mixA(o.aL, o.aL, out, k); mixA(o.aR, o.aR, out, k); o.curlL = mix(o.curlL, .20, k); o.curlR = mix(o.curlR, .20, k); o.spreadL = o.spreadR = mix(.3, 1, k); if (t < .8) { hz = 0; o.stride = .5; o.lift = 0; }
     } else if (p.phase === 'swat') {
-      // right arm: far back and up, then flat across the front, fingers open
-      const wind = ss(0, .26, t), hit = ss(.27, .46, t), end = ss(.62, .9, t), back = [.80, .42, -.75, .55, .75, -.55, .2, -.2, 1], mid = [.75, -.12, .95, .30, -.12, 1, -1, -.1, .25], over = [-.75, -.22, .72, -1, .10, .45, -.35, -.25, -1];
+      // right arm (the sim counts the hit at t = 0, so the wind-up is short): far back and up, then flat across the front, fingers open
+      const wind = ss(0, .17, t), hit = ss(.17, .36, t), end = ss(.58, .9, t), back = [.80, .42, -.75, .55, .75, -.55, .2, -.2, 1], mid = [.75, -.12, .95, .30, -.12, 1, -1, -.1, .25], over = [-.75, -.22, .72, -1, .10, .45, -.35, -.25, -1];
       const a = o.aR, h1 = ss(0, .55, hit), h2 = ss(.45, 1, hit); mixA(a, a, back, wind); mixA(a, a, mid, h1); mixA(a, a, over, h2 * (1 - end * .6)); o.curlR = mix(mix(o.curlR, .35, wind), .10, hit); o.spreadR = 1;
       const tw = -.75 * wind * (1 - hit) + 1.0 * hit * (1 - end); o.chestY = tw; o.yaw = tw * .45; o.chestR = .16 * wind * (1 - hit) - .20 * hit * (1 - end); o.pitch += .16 * hit * (1 - end) - .10 * wind * (1 - hit); o.headY = -tw * .9; o.headP = -.30; o.headR = 0; o.jaw = .15 + .50 * wind * (1 - end);
       mixA(o.aL, o.aL, [.95, -.15, -.35 - .3 * hit, .5, -.5, .5, -.6, -.7, 0], wind * (1 - end)); hz *= .85; o.y += .16 * hit * (1 - end);

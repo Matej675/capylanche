@@ -30,7 +30,7 @@ export async function createWardrobeStage(onProgress: (p: number) => void): Prom
   let cur: PlayerChoice = structuredClone(start), mode: 'capy' | 'sled' = 'capy', k = 1, pop = 0, spin = 0.0, hop = -1, slide = 1, joy = 0, dir = 1, t = 0;
   const seat = (): void => {
     const s = mode === 'sled'; capy.root.removeFromParent(); sled.root.visible = s; pose.mode = s ? 'sled' : 'stand'; pose.posture = SLEDS.find(q => q.id === cur.sled)!.posture;
-    if (s) { sled.seat.add(capy.root); capy.setHands(sled.handL, sled.handR); } else { holder.add(capy.root); capy.setHands(null as unknown as THREE.Vector3, null as unknown as THREE.Vector3); } capy.root.position.set(0, 0, 0);
+    if (s) { sled.seat.add(capy.root); capy.setHands(sled.handL, sled.handR); } else { holder.add(capy.root); capy.setHands(null, null); } capy.root.position.set(0, 0, 0);
   };
   seat();
   return {
@@ -43,7 +43,7 @@ export async function createWardrobeStage(onProgress: (p: number) => void): Prom
       pose.bounce = hop > 0.75 ? 0.5 : pop * 0.35; pose.celebrate = Math.min(1, joy * 1.4); pose.lookYaw = Math.sin(t * 0.4) * 0.25 - (mode === 'capy' ? table.rotation.y * 0.6 : 0); pose.speed = 0.05; pose.steer = mode === 'sled' ? Math.sin(t * 0.8) * 0.25 : 0; pose.lean = pose.steer;
       sled.update(dt, { speed: 0.05, steer: pose.steer, drift: 0, air: 0, bounce: pose.bounce * 0.6, boosters: 0, time }); capy.update(dt, pose);
       // the menu covers one side: the subject sits in the free half
-      const dist = 5.6 + s * 1.5, off = 1.28 * (1 - s), ly = 1.12 - s * 0.1; c.position.set(-off + Math.sin(t * 0.2) * 0.1 + s * 0.9, 1.75 + s * 0.75, dist); c.lookAt(-off, ly - s * 0.32, 0); const f = 30 + s * 3; if (Math.abs(c.fov - f) > 0.01) { c.fov = f; c.updateProjectionMatrix(); } d.update(dt, time);
+      const dist = 6.1 + s * 1.3, off = 1.42 * (1 - s) - 0.62 * s, ly = 0.86 + s * 0.12; c.position.set(-off + Math.sin(t * 0.2) * 0.1 + s * 0.5, 1.6 + s * 0.85, dist); c.lookAt(-off, ly - s * 0.32, 0); const f = 30 + s * 3; if (Math.abs(c.fov - f) > 0.01) { c.fov = f; c.updateProjectionMatrix(); } d.update(dt, time);
     },
     choose(c) {
       const o = cur; cur = structuredClone(c); if (c.capy !== o.capy) { capy.setCapy(c.capy); pop = 1; d.fx.landing(0, TOP, 0.3, 0.35, 'powder'); } if (JSON.stringify(c.outfit) !== JSON.stringify(o.outfit)) { capy.setOutfit(c.outfit); pop = 1; }

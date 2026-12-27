@@ -1,8 +1,18 @@
-/* Materials. Swapped for the rendered wood and ice pictures once they exist. */
-.panel, .sign, .btn, .card, .trackcard, .level, .step, .tip, .ribbon, .banner span, .capy-ui > .tutorial { background: linear-gradient(#7d4b25, #5d3517); border-radius: 2.4rem; box-shadow: inset 0 .25rem 0 #d29a5e, inset 0 0 0 .8rem #8d5a30, inset 0 0 0 1rem #331b0c, 0 .8rem 0 #2a160a, 0 1.6rem 2.4rem rgba(8, 18, 36, .45); }
-.tile, .chip, .set { background: #3a2010; border-radius: 1.8rem; box-shadow: inset 0 .3rem .5rem rgba(0, 0, 0, .6), 0 .15rem 0 rgba(255, 215, 160, .3); }
-.tile.sel, .chip.sel { background: linear-gradient(#f4fbff, #a9d3e8); box-shadow: inset 0 0 0 .4rem #fff; }
-.btn.go { background: linear-gradient(color-mix(in srgb, var(--accent) 80%, #fff), var(--accent) 40%, color-mix(in srgb, var(--accent) 70%, #000)); color: var(--accent-ink); }
-.level.sel { background: linear-gradient(#f4fbff, #a9d3e8); color: #1c3350; } .level.sel .peaks { color: #d57a16; }
-.locknote, .lockbar, .best, .unlock { background: linear-gradient(#f4fbff, #a9d3e8); color: #1c3350; border-radius: 2rem; box-shadow: 0 .5rem 0 #5f97b3; }
-.snow { background: linear-gradient(#fff, #dcecf6); border-radius: 2rem 2rem 1.2rem 1.2rem; }
+/* Materials: rendered wood, ice and snow (docs/ui-kit.md), laid behind each part so that layout never depends on them. */
+.panel, .sign, .btn, .card, .trackcard, .level, .step, .tip, .ribbon, .banner span, .capy-ui > .tutorial, .tile, .best, .locknote, .lockbar, .unlock { isolation: isolate; }
+:where(.panel, .sign, .btn, .card, .trackcard, .level, .step, .tip, .ribbon, .banner span, .capy-ui > .tutorial, .tile, .best, .locknote, .lockbar, .unlock)::before { content: ''; position: absolute; z-index: -1; pointer-events: none; border: solid transparent; }
+:is(.panel, .card, .trackcard)::before { inset: -1rem -1rem -1.4rem; border-width: 4.8rem; border-image: url('/ui/wood_panel.webp') 96 fill / 4.8rem; }
+:is(.panel, .card, .trackcard) { filter: drop-shadow(0 1rem 1.4rem rgba(8, 14, 30, .42)); }
+.sign::before { inset: -2.2rem -1.8rem -2.1rem; border-width: 0 7.5rem; border-image: url('/ui/sign.webp') 0 150 fill / 0 7.5rem; }
+.sign > .snow { display: none; }
+:where(.btn, .level, .step, .tip, .ribbon, .banner span, .capy-ui > .tutorial)::before { inset: -.7rem -1rem -1.3rem; border-width: 2.8rem 3.4rem; border-image: url('/ui/button_wide.webp') 74 90 fill / 2.8rem 3.4rem; }
+.btn.go::before { border-image-source: url('/ui/button_wide_active.webp'); }
+.btn.go::after { content: ''; position: absolute; z-index: -1; inset: .6rem .9rem .5rem; border-radius: 1.7rem; background: var(--accent); mix-blend-mode: multiply; opacity: .92; pointer-events: none; }
+.btn.go { color: #fff6e2; text-shadow: 0 .3rem 0 rgba(40, 10, 4, .65); }
+:is(.level.sel, .best, .locknote, .lockbar, .unlock)::before { inset: -.7rem -1rem -1.3rem; border-width: 2.8rem 3.4rem; border-image: url('/ui/button_ice.webp') 74 90 fill / 2.8rem 3.4rem; }
+.level.sel, .best, .locknote, .lockbar, .unlock { color: #1c3350; } .level.sel .peaks { color: #d57a16; } .level.sel small { color: #35557a; }
+.tile::before { inset: 0; border-width: 2.4rem; border-image: url('/ui/slot.webp') 100 fill / 2.4rem; filter: brightness(.72) saturate(.75); }
+.tile.sel::before { inset: -.5rem; border-image: url('/ui/ice_panel.webp') 64 fill / 1.8rem; filter: none; }
+.chip, .set { background: linear-gradient(rgba(28, 13, 5, .78), rgba(44, 22, 9, .62)); border-radius: 1.6rem; box-shadow: inset 0 .35rem .6rem rgba(0, 0, 0, .6), 0 .15rem 0 rgba(255, 215, 160, .22); }
+.chip.sel { background: linear-gradient(#f4fbff, #a9d3e8); box-shadow: inset 0 0 0 .35rem #fff, 0 .3rem .8rem rgba(140, 210, 255, .35); }
+.snow { height: 4.2rem !important; top: -2.6rem !important; left: .3rem !important; right: .3rem !important; background: none; border: solid transparent; border-width: 0 5rem; border-image: url('/ui/snow_cap.webp') 0 150 fill / 0 5rem; }
