@@ -38,6 +38,8 @@ export class Terrain {
   private readonly grid = new Map<number, number[]>();
   private readonly side: Record<'a' | 'cap' | 'far' | 'rough', [Float32Array, Float32Array]>;
   readonly minX: number; readonly maxX: number; readonly minZ: number; readonly maxZ: number;
+  /** after height(): 0..1, is there a tunnel below that place? */
+  roofed = 0;
   readonly near: Near = { route: null as unknown as Route, s: 0, d: 0, out: 1e9 };
 
   constructor(readonly track: Track, readonly seed: number) {
@@ -125,7 +127,7 @@ export class Terrain {
       if (out < near.out) { near.out = out; near.route = r; near.s = s; near.d = right ? dd : -dd; }
       void dist;
     }
-    if (wsum === 0) return this.wild(x, z);
+    this.roofed = roofK; if (wsum === 0) return roofK > 0 ? Math.max(this.wild(x, z), lerp(this.wild(x, z), roof, roofK)) : this.wild(x, z);
     let h = sum / wsum;
     const o = near.out;
     if (roofK > 0 && h < roof) h = lerp(h, roof, roofK * smoothstep(1, 7, mainOut));

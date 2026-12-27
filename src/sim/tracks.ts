@@ -23,7 +23,7 @@ export const PEAK: TrackDef = {
     // gorge detour (the broken bridge goes straight)
     { len: 84, turn: 50, grade: -0.12, left: 'bank' },
     { len: 56, grade: -0.11 },
-    { len: 31, grade: -0.11 }, { len: 66, turn: -102, grade: -0.11 }, { len: 31, grade: -0.11 },   // hairpin at the bottom of the gorge
+    { len: 38, grade: -0.11 }, { len: 52, turn: -102, grade: -0.11 }, { len: 38, grade: -0.11 },   // the tightest hairpin, at the bottom of the gorge
     { len: 56, grade: -0.12 },
     { len: 84, turn: 52, grade: -0.13, hw: 9.4 },
     { len: 60, grade: -0.16 },
@@ -41,7 +41,7 @@ export const PEAK: TrackDef = {
     // lake shore loop (snow around the lake)
     { len: 60, turn: 26, grade: -0.08, surf: 'snow', hw: 8.8, left: 'bank', right: 'bank', section: 'lake' },
     { len: 92, turn: 48, grade: -0.05 },
-    { len: 38, grade: -0.05 }, { len: 100, turn: -148, grade: -0.05 }, { len: 37, grade: -0.05 },   // round the head of the lake
+    { len: 33, grade: -0.05 }, { len: 48, turn: -88, grade: -0.05 }, { len: 62, turn: -60, grade: -0.05 }, { len: 32, grade: -0.05 },   // round the head of the lake: tight at first, then it opens
     { len: 92, turn: 66, grade: -0.07 },
     { len: 70, turn: 8, grade: -0.14 },
     // 4. The split: gully (main), ice cave, mine
@@ -54,7 +54,7 @@ export const PEAK: TrackDef = {
     { len: 80, grade: -0.14, hw: 9.6, left: 'bank', right: 'bank' },
     // icewall shortcut skips this S
     { len: 76, turn: -58, grade: -0.12, hw: 8.6, left: 'ice', right: 'bank' },
-    { len: 20, grade: -0.12, right: 'ice' }, { len: 70, turn: 104, grade: -0.12 }, { len: 20, grade: -0.12 },
+    { len: 17, grade: -0.12, right: 'ice' }, { len: 76, turn: 104, grade: -0.12 }, { len: 17, grade: -0.12 },   // wide and fast
     { len: 76, turn: -48, grade: -0.12 },
     // 5. Frozen waterfall: half-pipe turn into a giant ramp
     { len: 60, grade: -0.13, surf: 'ice', hw: 12, pipe: 0.5, left: 'ice', right: 'ice', section: 'waterfall' },
@@ -176,21 +176,21 @@ export const PEAK: TrackDef = {
       crates: [{ s: 165, ds: [-4, 0, 4] }],
     },
     {
-      id: 'cave', name: 'Ice cave', entry: 'fork', look: 'cave', edge: 'tunnel', surf: 'ice', hw: 4.4, difficulty: 0.55, flow: 0.82,
-      points: [{ main: 2822, d: -3.5 }, { main: 2848, d: -4.5 }, { main: 2874, d: -8 }, { u: 0.09, off: -23.4 }, { u: 0.38, off: -42.7 }, { u: 0.53, off: -5.8 }, { u: 0.55, off: 30.9 }, { u: 0.76, off: 51.6 }, { main: 3220, d: -10 }, { main: 3246, d: -5 }, { main: 3275, d: -3.5 }],
-      crates: [{ s: 128, ds: [-1.6, 1.6] }],
-      ramps: [{ s0: 198, s1: 208, height: 1.2, kind: 'ice' }],
+      id: 'cave', name: 'Ice cave', entry: 'fork', look: 'cave', edge: 'tunnel', surf: 'ice', hw: 4.4, difficulty: 0.55, flow: 0.89,
+      points: [{ main: 2822, d: -3.5 }, { main: 2848, d: -4.5 }, { main: 2874, d: -8 }, { u: 0.177, off: -62.4 }, { u: 0.369, off: -66.2 }, { u: 0.49, off: -33.6 }, { u: 0.556, off: 35.2 }, { u: 0.754, off: 51 }, { main: 3220, d: -10 }, { main: 3246, d: -5 }, { main: 3275, d: -3.5 }],
+      crates: [{ s: 152, ds: [-1.6, 1.6] }],
+      ramps: [{ s0: 230, s1: 240, height: 1.2, kind: 'ice' }],
     },
     {
-      id: 'mine', name: 'Abandoned mine', entry: 'fork', look: 'mine', edge: 'tunnel', surf: 'rock', hw: 3.6, difficulty: 0.8, flow: 0.80,
-      points: [{ main: 2806, d: -9.5 }, { main: 2832, d: -10.5 }, { main: 2854, d: -15 }, { u: 0.14, off: -26 }, { u: 0.36, off: -58 }, { u: 0.56, off: -34, y: -2 }, { u: 0.78, off: -46, y: -2 }, { main: 3283, d: -13 }, { main: 3308, d: -7 }, { main: 3342, d: -5 }],
-      rail: [84, 338],
+      id: 'mine', name: 'Abandoned mine', entry: 'fork', look: 'mine', edge: 'tunnel', surf: 'rock', hw: 3.6, difficulty: 0.8, flow: 0.855,
+      points: [{ main: 2806, d: -9.5 }, { main: 2832, d: -10.5 }, { main: 2854, d: -15 }, { u: 0.079, off: -37.5 }, { u: 0.291, off: -85.2 }, { u: 0.609, off: -33.3, y: -2 }, { u: 0.813, off: -45, y: -2 }, { main: 3283, d: -13 }, { main: 3308, d: -7 }, { main: 3342, d: -5 }],
+      rail: [84, 370],
       ramps: [{ s0: 206, s1: 218, height: 1.5, kind: 'wood' }],
       gaps: [{ id: 'minegap', s0: 219, s1: 231, open: true, kind: 'mine' }],
       crates: [{ s: 66, ds: [0] }],
     },
     {
-      id: 'icewall', name: 'Cracked ice wall', entry: 'fork', look: 'icewall', edge: 'ice', surf: 'ice', hw: 4.6, difficulty: 0.2, closed: true, flow: 1.165,
+      id: 'icewall', name: 'Cracked ice wall', entry: 'fork', look: 'icewall', edge: 'ice', surf: 'ice', hw: 4.6, difficulty: 0.2, closed: true, flow: 1.20,
       ramps: [{ s0: 120, s1: 131, height: 1.4, kind: 'ice' }], crates: [{ s: 84, ds: [-1.6, 1.6] }],
       points: [{ main: 3400, d: 5 }, { main: 3426, d: 6.5 }, { main: 3448, d: 13 }, { u: 0.3, off: 0 }, { u: 0.7, off: 0 }, { main: 3606, d: 13 }, { main: 3628, d: 7 }, { main: 3652, d: 5 }],
     },
@@ -202,8 +202,8 @@ export const PEAK: TrackDef = {
     { id: 'groomer', kind: 'groomer', route: 'main', s: 2712, d: 3, at: 2440, to: 2862 },
     { id: 'ic1', kind: 'icicles', route: 'cave', s: 96, d: -1.6 },
     { id: 'ic2', kind: 'icicles', route: 'cave', s: 166, d: 1.7 },
-    { id: 'ic3', kind: 'icicles', route: 'cave', s: 262, d: -0.6 },
-    { id: 'ic4', kind: 'icicles', route: 'cave', s: 318, d: 1.4 },
+    { id: 'ic3', kind: 'icicles', route: 'cave', s: 296, d: -0.6 },
+    { id: 'ic4', kind: 'icicles', route: 'cave', s: 384, d: 1.4 },
   ],
   avalanche: [4032, 4752],
 };

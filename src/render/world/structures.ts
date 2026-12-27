@@ -59,7 +59,7 @@ export class Structures {
         } else {
           if (lib.has('mine_frame')) for (const m of mineLining(r, a, b, lib, track.def.seed + 5)) { this.own.push(m.geometry); g.add(m); this.lit.push(m); }
           for (let s = a + 6.5, k = 0; s < b - 3; s += 15, k++) { const d = k % 2 ? 1.6 : -1.6, p = P(r, s, d, up(s, d) + 0.05); put('mine_lamp', p, 0, 1.1); this.glows.push({ p: p.clone().setY(p.y - 1), r: 7.6, g: 4.7, b: 2.3, tight: 0.022 }); }
-          for (let s = a + 12; s < b; s += 31) { const sd = rng.sign(); put(rng.chance(0.5) ? 'barrel' : 'crate_wood', P(r, s, sd * (r.at(r.hw, s) + 0.1), 0), rng.range(0, 6), 0.9); }
+          for (let s = a + 12; s < b; s += 31) { const sd = rng.sign(); put(rng.chance(0.5) ? 'barrel_dry' : 'crate_dry', P(r, s, sd * (r.at(r.hw, s) + 0.45), 0), rng.range(0, 6), 0.85); }
         }
       }
       if (r.side?.rail) {
@@ -179,6 +179,8 @@ export class Structures {
 
   /** Mirrors the state of the simulation. */
   update(dt: number, time: number, race: Race | null, eye: THREE.Vector3): void {
+    // the inside of the tunnels is only drawn from nearby: the hill hides it anyway
+    for (const l of this.lit) { const b = l.geometry.boundingSphere!; l.visible = Math.hypot(b.center.x - eye.x, b.center.z - eye.z) < b.radius + 150; }
     if (!race) return; const m = race.mountain;
     for (const w of this.walls) w.visible = !m.wallOpen;
     if (m.bridgeDown && this.bridgeT < 0) this.bridgeT = 0;

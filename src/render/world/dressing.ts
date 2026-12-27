@@ -93,7 +93,9 @@ export function dress(track: Track, terrain: Terrain, lib: PropLibrary, density:
     }
   }
   // --- what is ahead
-  const sign = (n: string, s: number, side: number): void => beside(n, s, side * (m.at(m.hw, s) + 2.0), Math.PI + side * 0.25, 1.25);
+  const sign = (n: string, s: number, side: number): void => {   // at the foot of the bank, deep enough that no side of it hangs in the air
+    const p = P(m, s, side * (m.at(m.hw, s) + 0.9)); let y = Infinity; for (let k = 0; k < 8; k++) y = Math.min(y, terrain.height(p.x + Math.cos(k * 0.785) * 0.75, p.z + Math.sin(k * 0.785) * 0.75));
+    put(n, p.x, y + 0.06, p.z, m.at(m.yaw, s) + Math.PI + side * 0.25, 1.25); };
   for (const r of track.routes) {
     const look = r.side?.look; if (!look) continue; const first = r.side!.points[0], right = 'main' in first && first.d > 0 ? 1 : -1;
     const n = ({ bridge: 'sign_bridge', cable: 'sign_lift', lake: 'sign_lake', cave: 'sign_ice', mine: 'sign_mine', icewall: 'sign_ice', trail: 'sign_arrow_right' } as Record<string, string>)[look];

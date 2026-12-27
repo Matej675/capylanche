@@ -197,12 +197,18 @@ export function groundMaterial(tx: GroundTextures, look: GroundLook, sunDir: THR
         alb *= mix(vec3(1.0), vec3(0.76, 0.92, 1.10), snowy);                                      // snow lit through ice is bluish
         alb *= mix(vec3(1.0), vec3(0.58, 0.70, 0.86) * 0.95, (1.0 - snowy) * step(uInside.g, uInside.r * 1.5));   // grey rock in the mine, so that the wood stands out
         gAo = uInside.w * (0.55 + 0.9 * h); gGlow = uInside.rgb * mix(0.25, 1.0, gIce) * (0.35 + 1.3 * h * h) + gGlow * 0.4;
+        #ifndef ROAD
+        { // deep blue ice above, so that the pale floor shows the way
+          float cave_ = step(uInside.r * 1.5, uInside.b), up_ = 1.0 - vW.w * 0.45;
+          alb *= mix(vec3(1.0), vec3(0.34, 0.56, 0.86), cave_ * up_); gGlow *= mix(1.0, 0.62, cave_ * up_);
+        }
+        #endif
         gGlow += (alb + vec3(0.04)) * vLit * (0.45 + 1.0 * h);
         { // where wall and floor meet it is darker
           #ifdef ROAD
-          float ao_ = 1.0 - 0.50 * smoothstep(0.80, 1.12, abs(vRoad.z));
+          float ao_ = 1.0 - 0.62 * smoothstep(0.90, 1.12, abs(vRoad.z));
           #else
-          float ao_ = 1.0 - 0.50 * vW.w;
+          float ao_ = 1.0 - 0.62 * vW.w;
           #endif
           gAo *= ao_; gGlow *= ao_;
         }

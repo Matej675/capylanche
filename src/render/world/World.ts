@@ -48,7 +48,7 @@ export class World {
   private readonly mats: GroundMaterial[] = []; private readonly poles: THREE.InstancedMesh[] = []; private readonly roads: THREE.Mesh[] = []; private readonly land: LandBlock[]; private readonly inInfo: InsideInfo = { kind: null, amount: 0 };
   /** 0 outside .. 1 in a tunnel, smoothed */
   inside = 0; insideKind: 'cave' | 'mine' = 'cave'; private weather = 0;
-  private readonly paint: THREE.Mesh | null; private readonly kicks: THREE.Mesh[]; private readonly nets: THREE.Group;
+  private readonly paint: THREE.Mesh[]; private readonly kicks: THREE.Mesh[]; private readonly nets: THREE.Group;
   /** 0 day .. 1 sunset, rises on the last third of the mountain */
   dusk = 0;
   private constructor(readonly track: Track, readonly def: TrackDef, tx: GroundTextures, sky: SkyAssets, farA: FarAssets, readonly props: PropLibrary, readonly opt: WorldOptions) {
@@ -78,7 +78,7 @@ export class World {
     this.structures = new Structures(track, this.terrain, props, { land, cave: caveWall, mine: mineWall }); s.add(this.structures.group); for (const m of this.roads) if (m.material === caveRoad || m.material === mineRoad) bakeGlows(m.geometry, this.structures.glows);
     this.land = terrainMeshes(this.terrain, land, this.structures.holeAt); for (const b of this.land) { for (const m of [b.near, b.far]) if (m) s.add(m); if (b.near) b.near.castShadow = true; if (b.far) { const q = shadeOnly(new THREE.Mesh(b.far.geometry, POST_MAT), false, true); q.position.y = -1.2; q.updateMatrixWorld(); q.matrixWorldAutoUpdate = false; q.name = 'terrainShade'; s.add(q); } }
     s.add(farMountains(this.terrain, farA, tx, th.far.base, th.ground.snow, th.ground.rock));
-    this.paint = rampPaint(track); if (this.paint) s.add(this.paint); this.kicks = kickerBlocks(track); if (this.kicks.length) s.add(...this.kicks);
+    this.paint = rampPaint(track); if (this.paint.length) s.add(...this.paint); this.kicks = kickerBlocks(track); if (this.kicks.length) s.add(...this.kicks);
     this.nets = nets(track, this.terrain); s.add(this.nets);
     this.dressing = dress(track, this.terrain, props, [0.72, 0.9, 1][lvl]);
     this.field = props.createField([...this.dressing.items, ...this.structures.items], { chunk: 44, shadow: true }); s.add(this.field.object);
@@ -112,14 +112,15 @@ export class World {
     const w = race ? race.mountain.weather : 0; this.weather += (w - this.weather) * (dt > 0 ? 1 - Math.exp(-0.8 * dt) : 1); 
     if (r) { const at = r.at(r.mainS, s), u = Math.min(1, Math.max(0, (at / this.track.finish - 0.69) / 0.15)); this.dusk += (u * u * (3 - 2 * u) - this.dusk) * (dt > 0 ? 1 - Math.exp(-1.2 * dt) : 1); }
     this.applyMood();
-    const cave = this.insideKind === 'cave'; let warm = 0; if (this.inside > 0.01) for (const q of this.structures.glows) if (q.r > 1) warm = Math.max(warm, 1 - q.p.distanceTo(focus) / 13); this.lamp.color.set(cave ? 0x58c4ff : 0xffc68c); if (cave && warm > 0) this.lamp.color.lerp(WARM, warm * 0.85); this.lamp.intensity = this.inside * (cave ? 16 + 26 * Math.max(0, warm) : 13) * (cave ? 1 : 0.9 + 0.1 * Math.sin(time * 13) * Math.sin(time * 7.3)); this.lamp.position.copy(focus).addScaledVector(forward, 5); this.lamp.position.y += 3.4;
+    const cave = this.insideKind === 'cave'; let warm = 0; if (this.inside > 0.01) for (const q of this.structures.glows) if (q.r > 1) warm = Math.max(warm, 1 - q.p.distanceTo(focus) / 13); this.lamp.color.set(cave ? 0x58c4ff : 0xffc68c); if (cave && warm > 0) this.lamp.color.lerp(WARM, warm * 0.85); this.lamp.intensity = this.inside * (cave ? 16 + 26 * Math.max(0, warm) : 13) * (cave ? 1 : 0.9 + 0.1 * Math.sin(time * 13) * Math.sin(time * 7.3)); this.lamp.position.copy(focus).addScaledVector(forward, cave ? 2.5 : -2.4); this.lamp.position.y += cave ? 3.4 : 2.9;
     // detail by distance
     const cp = camera.position; for (const b of this.land) if (b.near && b.far) { const dx = Math.max(b.x0 - cp.x, 0, cp.x - b.x1), dz = Math.max(b.z0 - cp.z, 0, cp.z - b.z1), n = dx * dx + dz * dz < 190 * 190; b.near.visible = n; b.far.visible = !n; }
     for (const m of this.roads) { const b = m.geometry.boundingSphere!; m.visible = Math.hypot(b.center.x - cp.x, b.center.z - cp.z) - b.radius < 760; }
+    for (const l of [this.paint, this.kicks]) for (const m of l) { const b = m.geometry.boundingSphere!; m.visible = Math.hypot(b.center.x - cp.x, b.center.z - cp.z) - b.radius < 420; }
     for (const p of this.poles) { const b = p.boundingSphere!; p.visible = Math.hypot(b.center.x - cp.x, b.center.z - cp.z) - b.radius < 330; }
     this.structures.update(dt, time, race, camera.position); this.sun.update(focus, forward);
     this.props.updateWind(time, 0.45 + 0.4 * w); this.field.update(camera.position, this.opt.level, camera);
   }
-  dispose(): void { for (const k of this.kicks) k.geometry.dispose(); this.nets.traverse(o => { const q = o as THREE.Mesh; if (!q.isMesh) return; q.geometry.dispose(); const mt = q.material as THREE.MeshStandardMaterial; mt.map?.dispose(); mt.dispose(); }); if (this.paint) { const m = this.paint.material as THREE.MeshStandardMaterial; m.map?.dispose(); m.dispose(); this.paint.geometry.dispose(); } this.field.dispose(); this.structures.dispose(); for (const p of this.poles) { p.geometry.dispose(); (p.material as THREE.Material).dispose(); p.dispose(); } this.sun.dispose(); this.sky.dispose(); this.scene.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh && (m.name.startsWith('road') || m.name.startsWith('terrain'))) m.geometry.dispose(); if (m.name === 'far') { m.geometry.dispose(); (m.material as THREE.Material).dispose(); } }); for (const m of this.mats) m.dispose(); this.scene.clear(); }
+  dispose(): void { for (const k of this.kicks) k.geometry.dispose(); this.nets.traverse(o => { const q = o as THREE.Mesh; if (!q.isMesh) return; q.geometry.dispose(); const mt = q.material as THREE.MeshStandardMaterial; mt.map?.dispose(); mt.dispose(); }); for (const q of this.paint) { const m = q.material as THREE.MeshStandardMaterial; m.map?.dispose(); m.dispose(); q.geometry.dispose(); } this.field.dispose(); this.structures.dispose(); for (const p of this.poles) { p.geometry.dispose(); (p.material as THREE.Material).dispose(); p.dispose(); } this.sun.dispose(); this.sky.dispose(); this.scene.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh && (m.name.startsWith('road') || m.name.startsWith('terrain'))) m.geometry.dispose(); if (m.name === 'far') { m.geometry.dispose(); (m.material as THREE.Material).dispose(); } }); for (const m of this.mats) m.dispose(); this.scene.clear(); }
 }
 const WARM = new THREE.Color(0xffb066), _grey = new THREE.Color(), _to = new THREE.Color();

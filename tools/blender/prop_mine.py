@@ -91,9 +91,11 @@ def minecart(lod):
     s = snow_pillow(.98, 1.52, .24, 4, 8, 8).move(0, y1 - .16, 0); g.add(s); r = np.random.default_rng(2)
     for i in range(6 if lod == 0 else 3): o = lathe([(0, -.5), (.40, -.35), (.5, 0), (.36, .34), (0, .5)], 6, 'rock', (.75, .75, .8) if i % 3 else (2, 1.25, .35), angle=50); o.P += noise3(o.P * 3 + i * 9)[:, None] * .22; o.smooth(40); g.add(o.scale(r.uniform(.2, .34)).ry(i).move(r.uniform(-.3, .3), y1 + .03, r.uniform(-.55, .55)))
     return finish(g, dist=.9)
-def barrel(lod):
-    reseed(64); g = barrel_g(lod, .34, .95).add(snow_pillow(.54, .54, .16, 3, 7, 7).move(0, .925, 0), mound(.56, .54, .12, 4, 10 if lod == 0 else 6, 3 if lod == 0 else 2)); return finish(g, dist=.6)
-def crate(lod):
+def barrel(lod, dry=False):
+    reseed(64); g = barrel_g(lod, .34, .95)
+    if dry: return {k: v.set(snow=0) for k, v in finish(g, dist=.6).items()}
+    g.add(snow_pillow(.54, .54, .16, 3, 7, 7).move(0, .925, 0), mound(.56, .54, .12, 4, 10 if lod == 0 else 6, 3 if lod == 0 else 2)); return finish(g, dist=.6)
+def crate(lod, dry=False):
     reseed(65); g = Geo(); S = .92; r = np.random.default_rng(65); 
     if lod == 0:
         for f in range(4):
@@ -101,6 +103,7 @@ def crate(lod):
             g.add(box(.11, S, .05, .012, 'timber', (1.15, .92, .7), 1).move(-S / 2 + .055, S / 2, S / 2).ry(f * np.pi / 2), box(S - .1, .11, .05, .012, 'timber', (1.15, .92, .7), 0).move(0.0, .055, S / 2).ry(f * np.pi / 2), box(S - .1, .11, .05, .012, 'timber', (1.15, .92, .7), 0).move(0., S - .055, S / 2).ry(f * np.pi / 2)); g.add(beam((-S / 2 + .12, .12, S / 2 - .005), (S / 2 - .06, S - .12, S / 2 - .005), .10, .04, .01, 'timber', (1.1, .88, .66), up=(0, 0, 1)).ry(f * np.pi / 2))
         g.add(box(S, .04, S, .01, 'plank', (1.3, 1.05, .82), 0).move(0, S - .01, 0))
     else: g.add(box(S + .04, S, S + .04, 0, 'plank', (1.2, .98, .76), 0).move(0, S / 2, 0))
+    if dry: return {k: v.set(snow=0) for k, v in finish(g, dist=.7).items()}
     g.add(snow_pillow(S + .03, S + .03, .17, 6, 9 if lod == 0 else 6, 9 if lod == 0 else 6).move(0, S + .005, 0), mound(.80, .80, .13, 5, 12 if lod == 0 else 6, 3 if lod == 0 else 2)); return finish(g, dist=.7)
 def mine_lamp(lod):
     """Hanging tunnel lamp. Origin at the ceiling hook, bulb about 0.8 m below."""
@@ -111,8 +114,8 @@ def mine_lamp(lod):
     g.D[:, 2] = np.clip(-g.P[:, 1] * 120, 0, 255); return {'solid': g.set(snow=0)}
 if __name__ == '__main__':
     only = sys.argv[3].split(',') if len(sys.argv) > 3 else None
-    S = dict(mine_entrance=mine_entrance, mine_frame=mine_frame, rail_segment=rail, minecart=minecart, barrel=barrel, crate_wood=crate, mine_lamp=mine_lamp)
-    X = dict(mine_entrance=dict(opening=[7, 5], cull=1000), mine_frame=dict(opening=[7, 5], spacing=5, cull=160), rail_segment=dict(length=3, gauge=GAUGE, railTop=RAIL_TOP, sleeper=dict(spacing=.6, width=1.9, height=.13, depth=.22, y=.03), profile=(rail_profile() + [0, .09]).round(4).tolist(), cull=170), minecart=dict(railTop=RAIL_TOP, cull=220), mine_lamp=dict(light=[0, -.8, 0], cull=200), barrel=dict(cull=170), crate_wood=dict(cull=170)); pr = {}
+    S = dict(mine_entrance=mine_entrance, mine_frame=mine_frame, rail_segment=rail, minecart=minecart, barrel=barrel, crate_wood=crate, barrel_dry=lambda l: barrel(l, True), crate_dry=lambda l: crate(l, True), mine_lamp=mine_lamp)
+    X = dict(mine_entrance=dict(opening=[7, 5], cull=1000), mine_frame=dict(opening=[7, 5], spacing=5, cull=160), rail_segment=dict(length=3, gauge=GAUGE, railTop=RAIL_TOP, sleeper=dict(spacing=.6, width=1.9, height=.13, depth=.22, y=.03), profile=(rail_profile() + [0, .09]).round(4).tolist(), cull=170), minecart=dict(railTop=RAIL_TOP, cull=220), mine_lamp=dict(light=[0, -.8, 0], cull=200), barrel=dict(cull=170), crate_wood=dict(cull=170), barrel_dry=dict(cull=90), crate_dry=dict(cull=90)); pr = {}
     for k, f in S.items():
         if only and k not in only: continue
         pr[k] = dict(lods=[f(0), f(1)], extra=X.get(k)); print(k, flush=True)

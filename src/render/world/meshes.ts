@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { lerp, clamp, clamp01, noise2, smoothstep } from '../../sim/math';
 import { STEP, type Route, type Track } from '../../sim/track';
 import type { SurfaceId } from '../../tuning';
-import type { Terrain } from './terrain';
+import { covered, type Terrain } from './terrain';
 
 const SHADE_MAT = new THREE.MeshBasicMaterial();
 const OUTER = 15;               // how far the fine road mesh reaches beyond the road edge
@@ -130,8 +130,8 @@ export function terrainMeshes(terrain: Terrain, material: THREE.Material, holes:
   const x0 = Math.floor((terrain.minX - M) / SIZE), x1 = Math.ceil((terrain.maxX + M) / SIZE), z0 = Math.floor((terrain.minZ - M) / SIZE), z1 = Math.ceil((terrain.maxZ + M) / SIZE);
   const tile = (gx: number, gz: number, cells: number, away: number, into: Map<string, Buf>, group: number, sink: number, open: readonly boolean[] = [true, true, true, true]): void => {
     const st = SIZE / cells, n = cells + 3;
-    const H = new Float32Array(n * n), O = new Float32Array(n * n), C = new Float32Array(n * n);
-    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const x = gx * SIZE + (i - 1) * st, z = gz * SIZE + (j - 1) * st; H[i * n + j] = terrain.height(x, z); O[i * n + j] = terrain.near.out; if (away < 200 || sink > 4) C[i * n + j] = terrain.crevasse(st * 1.5, Math.min(13, 1.5 + st * 1.5)) ? 12 : 0; }
+    const H = new Float32Array(n * n), O = new Float32Array(n * n), C = new Float32Array(n * n), T = new Float32Array(n * n);
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const x = gx * SIZE + (i - 1) * st, z = gz * SIZE + (j - 1) * st; H[i * n + j] = terrain.height(x, z); O[i * n + j] = terrain.near.out; T[i * n + j] = terrain.roofed; if (away < 200 || sink > 4) C[i * n + j] = terrain.crevasse(st * 1.5, Math.min(13, 1.5 + st * 1.5)) ? 12 : 0; }
     const v = cells + 1, key = `${Math.floor(gx / group)}:${Math.floor(gz / group)}`; let f = into.get(key); if (!f) { f = { pos: [], nor: [], w: [], idx: [] }; into.set(key, f); }
     const { pos, nor, w, idx } = f, b = pos.length / 3; let skirtAt = b + v * v;
     for (let i = 0; i < v; i++) for (let j = 0; j < v; j++) {
@@ -148,12 +148,14 @@ export function terrainMeshes(terrain: Terrain, material: THREE.Material, holes:
       // cut along the shorter height difference for smoother ridges
       if (Math.abs(Y(k) - Y(k + v + 1)) < Math.abs(Y(k + 1) - Y(k + v))) idx.push(b + k, b + k + 1, b + k + v + 1, b + k, b + k + v + 1, b + k + v); else idx.push(b + k, b + k + 1, b + k + v, b + k + 1, b + k + v + 1, b + k + v);
     }
-    // skirts, seen from both sides
+    // skirts, seen from both sides. Above a tunnel they are short, or they would hang down into it
     const drop = st * 0.8 + 1;
-    const edge = (at: (i: number) => number): void => { for (let i = 0; i < v; i++) { const k = b + at(i); pos.push(pos[k * 3], pos[k * 3 + 1] - drop, pos[k * 3 + 2]); nor.push(nor[k * 3], nor[k * 3 + 1], nor[k * 3 + 2]); w.push(0, 0, w[k * 4 + 2], 0); if (i > 0) { const a = b + at(i - 1), s = skirtAt; idx.push(a, k, s - 1, k, s, s - 1, a, s - 1, k, k, s - 1, s); } skirtAt++; } };
+    const edge = (at: (i: number) => number): void => { for (let i = 0; i < v; i++) { const c = at(i), k = b + c, over = T[(Math.floor(c / v) + 1) * n + c % v + 1] > 0; pos.push(pos[k * 3], pos[k * 3 + 1] - (over ? 0.6 : drop), pos[k * 3 + 2]); nor.push(nor[k * 3], nor[k * 3 + 1], nor[k * 3 + 2]); w.push(0, 0, w[k * 4 + 2], 0); if (i > 0) { const a = b + at(i - 1), s = skirtAt; idx.push(a, k, s - 1, k, s, s - 1, a, s - 1, k, k, s - 1, s); } skirtAt++; } };
     if (open[0]) edge(i => i); if (open[1]) edge(i => cells * v + i); if (open[2]) edge(i => i * v); if (open[3]) edge(i => i * v + cells);
   };
-  const outs = new Map<string, number>(), awayOf = (gx: number, gz: number): number => { const k = `${gx}:${gz}`; let o = outs.get(k); if (o === undefined) { terrain.height((gx + 0.5) * SIZE, (gz + 0.5) * SIZE); o = terrain.near.out; outs.set(k, o); } return o; };
+  // a hill with a tunnel in it needs fine squares: coarse ones would cut into the tunnel
+  const deep: [number, number][] = []; for (const r of terrain.track.routes) { const c = covered(r); if (c && (r.side?.look === 'cave' || r.side?.look === 'mine')) for (let s = c[0]; s < c[1]; s += 12) deep.push([r.at(r.x, s), r.at(r.z, s)]); }
+  const outs = new Map<string, number>(), awayOf = (gx: number, gz: number): number => { const k = `${gx}:${gz}`; let o = outs.get(k); if (o === undefined) { terrain.height((gx + 0.5) * SIZE, (gz + 0.5) * SIZE); o = terrain.near.out; for (const q of deep) if (q[0] > gx * SIZE - 14 && q[0] < (gx + 1) * SIZE + 14 && q[1] > gz * SIZE - 14 && q[1] < (gz + 1) * SIZE + 14) { o = Math.min(o, 100); break; } outs.set(k, o); } return o; };
   for (let gx = x0; gx < x1; gx++) for (let gz = z0; gz < z1; gz++) {
     const away = awayOf(gx, gz), rim = (x: number, z: number): boolean => x < x0 || x >= x1 || z < z0 || z >= z1 || awayOf(x, z) < 130;      // two quiet tiles fit together without a skirt
     if (away < 130) { tile(gx, gz, 36, away, near, 2, 3.4); tile(gx, gz, 12, 1e9, low, 2, 6); } else tile(gx, gz, 16, away, quiet, 4, 3.4, [rim(gx - 1, gz), rim(gx + 1, gz), rim(gx, gz - 1), rim(gx, gz + 1)]);

@@ -518,5 +518,21 @@
 {
 "solid": 1834
 }
+],
+"barrel_dry": [
+{
+"solid": 488
+},
+{
+"solid": 54
+}
+],
+"crate_dry": [
+{
+"solid": 1452
+},
+{
+"solid": 12
+}
 ]
 }
