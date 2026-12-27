@@ -19,7 +19,9 @@ export async function loadFar(base: string, id: string, load: (url: string, srgb
   return { ...q, normal, shade };
 }
 
-export function farMountains(t: Terrain, a: FarAssets, tx: GroundTextures, base: number, snow: THREE.ColorRepresentation, rock: THREE.ColorRepresentation): THREE.Mesh {
+/** The land the mountains must join: any height field with bounds. */
+export type Inland = Pick<Terrain, 'minX' | 'maxX' | 'minZ' | 'maxZ' | 'height'>;
+export function farMountains(t: Inland, a: FarAssets, tx: GroundTextures, base: number, snow: THREE.ColorRepresentation, rock: THREE.ColorRepresentation): THREE.Mesh {
   const M = 700, x0 = t.minX - M, x1 = t.maxX + M, z0 = t.minZ - M, z1 = t.maxZ + M, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, hx = (x1 - x0) / 2, hz = (z1 - z0) / 2;
   const sample = (x: number, z: number): number => { const u = clamp((x - cx) / SIZE + 0.5, 0, 0.9999) * (a.w - 1), v = clamp((z - cz) / SIZE + 0.5, 0, 0.9999) * (a.w - 1), i = Math.floor(u), j = Math.floor(v), f = u - i, g = v - j, k = j * a.w + i; return lerp(lerp(a.h[k], a.h[k + 1], f), lerp(a.h[k + a.w], a.h[k + a.w + 1], f), g); };
   const A = 720, rows: number[] = [-60]; for (let r = 20, d = 46; r < 7600; r += d, d *= 1.055) rows.push(r);

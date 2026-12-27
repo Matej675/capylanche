@@ -145,13 +145,13 @@ export class Session {
   // ------------------------------------------------------------------ intro: three short shots down the mountain
   private intro(dt: number): void {
     void dt; const t = this.race.track, m = t.main, T = this.phaseT, shots = [
-      { s: t.finish - 60, a: [34, 20], b: [16, 11], look: 46, ly: 3, len: 2.3 },
+      { s: t.finish - 74, a: [15, 26], b: [7, 13], look: 66, ly: 3, len: 2.3 },
       { s: (t.sections.find(q => q.id === 'ravine') ?? t.sections[Math.floor(t.sections.length / 2)]).s0 + 40, a: [-22, 24], b: [-8, 13], look: 60, ly: 0, len: 2.3 },
-      { s: t.start - 2, a: [8.5, 7.5], b: [3, 2.6], look: -9, ly: 1.1, len: 2.8 }] as const;
+      { s: t.start - 2, a: [7, 5.6], b: [2.6, 1.9], look: -9, ly: 1.1, len: 2.8 }] as const;
     let u = T, i = 0; while (i < shots.length && u > shots[i].len) { u -= shots[i].len; i++; }
     if (i >= shots.length) { this.fade = 0.0; this.setPhase('race'); return; }
     const q = shots[i], e = smooth(clamp01(u / q.len)), k = e * 0.75 + u / q.len * 0.25, last = i === shots.length - 1, cam = this.camera.cam;
-    const s = last ? lerp(t.start + 16, t.start + 5, k) : q.s - lerp(30, 0, k), d = lerp(q.a[0], q.b[0], k), h = lerp(q.a[1], q.b[1], k), p = t.pointOn(m, s, d, 0), g = Math.max(p.y, this.d.world.terrain.height(p.x, p.z));
+    const s = last ? lerp(t.start + 13, t.start + 4.5, k) : q.s - lerp(30, 0, k), d = lerp(q.a[0], q.b[0], k), h = lerp(q.a[1], q.b[1], k), p = t.pointOn(m, s, d, 0), g = Math.max(p.y, this.d.world.terrain.height(p.x, p.z));
     const l = last ? t.pointOn(m, t.start - 7, 0, q.ly) : t.pointOn(m, s + q.look, 0, q.ly);
     cam.up.set(0, 1, 0); cam.position.set(p.x, Math.max(g + 1.6, p.y + h), p.z); cam.lookAt(l.x, l.y, l.z); if (cam.fov !== 50) { cam.fov = 50; cam.updateProjectionMatrix(); }
     this.camera.fwd.set(l.x - p.x, 0, l.z - p.z).normalize(); this.focus.set(l.x, l.y, l.z);

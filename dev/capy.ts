@@ -27,7 +27,8 @@ const gm = new THREE.PlaneGeometry(80, 80, 200, 200); gm.rotateX(-Math.PI / 2); 
 const ground = new THREE.Mesh(gm, new THREE.MeshStandardMaterial({ color: '#e9eff8', roughness: .85 })); ground.receiveShadow = true; scene.add(ground);
 
 const cam = new THREE.PerspectiveCamera(30, W / H, .05, 200);
-const P = (o: Partial<DriverPose>): DriverPose => ({ ...defaultPose(), ...o }), sp = num('speed', 0);
+/** ?posture=low or crouch puts any pose on another kind of sled. */
+const P = (o: Partial<DriverPose>): DriverPose => ({ ...defaultPose(), posture: (new URLSearchParams(location.search).get('posture') ?? 'sit') as DriverPose['posture'], ...o }), sp = num('speed', 0);
 const POSES: Record<string, () => DriverPose> = {
   ride: () => P({ speed: sp }), low: () => P({ posture: 'low', speed: sp }), crouch: () => P({ posture: 'crouch', speed: sp }), left: () => P({ steer: -1, lean: -1, speed: 1 }), right: () => P({ steer: 1, lean: 1, speed: 1 }), driftL: () => P({ steer: -1, lean: -.7, drift: -1, speed: 1 }), driftR: () => P({ steer: 1, lean: .7, drift: 1, speed: 1 }),
   air: () => P({ air: 1, speed: 1 }), boost: () => P({ tuck: 1, speed: 1.5 }), aim: () => P({ aim: 1, speed: 1 }), sip: () => P({ sipT: num('k', .5) }), horn: () => P({ hornT: num('k', .5) }), throw: () => P({ throwT: num('k', .2) }), hit: () => P({ hit: 1 }), wave: () => P({ wave: 1 }), glare: () => P({ angry: 1, lookYaw: .5 }), duck: () => P({ duck: 1 }), celebrate: () => P({ mode: 'stand', celebrate: 1 }), sad: () => P({ mode: 'stand', sad: 1 }), stand: () => P({ mode: 'stand' }), hotspring: () => P({ mode: 'hotspring' }), crowd: () => P({ mode: 'crowd' }), singed: () => P({ singed: 1 }), look: () => P({ lookYaw: .9, lookPitch: .1 }), sit: () => P({}),

@@ -48,7 +48,19 @@ def whoosh(dur, f0_, f1_, f2_, pk=.45, q=1.1, col=-2, a=2.0):
     f = np.interp(t, [0, pk, 1], [f0_, f1_, f2_]); e = np.where(t < pk, (t / pk) ** a, (1 - (t - pk) / (1 - pk)) ** a)
     return norm(sweep(x, f, q, 'bp') * e * (1 + .25 * slow(n, 14, -1, 1)), -1)
 def sparkle(notes, step=.05, inst='glock', v=.6, dur=.7, spread=0.0): return mix([(nt(inst, k, dur, v * u(.85, 1)), i * step + u(0, .006), 0, u(-spread, spread)) for i, k in enumerate(notes)])
-def circ(f, x): n = len(x); return f(np.concatenate([x, x, x]))[n:2 * n]
+def fit(x, n, xf=1.0):
+    """A recording as a seamless loop of exactly n samples."""
+    if len(x) >= n + n_(xf): return loopify(x[: n + n_(xf)], xf)
+    g = grains(x, n / SR + 1e-6, 5, (.6, min(1.6, len(x) / SR * .8)), (.97, 1.03), (-2, 0), ch=x.ndim); return g[:n]
+_eq, LOOP, INSIDE = eq, False, False
+def eq(x, *c):
+    """While a loop is being built every filter runs around the loop, so that it leaves no step at the edge."""
+    return circ(lambda y: _eq(y, *c), x) if LOOP and not INSIDE and len(x) > 2 * SR else _eq(x, *c)
+def circ(f, x):
+    global INSIDE
+    was, INSIDE, n = INSIDE, True, len(x)
+    try: return f(np.concatenate([x, x, x]))[n:2 * n]
+    finally: INSIDE = was
 def texture(srcs, dur, rate=9, gl=(.25, .6), pitch=(.94, 1.06), ch=1, gain=(-4, 0)):
     """Seamless bed: overlapping slices from the loud parts of recordings, wrapped round the loop end."""
     parts = []
@@ -125,7 +137,7 @@ def _(i):
     return circ(lambda y: eq(y, ('hp', 70), ('pk', 600, .8, 5), ('lp', 5500)), norm(x, -3) * sl + norm(b, -6) * sl + norm(eq(w, ('lp', 1200)), -12))
 @lp('wind')
 def _(i):
-    x = loopify(F(521820, 2, 13, 'stereo'), 2.5); g = loopify(F(877968, 5, 16, 'stereo'), 2.5); n = min(len(x), len(g))
+    x = loopify(F(521820, 2, 13, 'stereo'), 2.5); n = len(x); g = fit(F(877968, 5, 16, 'stereo'), n, 2)
     x = circ(lambda y: flatten(y, .8, .6), x[:n]); return circ(lambda y: eq(y, ('hp', 110), ('pk', 700, .7, 3)), norm(x, -3) + norm(g[:n], -13))
 @lp('drift')
 def _(i):
@@ -135,7 +147,7 @@ def _(i):
 def _(i):
     n = n_(4); t = np.arange(n) / SR; y = np.zeros((n, 2))
     for k, note in enumerate(['D5', 'A5', 'D6', 'F#6']):
-        g = loopify(st(nt('glass', note, 5, .8))[n_(.5):n_(4.5) + n_(.5)], .5)[:n]; g = pad(g, n)
+        g = loopify(st(nt('glass', note, 5, .8))[n_(.5):n_(4.5) + n_(.5)], .5)[:n]; 
         y += norm(g, -8) * (.6 + .4 * np.sin(2 * np.pi * (4 + 2 * k) * t / 4 + k))[:, None] * (1, .9, .6, .4)[k]
     s = grains(F(264420), 4, 26, (.02, .06), (1.6, 2.4), (-16, -4), ch=2); return mono(circ(lambda y: eq(y, ('hp', 350)), y + eq(norm(s, -10), ('hp', 3000)))) 
 @lp('boost')
@@ -155,25 +167,25 @@ def _(i):
     x = loopify(F(507099, 1, 6), .8); c = grains(F(95564, 5.6, 7.4), len(x) / SR, 10, (.1, .3), (.8, 1), (-6, 0)); return circ(lambda y: eq(y, ('hp', 200), ('pk', 2200, 1, 3)), norm(x, -5) + norm(pad(c, len(x)), -7))
 @lp('steam')
 def _(i):
-    x = circ(lambda y: flatten(y, .5), loopify(F(365071, 1.2, 7), 1.2)); b = pad(loopify(F(370217, 1, 8), .8), len(x)); return circ(lambda y: eq(y, ('hp', 200), ('hs', 6000, -5)), norm(x, -8) + norm(b, -8))
+    x = circ(lambda y: flatten(y, .5), loopify(F(365071, 1.2, 7), 1.2)); b = fit(F(370217, 1, 8), len(x), .8); return circ(lambda y: eq(y, ('hp', 200), ('hs', 6000, -5)), norm(x, -8) + norm(b, -8))
 @lp('shieldHum')
 def _(i):
     n = n_(4); t = np.arange(n) / SR; y = np.zeros(n)
     for k, note in enumerate(['A3', 'D4', 'F#4', 'A4', 'E5']):
         f = round(hz(midi(note)) * 4) / 4; y += (np.sin(2 * np.pi * f * t) + .35 * np.sin(4 * np.pi * f * t + 1) + .5 * np.sin(2 * np.pi * (f + .5) * t)) * (.6 + .4 * np.sin(2 * np.pi * (k + 2) * t / 4 + k)) * .8 ** k
-    s = mono(pad(loopify(st(nt('glass', 'A5', 5.2, .8))[n_(.6):], .5), n)); return norm(y, -4) + norm(s, -14) + norm(circ(lambda y: eq(y, ('bp', 2400, 2)), colored(4, -2)), -26)
+    s = mono(fit(st(nt('glass', 'A5', 5.2, .8))[n_(.6):], n, .5)); return norm(y, -4) + norm(s, -14) + norm(circ(lambda y: eq(y, ('bp', 2400, 2)), colored(4, -2)), -26)
 @lp('rescueWinch')
 def _(i):
     x = loopify(F(187681, .2, 4.6), .4); c = grains(F(376195), len(x) / SR, 11, (.04, .09), (.7, .9), (-5, 0)); return circ(lambda y: eq(y, ('hp', 90), ('lp', 7000)), norm(x, -5) + norm(pad(c, len(x)), -6))
 @lp('avalanche', -15, 3)
 def _(i):
-    D = 9.0; a = pad(loopify(F(438683, 3, 14, 'stereo'), 2), n_(D)); b = texture([(F(810962, 1, 9), 0), (F(810962, 13, 18), 0), (F(162674, .5, 4), -4)], D, rate=8, gl=(.5, 1.4), pitch=(.55, .9), ch=2)
+    D = 9.0; a = fit(F(438683, 3, 14, 'stereo'), n_(D), 2); b = texture([(F(810962, 1, 9), 0), (F(810962, 13, 18), 0), (F(162674, .5, 4), -4)], D, rate=8, gl=(.5, 1.4), pitch=(.55, .9), ch=2)
     l = loopify(F(184313, 2, 2 + D + 2), 2)[:n_(D)]; h = texture([(F(457528), 0), (F(167076), 0)], D, rate=12, gl=(.3, .8), pitch=(.6, 1), ch=2)
     x = norm(a, -5) + norm(b, -4) + st(norm(l, -4)) + norm(eq(h, ('hp', 900)), -13)
     return circ(lambda y: comp(eq(sat(y, 5), ('hp', 28), ('ls', 90, 3), ('pk', 320, .7, -2)), -16, 2.5, .02, .3), x)
 @lp('crowd', -20, 3)
 def _(i):
-    a = loopify(F(397435, 3, 14, 'stereo'), 2.5); n = len(a); b = pad(loopify(F(264377, 1, 12, 'stereo'), 2.5), n)
+    a = loopify(F(397435, 3, 14, 'stereo'), 2.5); n = len(a); b = fit(F(264377, 1, 12, 'stereo'), n, 2.5)
     g = grains(F(583078, 5, 40), n / SR, 7, (.12, .4), (.55, .85), (-12, 0), ch=2); return circ(lambda y: eq(y, ('hp', 150), ('hs', 7000, -3)), norm(a, -4) + norm(b, -8) + norm(eq(g, ('hp', 400)), -11))
 @lp('startWind', -22)
 def _(i):
@@ -183,7 +195,7 @@ def _(i):
     return norm(x, -3) + norm(fl, -13)
 @lp('cave', -24)
 def _(i):
-    a = loopify(F(177958, 2, 16, 'stereo'), 1.5); b = pad(loopify(F(553080, 2, 18, 'stereo'), 2), len(a)); return circ(lambda y: eq(y, ('hp', 50)), norm(a, -5) + norm(eq(b, ('lp', 900)), -9))
+    a = loopify(F(177958, 2, 16, 'stereo'), 1.5); b = fit(F(553080, 2, 18, 'stereo'), len(a), 2); return circ(lambda y: eq(y, ('hp', 50)), norm(a, -5) + norm(eq(b, ('lp', 900)), -9))
 @lp('mine', -24)
 def _(i):
     a = loopify(F(476318, 2, 15, 'stereo'), 2); n = len(a); c = grains(F(861827) if os.path.exists(FSD + '861827.ogg') else F(873248), n / SR, .5, (.3, .7), (.4, .6), (-10, 0), ch=2)
@@ -191,14 +203,14 @@ def _(i):
 @lp('forest', -24)
 def _(i):
     x = circ(lambda y: eq(y, ('hp', 250), ('lp', 3800), ('pk', 900, .6, 3)), colored(9, -4, 2)); x = x * slow(len(x), .7, .35, 1, True)[:, None]
-    s = pad(loopify(F(116136, 20, 31, 'stereo'), 1.5), len(x)); return norm(x, -6) + norm(eq(s, ('hp', 200)), -10)
+    s = fit(F(116136, 20, 31, 'stereo'), len(x), 1.5); return norm(x, -6) + norm(eq(s, ('hp', 200)), -10)
 @lp('village', -23)
 def _(i):
-    a = loopify(F(517468, 3, 17, 'stereo'), 2); n = len(a); b = pad(loopify(F(264377, 1, 12, 'stereo'), 2), n)
+    a = loopify(F(517468, 3, 17, 'stereo'), 2); n = len(a); b = fit(F(264377, 1, 12, 'stereo'), n, 2)
     return circ(lambda y: eq(y, ('hp', 160)), norm(eq(a, ('hp', 500)), -5) + norm(eq(b, ('lp', 1600)), -14))
 @lp('hotSpring', -21)
 def _(i):
-    a = loopify(F(370217, 1, 9), 1); n = len(a); b = pad(loopify(F(577880, 1, 10), 1), n); s = pad(loopify(F(365071, 1.5, 7), 1), n); return circ(lambda y: eq(y, ('hp', 90), ('hs', 6000, -4)), norm(a, -5) + norm(b, -8) + norm(s, -16))
+    a = loopify(F(370217, 1, 9), 1); n = len(a); b = fit(F(577880, 1, 10), n, 1); s = fit(F(365071, 1.5, 7), n, 1); return circ(lambda y: eq(y, ('hp', 90), ('hs', 6000, -4)), norm(a, -5) + norm(b, -8) + norm(s, -16))
 
 # ================================================================== handling
 @sfx('driftStart', 4)
@@ -458,7 +470,8 @@ irx('forest', lambda i: ir_room(.7, .02, 3200, early=((.024, 5, -.7), (.047, 4, 
 irx('open', lambda i: ir_room(1.9, .11, 1700, early=((.17, 9, -.8), (.33, 7, .8), (.61, 5, -.4), (.98, 3, .5)), s=2.2))
 
 def build(name):
-    bank, kind, f, cnt, cls, q = R[name]; res = []
+    global LOOP
+    bank, kind, f, cnt, cls, q = R[name]; res = []; LOOP = kind == 'loop'
     for i in range(cnt):
         seed(zlib.crc32(name.encode()) + i); x = f(i)
         if kind == 'ir': x = norm(x, -3)
@@ -467,7 +480,7 @@ def build(name):
             if truepeak(x) > -1.6: x = circ(lambda y: limit(y, -1.8), x)
             m = n_(.05); lv = lufs(np.concatenate([x, x])); x = np.concatenate([x[-m:], x, x[:m]])   # overlap for the player (LOOP_PAD)
         else:
-            t, c = CLS['voice' if name.startswith('vo_') else cls]; x = eq(x, ('hp', 25)); x = trim(x, -30 if name.startswith('vo_') else -52, .004 if name.startswith('vo_') else .001, .03); x = x * db(t - loudmax(x)); x = limit(x, c - .3); x = fade(x, .0005, .015)
+            t, c = CLS['voice' if name.startswith('vo_') else cls]; x = eq(x, ('hp', 25)); x = x[max(0, np.flatnonzero(follow(x, .001, .01) > follow(x, .001, .01).max() * .06)[0] - 200):] if name.startswith('vo_') else x; x = trim(x, -52, .001, .03); x = x * db(t - loudmax(x)); x = limit(x, c - .3); x = fade(x, .0005, .015)
         write_ogg(f'{OUT}{bank}/{name}.{i}.ogg', x, q); res.append((len(x) / SR, truepeak(x), lufs(x) if kind == 'loop' else loudmax(x)))
     return res
 def eqc(x): return circ(lambda y: eq(y, ('hp', 24)), x)

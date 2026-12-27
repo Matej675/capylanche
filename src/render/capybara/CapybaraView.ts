@@ -102,6 +102,8 @@ export class CapybaraView {
   react(kind: 'happy' | 'nod' | 'surprised'): void { this.reactKind = kind; this.reactT = 0; }
 
   update(dt: number, p: DriverPose): void {
+    // standing: the soles, not the ankle joints, touch the ground
+    this.inner.position.y = p.mode === 'stand' || p.mode === 'crowd' ? -0.142 * this.scale : 0;
     dt = Math.min(dt, .1); this.t += dt; const t = this.t, c = this.tgt, b = this.base;
     this.motion(dt, p);
     // ---- 1. base pose

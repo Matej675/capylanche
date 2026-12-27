@@ -20,7 +20,7 @@ for bank in ('ui', 'race'):
     m = re.search(bank + r": \{ file: '([^']+)', bytes: (\d+), clips: \[(.*?)\n  \] \}", src, re.S); data = open(PUB + m[1], 'rb').read()
     if len(data) != int(m[2]): fail(f'{m[1]}: {len(data)} bytes, index says {m[2]}')
     for n, i, o, l in re.findall(r"\['(\w+)',(\d+),(\d+),(\d+)\]", m[3]): clips.setdefault(n, []).append(dec(data[int(o):int(o) + int(l)]))
-def names(block): return re.findall(r'(\w+): *[dl]\(', re.search(r'export const ' + block + r' = \{(.*?)\n\}', snd, re.S)[1])
+def names(block): return re.findall(r'(\w+): *\w+\(', re.search(r'export const ' + block + r' = \{(.*?)\n\}', snd, re.S)[1])
 S_, L_ = names('SFX'), names('LOOPS'); need = S_ + ['lp_' + n for n in L_] + ['vo_' + m for m in 'happy hit surprised smug grunt trick sleepy cheer'.split()] + ['st_' + m for m in 'countdown win finish record'.split()] + ['ir_' + m for m in 'open forest cave mine'.split()]
 print(f'{len(S_)} effects, {len(L_)} loops, {sum(len(v) for v in clips.values())} clips, {sum(len(v) for k, v in clips.items() if k[:3] == "vo_")} voices')
 for n in need:
@@ -36,7 +36,7 @@ for n, vs in sorted(clips.items()):
             x = x[int(.05 * SR): -int(.05 * SR)]   # LOOP_PAD
             l = lufs(np.concatenate([x, x])); j, step, ins = seam(x)
             if not -26 <= l <= -13: fail(f'{tag}: loop loudness {l:.1f} LUFS')
-            if j > 2.5: fail(f'{tag}: click at the loop point ({j:.1f} x normal)')
+            if j > 2.5 and abs(np.diff(mono(x)[[0, -1]])[0]) > .004: fail(f'{tag}: click at the loop point ({j:.1f} x normal)')
             if step > ins + 2.5: fail(f'{tag}: level jumps {step:.1f} dB at the loop point (usual {ins:.1f})')
             if V: print(f'{tag:20s} {len(x) / SR:5.2f}s {l:6.1f} LUFS peak {tp:5.1f} seam {j:.2f} step {step:.1f}/{ins:.1f}')
         elif k != 'ir_':

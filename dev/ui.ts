@@ -10,6 +10,8 @@ import type { Stage } from '../src/stage/types';
 import type { GameApi, HudState, RaceConfig, RaceSummary } from '../src/game/types';
 import { CAPYS, color, type ItemId } from '../src/shared/roster';
 import { Ui } from '../src/ui/Ui';
+import { host } from '../src/stage/Diorama';
+import type { Game } from '../src/game/Game';
 import { save, store } from '../src/ui/save';
 import { BootScreen, TitleScreen } from '../src/ui/screens/Title';
 import { PairScreen } from '../src/ui/screens/Pair';
@@ -62,6 +64,7 @@ function summary(cfg: RaceConfig): RaceSummary {
 
 // ---------------------------------------------------------------- picture behind the menus
 const pipeline = new Pipeline(document.getElementById('view') as HTMLCanvasElement, true);
+host.game = { pipe: w.pipeline } as unknown as Game;
 let stage: Stage | null = null, clock = Number(q.get('t') ?? 2), frames = 0;
 const draw = (): void => { if (!stage) return; pipeline.resize(innerWidth, innerHeight, 1); pipeline.render(stage.scene, stage.camera, stage.look, clock); };
 const advance = (sec: number): void => { for (let i = 0; i < sec * 30; i++) { clock += 1 / 30; stage?.update(1 / 30, clock); } };

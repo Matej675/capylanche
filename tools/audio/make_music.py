@@ -76,7 +76,8 @@ def master(stems, target, ceil=-1.6):
     y = F3 * db(gr)[:, None]; z = limit(y, ceil); m = np.abs(y).max(1); lim = np.where(m > 1e-4, np.minimum(1, np.abs(z).max(1) / np.maximum(m, 1e-9)), 1)
     from scipy.ndimage import minimum_filter1d, uniform_filter1d
     lim = uniform_filter1d(minimum_filter1d(lim, 384), 256); k = (db(gr) * lim)[n:]
-    return {a_: b * g * k[:, None] for a_, b in stems.items()}
+    out = {a_: b * g * k[:, None] for a_, b in stems.items()}
+    return {a_: b if truepeak(b) < -1 else limit(np.concatenate([b, b]), -1.3)[n:] for a_, b in out.items()}
 
 # ------------------------------------------------------------------ tunes (all original)
 A = 'D5:.5 F#5:.5 A5 G#5:.5 A5:.5 F#5 | B5:1.5 A5:.5 F#5 D5 | E5:.5 F#5:.5 A5 F#5:.5 E5:.5 D5 | E5:2 r:.5 A4:.5 A5:.5 r:.5 | ' \
