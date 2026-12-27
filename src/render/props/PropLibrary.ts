@@ -66,7 +66,7 @@ export class PropLibrary {
       const l = Number(lod); (d.lods[l] ??= []).push({ key: key as MatKey, geo });
       if (l === 0) { const bb = geo.boundingBox!; d.height = Math.max(d.height, bb.max.y); d.radius = Math.max(d.radius, Math.hypot(Math.max(-bb.min.x, bb.max.x), Math.max(-bb.min.z, bb.max.z))); }
     });
-    if (this.hasImpostors) IMPOSTOR_ROWS.forEach((n, i) => { const d = this.defs.get(n); if (d) { d.impostor = i; const s = impostorSize(d); impostorDims[i]!.set(s.w, s.h, i, 8); } });
+    if (this.hasImpostors) IMPOSTOR_ROWS.forEach((n, i) => { const d = this.defs.get(n); if (d) { d.impostor = i; const s = impostorSize(d); impostorDims[i]!.set(s.w, s.h, i, IMPOSTOR_ROWS.length); } });
     this.quad = new THREE.BufferGeometry(); this.quad.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-.5, 0, 0, .5, 0, 0, .5, 1, 0, -.5, 1, 0]), 3)); this.quad.setIndex([0, 1, 2, 0, 2, 3]);
   }
   names(): string[] { return [...this.defs.keys()]; }
