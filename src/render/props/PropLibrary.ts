@@ -59,8 +59,8 @@ export class PropLibrary {
       const [name, lod, key] = (o.userData.name as string ?? o.name).split('|'); if (!name || lod === undefined) return;
       let d = this.defs.get(name); if (!d) { d = { name, lods: [], radius: 0, height: 0, impostor: -1, extra: {} }; this.defs.set(name, d); }
       if (lod === 'extra') { d.extra = { ...o.userData }; return; }
-      if (!(o instanceof THREE.Mesh)) return;
-      const src = o.geometry as THREE.BufferGeometry; const geo = new THREE.BufferGeometry(); geo.setIndex(src.index);
+      if (!(o as THREE.Mesh).isMesh) return;
+      const src = (o as THREE.Mesh).geometry; const geo = new THREE.BufferGeometry(); geo.setIndex(src.index);
       for (const [a, b] of [['position', 'position'], ['normal', 'normal'], ['uv', 'uv'], ['color', 'color'], ['_data', 'aData']] as const) { const at = src.getAttribute(a); if (at) geo.setAttribute(b, at); }
       if (!src.boundingBox) src.computeBoundingBox(); geo.boundingBox = src.boundingBox!.clone(); geo.computeBoundingSphere();
       const l = Number(lod); (d.lods[l] ??= []).push({ key: key as MatKey, geo });

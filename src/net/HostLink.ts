@@ -131,7 +131,7 @@ export class HostLink {
   }
 
   get url(): string {
-    const u = new URL('controller.html', location.href);
+    const u = new URL('controller.html', document.baseURI);
     const peer = new URLSearchParams(location.search).get('peer');
     if (peer) u.searchParams.set('peer', peer);
     u.hash = this.code;

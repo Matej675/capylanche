@@ -24,7 +24,7 @@ def bough(p0, az, L, W, pitch, droop, tile, na=4, nu=4, fold=.62, tip=.35, heigh
         t = i / na; d = nz(dirs[min(i, na - 1)] + dirs[max(i - 1, 0)]); nrm = nz(np.cross(d, side)); nrm = nrm if nrm[1] > 0 else -nrm; row, uv, no, co, wi = [], [], [], [], []
         for j in range(nu + 1):
             u = j / nu * 2 - 1; au = abs(u); drop = fold * (au ** 1.45) * (.75 + .5 * t); sp = math.sqrt(max(.2, 1 - .42 * fold ** 2 * au)); p = pts[i] + side * u * W / 2 * sp - nrm * drop * W / 2 * (.55) - up * drop * W / 2 * .55
-            row.append(p); uv.append([(u + 1) / 2, .01 + .985 * t]); nn = nz(nrm * (1 - .45 * au) + side * u * .75 + out * .55 * t + up * .15); no.append(nn)
+            row.append(p); uv.append([(u + 1) / 2, .012 + .985 * t]); nn = nz(nrm * (1 - .45 * au) + side * u * .75 + out * .55 * t + up * .15); no.append(nn)
             co.append(np.clip((.34 + .66 * t ** .7) * (1 - .10 * au) * occ, 0, 1)); wi.append(255 * (.15 + .85 * t) * t * min(1, L / 2.2))
         PG.append(row); UVG.append(uv); N.append(no); C.append(co); Wd.append(wi)
     uv = np.array(UVG); return fgeo(np.array(PG), tile_uv(tile, uv[..., 0], uv[..., 1]), np.array(C)[..., None] * np.array([1, 1, 1.]), np.array(Wd), np.array(N), flip=True)
@@ -40,14 +40,14 @@ def core(H, y0, R, seg=7, rows=5, seed=0):
     for i in range(rows + 1):
         t = i / rows; row, uv, nn = [], [], []
         for j in range(seg + 1):
-            a = j / seg * 2 * np.pi; rr = R(y0 + (H - y0) * t) * (.50 + .12 * (((i + j) % 2) - .5)); row.append([math.sin(a) * rr, y0 + (H * .96 - y0) * t, math.cos(a) * rr]); uv.append([.15 + .7 * ((j % 2)), .55 + .25 * (i % 2)]); nn.append([math.sin(a), .45, math.cos(a)])
+            a = j / seg * 2 * np.pi; rr = R(y0 + (H - y0) * t) * (.30 + .08 * (((i + j) % 2) - .5)); row.append([math.sin(a) * rr, y0 + (H * .96 - y0) * t, math.cos(a) * rr]); uv.append([.15 + .7 * ((j % 2)), .55 + .25 * (i % 2)]); nn.append([math.sin(a), .45, math.cos(a)])
         PG.append(row); UVG.append(uv); N.append(nn)
     uv = np.array(UVG); PG = np.array(PG); g = fgeo(PG, tile_uv(3, uv[..., 0], uv[..., 1]), np.full(PG.shape[:2] + (1,), .33) * np.ones(3), np.zeros(PG.shape[:2]), np.array(N)); g.D[:, 3] = 1; return g
 def trunk(H, r0, seg=7, top=.9, rows=5, seed=0, flare=1.35):
     r = np.random.default_rng(seed); ys = np.linspace(-.35, H * top, rows + 1); ph = r.uniform(0, 6); path = np.column_stack([.012 * H * np.sin(ys / H * 4 + ph), ys, .012 * H * np.cos(ys / H * 3 + ph)]); path[:2, [0, 2]] *= .3
     rad = r0 * (1 - np.clip(ys / H, 0, 1)) ** .85 + .012; rad[0] *= flare * 1.1; rad[1] *= 1.05; g = tube(path, rad, seg, 'bark', (1.05, 1, .95), snow=.55, wob=.08, up=(0, 0, 1)); g.C[:, :3] *= np.clip(.55 + .45 * (1 - g.P[:, 1:2] / H * 1.5), .35, 1); return g
 
-def pine(H, R0, seed, tiles, y0=.9, step=.55, per=(7, 4), pitch=(-.18, .42), droop=(.50, .75), fat=.62, taper=.92, lod=0, bulge=.0, fold=.62, r0=None, lean=0., small=False):
+def pine(H, R0, seed, tiles, y0=.9, step=.55, per=(7, 4), pitch=(-.42, .20), droop=(.62, .95), fat=.74, taper=.92, lod=0, bulge=.0, fold=.62, r0=None, lean=0., small=False):
     r = np.random.default_rng(seed); fol, sol = Geo(), Geo()
     rad = lambda y: R0 * np.clip(1 - (y - y0) / (H - y0), .0, 1) ** taper * (1 + bulge * math.sin(math.pi * np.clip((y - y0) / (H - y0), 0, 1))) + .10
     if lod == 0:
@@ -55,14 +55,14 @@ def pine(H, R0, seed, tiles, y0=.9, step=.55, per=(7, 4), pitch=(-.18, .42), dro
         while y < H * .90:
             q = (y - y0) / (H - y0); Rr = rad(y); n = max(4, int(round(per[0] + (per[1] - per[0]) * q)))
             for i in range(n):
-                a = az + (i + r.uniform(-.22, .22)) / n * 2 * np.pi; big = r.uniform(.80, 1.14); L = Rr * big / math.cos(.35); p = np.array([math.sin(a), 0, math.cos(a)]) * .04 + [0, y + r.uniform(-.3, .3) * step, 0]
+                a = az + (i + r.uniform(-.22, .22)) / n * 2 * np.pi; big = r.uniform(.80, 1.14); L = Rr * big * 1.22; p = np.array([math.sin(a), 0, math.cos(a)]) * .04 + [0, y + r.uniform(-.3, .3) * step, 0]
                 pi_ = pitch[0] + (pitch[1] - pitch[0]) * q ** 1.4 + r.uniform(-.08, .08); dr = droop[0] + (droop[1] - droop[0]) * q + r.uniform(-.1, .15); W = max(.42, L * fat * r.uniform(.88, 1.15) * (1 + .35 * q)); fine = L > 1.15
                 fol.add(bough(p, a, L, W, pi_, dr, tiles[r.integers(len(tiles))], 4 if fine else 3, 4 if L > .8 else 2, fold * r.uniform(.85, 1.15), occ=1. - .22 * (1 - q)))
             az += 2.4; y += step * (1.08 - .46 * q); k += 1
         yy = y0 + .1
-        while yy < H * .72:
-            Rr = rad(yy) * .62; n = 5 if Rr > .5 else 4; a0 = r.uniform(0, 6)
-            for i in range(n): a = a0 + i / n * 2 * np.pi; fol.add(curtain(np.array([math.sin(a) * Rr, yy - .55 * step, math.cos(a) * Rr]), a, Rr * 1.75, step * 1.9, .62, nu=1))
+        while yy < H * .62:
+            Rr = rad(yy) * .34; n = 5 if Rr > .5 else 4; a0 = r.uniform(0, 6)
+            for i in range(n): a = a0 + i / n * 2 * np.pi; fol.add(curtain(np.array([math.sin(a) * Rr, yy - .55 * step, math.cos(a) * Rr]), a, Rr * 1.9, step * 2.0, .70, nu=1))
             yy += step * 1.45
         fol.add(core(H, y0 - .1, rad, 7, 5, seed)); sol.add(trunk(H, r0 or H * .021, 7, .9, 4, seed)); sp = 4
     else:
@@ -70,7 +70,7 @@ def pine(H, R0, seed, tiles, y0=.9, step=.55, per=(7, 4), pitch=(-.18, .42), dro
         while y < H * .88:
             q = (y - y0) / (H - y0); Rr = rad(y); n = 6 if q < .45 else (5 if q < .7 else 4)
             for i in range(n):
-                a = az + (i + r.uniform(-.15, .15)) / n * 2 * np.pi; L = Rr * r.uniform(.92, 1.1) / math.cos(.35); W = L * fat * 1.75 * (1 + .1 * q)
+                a = az + (i + r.uniform(-.15, .15)) / n * 2 * np.pi; L = Rr * r.uniform(.92, 1.1) * 1.22; W = L * fat * 1.75 * (1 + .1 * q)
                 fol.add(bough([0, y + r.uniform(-.25, .25) * st, 0], a, L, W, pitch[0] + (pitch[1] - pitch[0]) * q ** 1.4, droop[0] + (droop[1] - droop[0]) * q, tiles[r.integers(len(tiles))], 2, 2, fold * 1.1, occ=1. - .22 * (1 - q)))
             az += .62; y += st * (1.05 - .42 * q)
         fol.add(core(H, y0 - .1, lambda y: rad(y) * 1.12, 6, 3, seed)); sol.add(trunk(H, r0 or H * .021, 5, .75, 2, seed)); sp = 3

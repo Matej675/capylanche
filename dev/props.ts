@@ -16,7 +16,7 @@ const lib = await loadProps(import.meta.env.BASE_URL === './' ? '/' : import.met
 propUniforms.uNight.value = night; propUniforms.uSnow.value = num('snow', .5);
 console.log('PROPS ' + JSON.stringify(Object.fromEntries(lib.names().map((n) => [n, lib.triangles(n)]))));
 
-const sunAz = num('az', 2.3), sunEl = num('el', .42); const sunDir = new THREE.Vector3(Math.sin(sunAz) * Math.cos(sunEl), Math.sin(sunEl), Math.cos(sunAz) * Math.cos(sunEl));
+const sunAz = num('az', P.get('scene') ? 2.3 : 1.0), sunEl = num('el', .42); const sunDir = new THREE.Vector3(Math.sin(sunAz) * Math.cos(sunEl), Math.sin(sunEl), Math.cos(sunAz) * Math.cos(sunEl));
 const day = 1 - dark;
 const sun = new THREE.DirectionalLight(new THREE.Color(1, .84, .62), 3.6 * day + .15); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0004; sun.shadow.normalBias = .04; scene.add(sun, sun.target);
 scene.add(new THREE.HemisphereLight(new THREE.Color(.50, .68, 1.), new THREE.Color(.62, .70, .85), 1.15 * day + .22));

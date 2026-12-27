@@ -1,0 +1,35 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Host test</title>
+<!-- A bare tablet: pairing and live input, without the game. Never shipped. Try it with a real phone: open /dev/host-test.html on the tablet. -->
+<base href="../">
+<style>body{font:16px system-ui;background:#0f1a2c;color:#f4f9ff;margin:20px;display:flex;gap:24px}#qr{width:300px;height:300px}pre{font-size:15px;margin:0}button{font:inherit;margin:2px}#big{font-size:44px;letter-spacing:.2em}</style>
+<div><div id="qr"></div><div id="big"></div><div id="btns"></div></div>
+<pre id="out"></pre>
+<script type="module">
+import { HostLink } from '/src/net/HostLink.ts';
+import { COLORS, ITEMS } from '/src/shared/roster.ts';
+const link = window.host = new HostLink();
+const log = window.presses = [];
+const states = window.states = [];
+link.onState = s => { states.push({ s, at: performance.now() }); paint(); };
+link.onPress = b => { log.push({ b, x: link.input.x, drift: link.input.driftHeld, brake: link.input.brakeHeld }); };
+const el = id => document.getElementById(id);
+const paint = () => { el('qr').innerHTML = link.qrSvg(); el('big').textContent = link.code; };
+const btn = (t, f) => { const b = document.createElement('button'); b.textContent = t; b.onclick = f; el('btns').append(b); };
+for (const s of ['menu', 'race', 'paused', 'wait']) btn(s, () => link.setState({ screen: s }));
+let item = 0, col = 0;
+btn('item', () => { item = (item + 1) % (ITEMS.length + 1); link.setState({ item: ITEMS[item]?.id ?? null, itemReady: true }); });
+btn('colour', () => { col = (col + 1) % COLORS.length; link.setState({ accent: COLORS[col].ui }); });
+for (const p of ['drift1', 'drift2', 'drift3', 'boost', 'hit', 'land', 'ready']) btn(p, () => { link.pulse(p); link.haptic(30); });
+btn('new code', () => link.newCode());
+link.start();
+paint();
+const frame = now => {
+  link.tick(now);
+  const i = link.input;
+  el('out').textContent = `state ${link.state}  ${link.error}\nrtt ${link.rtt.toFixed(1)} ms   ${link.inputHz.toFixed(0)} packets/s\nx ${i.x.toFixed(3)}  y ${i.y.toFixed(3)}  drift ${i.driftHeld}  brake ${i.brakeHeld}\n\n${log.slice(-14).map(p => p.b).join('\n')}`;
+  requestAnimationFrame(frame);
+};
+requestAnimationFrame(frame);
+</script>

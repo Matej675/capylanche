@@ -1,0 +1,134 @@
+// Snow, packed piste, blue ice and rock in one shader. Which one you see depends on per-vertex weights, slope and noise,
+// so transitions are natural instead of hard texture borders.
+import * as THREE from 'three';
+
+export interface GroundTextures { snow: THREE.Texture; groomed: THREE.Texture; rockD: THREE.Texture; rockN: THREE.Texture; ice: THREE.Texture; iceN: THREE.Texture; glint: THREE.Texture }
+
+export interface GroundLook {
+  snow: THREE.ColorRepresentation; snowShade: THREE.ColorRepresentation; rock: THREE.ColorRepresentation; iceDeep: THREE.ColorRepresentation; iceLight: THREE.ColorRepresentation;
+  sparkle: number; sss: number;
+}
+
+export async function loadGroundTextures(base: string, aniso: number, load: (url: string, srgb: boolean) => Promise<THREE.Texture>): Promise<GroundTextures> {
+  const t = async (n: string, srgb = false, ext = 'webp'): Promise<THREE.Texture> => { const q = await load(`${base}textures/world/${n}.${ext}`, srgb); q.wrapS = q.wrapT = THREE.RepeatWrapping; q.anisotropy = aniso; return q; };
+  const [snow, groomed, rockD, rockN, ice, iceN, glint] = await Promise.all([t('snow'), t('groomed'), t('rock_d', true), t('rock_n'), t('ice'), t('ice_n'), t('glint', false, 'png')]);
+  glint.magFilter = THREE.NearestFilter; glint.minFilter = THREE.NearestMipmapNearestFilter;
+  return { snow, groomed, rockD, rockN, ice, iceN, glint };
+}
+
+export interface GroundMaterial extends THREE.MeshStandardMaterial { ground: { uTime: THREE.IUniform<number>; uSunDir: THREE.IUniform<THREE.Vector3>; uSunCol: THREE.IUniform<THREE.Color>; uCrack: THREE.IUniform<number>; uFresh: THREE.IUniform<number> } }
+
+/** `road` = mesh has the aRoad attribute (metres along/right) for piste grooves. */
+export function groundMaterial(tx: GroundTextures, look: GroundLook, sunDir: THREE.Vector3, sunCol: THREE.Color, road: boolean, detail: 0 | 1 | 2): GroundMaterial {
+  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, metalness: 0 }) as GroundMaterial;
+  const lin = (c: THREE.ColorRepresentation): THREE.Color => new THREE.Color(c);
+  const u = {
+    uTime: { value: 0 }, uSunDir: { value: sunDir }, uSunCol: { value: sunCol }, uCrack: { value: 0 }, uFresh: { value: 0 },
+    tSnow: { value: tx.snow }, tGroomed: { value: tx.groomed }, tRockD: { value: tx.rockD }, tRockN: { value: tx.rockN }, tIce: { value: tx.ice }, tIceN: { value: tx.iceN }, tGlint: { value: tx.glint },
+    cSnow: { value: lin(look.snow) }, cShade: { value: lin(look.snowShade) }, cRock: { value: lin(look.rock) }, cIceD: { value: lin(look.iceDeep) }, cIceL: { value: lin(look.iceLight) }, uSparkle: { value: look.sparkle }, uSss: { value: look.sss },
+  };
+  m.ground = u;
+  m.defines = { ...m.defines, ...(road ? { ROAD: '' } : {}), DETAIL: detail };
+  m.onBeforeCompile = s => {
+    Object.assign(s.uniforms, u);
+    s.vertexShader = s.vertexShader.replace('#include <common>', /* glsl */`#include <common>
+      attribute vec4 aW; varying vec4 vW; varying vec3 vWp; varying vec3 vWn;
+      #ifdef ROAD
+      attribute vec3 aRoad; varying vec3 vRoad;
+      #endif`)
+      .replace('#include <begin_vertex>', /* glsl */`#include <begin_vertex>
+      vW = aW; vWp = (modelMatrix * vec4(position, 1.0)).xyz; vWn = normal;
+      #ifdef ROAD
+      vRoad = aRoad;
+      #endif`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', /* glsl */`#include <common>
+      varying vec4 vW; varying vec3 vWp; varying vec3 vWn;
+      #ifdef ROAD
+      varying vec3 vRoad;
+      #endif
+      uniform sampler2D tSnow, tGroomed, tRockD, tRockN, tIce, tIceN, tGlint;
+      uniform vec3 cSnow, cShade, cRock, cIceD, cIceL, uSunDir, uSunCol; uniform float uSparkle, uSss, uCrack, uTime, uFresh;
+      vec3 gN; float gRough; vec3 gGlow; float gIce; float gSnowW;
+      vec3 bend(vec3 n, vec2 t) { vec3 T = normalize(vec3(1.0, 0.0, 0.0) - n * n.x); vec3 B = cross(T, n); return normalize(n + T * t.x - B * t.y); }`)
+      .replace('#include <color_fragment>', /* glsl */`#include <color_fragment>
+      {
+        vec3 N = normalize(vWn); vec3 V = normalize(cameraPosition - vWp); float dist = length(cameraPosition - vWp);
+        float near = 1.0 - smoothstep(18.0, 70.0, dist), mid = 1.0 - smoothstep(90.0, 420.0, dist);
+        vec2 p = vWp.xz;
+        // --- snow, three scales so nothing repeats visibly
+        vec3 sA = texture2D(tSnow, p * 0.17).xyz, sC = texture2D(tSnow, mat2(0.6, 0.8, -0.8, 0.6) * p * 0.0137).xyz;
+        vec2 t = (sA.xy - 0.5) * 1.5 * mix(0.35, 1.0, mid) + (sC.xy - 0.5) * 1.1;
+        float macro = sC.z, h = sA.z * 0.6 + macro * 0.4;
+        #if DETAIL > 0
+        vec3 sB = texture2D(tSnow, mat2(0.8, -0.6, 0.6, 0.8) * p * 0.71).xyz; t += (sB.xy - 0.5) * 1.0 * near; h += (sB.z - 0.5) * 0.25 * near;
+        #endif
+        vec3 alb = mix(cShade, cSnow, clamp(0.35 + h * 0.75, 0.0, 1.0)); float rough = 0.86;
+        #ifdef ROAD
+        float packed_ = vW.w;
+        if (packed_ > 0.01) {
+          // piste: compressed, slightly darker, combed along the direction of travel, worn in the middle
+          vec3 g = texture2D(tGroomed, vRoad.yx * vec2(0.115, 0.035)).xyz; float wear = 1.0 - smoothstep(0.15, 0.95, abs(vRoad.z));
+          vec3 g2 = texture2D(tGroomed, vRoad.yx * vec2(0.31, 0.022) + 0.37).xyz;
+          float cord = sin(vRoad.y * 6.2832 / 0.34) * 0.5 + 0.5; float cordW = near * (0.55 - 0.4 * wear) * smoothstep(0.2, 0.7, macro + 0.2);
+          vec2 tr = (g.xy - 0.5) * 1.5 + (g2.xy - 0.5) * 1.2 + vec2(cos(vRoad.y * 6.2832 / 0.34) * 0.32 * cordW, 0.0);
+          t = mix(t, t * 0.3 + tr, packed_);
+          vec3 road = mix(cShade * 0.93, cSnow, clamp(0.16 + g.z * 0.42 + g2.z * 0.34 + cord * cordW * 0.18, 0.0, 1.0)) * mix(1.0, 0.94, wear);
+          alb = mix(alb, road, packed_ * 0.9); rough = mix(rough, 0.62 - 0.16 * wear, packed_);
+        }
+        #endif
+        float iceW = vW.x, rockW = vW.y, pow_ = vW.z;
+        alb = mix(alb, cSnow * 1.02, pow_ * 0.6); rough = mix(rough, 0.95, pow_);
+        // --- rock where it is steep or painted, snow keeps lying in the hollows
+        float steep = 1.0 - smoothstep(0.60, 0.77, N.y + (macro - 0.5) * 0.24 + (h - 0.5) * 0.10);
+        rockW = clamp(max(rockW, steep) , 0.0, 1.0);
+        gGlow = vec3(0.0); vec3 nrm = bend(N, t); float snowy = 1.0;
+        #if DETAIL > 0
+        if (rockW > 0.02) {
+          vec3 b = pow(abs(N), vec3(4.0)); b /= b.x + b.y + b.z; float sc = 0.085;
+          vec3 c1 = texture2D(tRockD, vWp.zy * sc).rgb * b.x + texture2D(tRockD, vWp.xy * sc).rgb * b.z + texture2D(tRockD, p * sc).rgb * b.y;
+          vec3 n1 = texture2D(tRockN, vWp.zy * sc).xyz, n2 = texture2D(tRockN, vWp.xy * sc).xyz;
+          vec3 big = texture2D(tRockN, (abs(N.x) > abs(N.z) ? vWp.zy : vWp.xy) * 0.021).xyz;
+          vec3 rn = normalize(N + (vec3(0.0, n1.y - 0.5, n1.x - 0.5) * b.x + vec3(n2.x - 0.5, n2.y - 0.5, 0.0) * b.z) * 2.6 + vec3(big.x - 0.5, big.y - 0.5, big.x - 0.5) * 1.1);
+          float rh = mix(n2.z, n1.z, b.x) * 0.6 + big.z * 0.5;
+          float ledge = smoothstep(0.32, 0.62, rn.y + (sA.z - 0.5) * 0.35 - rh * 0.12);           // snow on every ledge
+          float k = smoothstep(0.25, 0.75, rockW + (rh - 0.5) * 0.7) * (1.0 - ledge * 0.92);
+          vec3 rc = c1 * cRock * (0.45 + rh * 0.95) * (0.75 + 0.5 * big.z);
+          alb = mix(alb, rc, k); nrm = normalize(mix(nrm, rn, k)); rough = mix(rough, 0.82, k); snowy = 1.0 - k;
+        }
+        #else
+        if (rockW > 0.02) { vec3 rc = texture2D(tRockD, (abs(N.x) > abs(N.z) ? vWp.zy : vWp.xy) * 0.06).rgb * cRock; float k = smoothstep(0.35, 0.7, rockW); alb = mix(alb, rc, k); rough = mix(rough, 0.85, k); snowy = 1.0 - k; }
+        #endif
+        // --- blue ice: cracks on top, a second pattern below that moves with the view
+        gIce = 0.0;
+        if (iceW > 0.01) {
+          vec2 q = p * 0.115; vec3 i1 = texture2D(tIce, q).xyz; vec2 par = V.xz / max(V.y, 0.22);
+          float deep = texture2D(tIce, (p - par * 0.55) * 0.062 + 0.31).y, deep2 = texture2D(tIce, (p - par * 1.5) * 0.027 + 0.7).x;
+          vec3 in1 = texture2D(tIceN, q).xyz; float frost = smoothstep(0.52, 0.82, macro * 0.65 + sA.z * 0.45);
+          float edge = smoothstep(0.12, 0.62, iceW + (h - 0.5) * 0.55); frost = max(frost, 1.0 - edge) ;
+          vec3 ic = mix(cIceD, cIceL, clamp(pow(deep, 1.7) * 0.75 + pow(i1.x, 2.2) * 0.5 + deep2 * 0.18, 0.0, 1.0));
+          ic += vec3(0.55, 0.75, 0.85) * pow(i1.x, 6.0) * 0.5;
+          float fr = clamp(frost * 0.75, 0.0, 1.0);
+          ic = mix(ic, cSnow * 0.9, fr);
+          vec3 inr = bend(N, (in1.xy - 0.5) * 0.9 + (sC.xy - 0.5) * 0.35 + (sA.xy - 0.5) * 0.9 * fr);
+          float k = iceW * mix(1.0, edge, 0.7);
+          alb = mix(alb, ic, k); nrm = normalize(mix(nrm, inr, k)); rough = mix(rough, mix(0.13, 0.55, fr), k); snowy *= 1.0 - k * (1.0 - fr); gIce = k * (1.0 - fr);
+          gGlow += cIceL * vec3(0.10, 0.22, 0.30) * gIce * (0.35 + deep);
+        }
+        // light that enters the snow and comes out bluish around the terminator, and glitter in the sun
+        float ndl = dot(nrm, uSunDir);
+        gGlow += uSunCol * vec3(0.50, 0.70, 1.0) * uSss * snowy * smoothstep(-0.55, 0.25, ndl) * (1.0 - smoothstep(0.1, 0.8, ndl)) * alb;
+        #if DETAIL > 0
+        if (near > 0.01 && ndl > 0.0) {
+          vec3 rv = texture2D(tGlint, p * 1.9 + V.xz * 0.02).xyz * 2.0 - 1.0; vec3 H = normalize(uSunDir + V);
+          float g = smoothstep(0.985, 0.999, dot(normalize(rv + nrm * 0.6), H)); gGlow += uSunCol * g * uSparkle * near * snowy;
+        }
+        #endif
+        diffuseColor.rgb = alb; gN = nrm; gRough = rough; gSnowW = snowy;
+      }`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRough;')
+      .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(gN, 0.0)).xyz);')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += gGlow;');
+  };
+  m.customProgramCacheKey = () => `ground${road ? 'R' : ''}${detail}`;
+  return m;
+}

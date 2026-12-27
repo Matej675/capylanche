@@ -33,15 +33,18 @@ def icon_drift(d, to, k):
 def icon_confirm(d, to, k): stroke(d, to, k, [(-0.66, -0.02), (-0.20, -0.48), (0.70, 0.52)], 0.36)
 
 def icon_back(d, to, k):
-    poly(d, to, k, [(-0.80, 0.12), (-0.18, 0.66), (-0.18, -0.42)], 0.08)
-    stroke(d, to, k, [(-0.30, 0.12), (0.28, 0.12)] + arc_pts(0.28, -0.20, 0.32, 90, -90, 30) + [(-0.06, -0.52)], 0.30)
+    poly(d, to, k, [(-0.84, 0.20), (-0.24, 0.72), (-0.24, -0.32)], 0.08)
+    stroke(d, to, k, [(-0.34, 0.20), (0.24, 0.20)] + arc_pts(0.24, -0.19, 0.39, 90, -90, 40) + [(-0.22, -0.58)], 0.27)
 
 def icon_brake(d, to, k):
-    """Stop: a mitten, palm out."""
-    body = [(-0.36, -0.30), (-0.36, 0.42)] + arc_pts(0.02, 0.42, 0.38, 180, 0, 40) + [(0.40, -0.30)]
-    poly(d, to, k, body, 0.06)
-    stroke(d, to, k, [(0.30, -0.12), (0.64, 0.20)], 0.34)
-    poly(d, to, k, [(-0.38, -0.80), (0.42, -0.80), (0.42, -0.58), (-0.38, -0.58)], 0.07)
+    """Stop sign with a mitten, palm out."""
+    t = math.pi / 8
+    poly(d, to, k, [(0.80 * math.cos(t + i * math.pi / 4), 0.80 * math.sin(t + i * math.pi / 4)) for i in range(8)], 0.05)
+    body = [(-0.27, -0.46), (-0.27, 0.22)] + arc_pts(-0.01, 0.22, 0.26, 180, 0, 40) + [(0.25, -0.46)]
+    d.polygon([to(q) for q in body], fill=0)
+    p = [to((0.17, -0.20)), to((0.42, 0.04))]
+    d.line(p, fill=0, width=int(0.23 * k))
+    for x, y in p: d.ellipse((x - 0.115 * k, y - 0.115 * k, x + 0.115 * k, y + 0.115 * k), fill=0)
 
 def icon_pause(d, to, k):
     for x in (-0.34, 0.34): stroke(d, to, k, [(x, -0.46), (x, 0.46)], 0.34)
@@ -134,7 +137,7 @@ def button(name, px, icon=None, down=False, icon_size=0.5, collar=0.20, window=F
     # Snow on the top edge; when pressed, half of it has been shaken off.
     if down: m = snow_arc(g, 1.0 - collar * 0.55, 1.0 + 0.085 * snow_fat, 66, 124, seed + 31, 15)
     else: m = snow_arc(g, 1.0 - collar * 0.72, 1.0 + 0.13 * snow_fat, 44, 137, seed + 30, 24)
-    add_snow(g, m, 0.30, 0.95, seed + 32)
+    add_snow(g, m, 0.40, 0.90, seed + 32)
 
     a, mk = fade_border(render(name, px)), render_mask(name, px)
     if SCALE == 1:
@@ -185,9 +188,9 @@ def stick_base(name='stick_base', px=860):
     mesh('rim', g, zr, dr > 0, ice('rim', deep=(0.07, 0.34, 0.62), pale=(0.55, 0.83, 0.97), seed=4.2, scale=1.4), frost=fr, dark=0.0)
 
     m = snow_arc(g, 0.875, 1.10, 40, 146, 77, 40)
-    add_snow(g, m, 0.20, 1.0, 78)
+    add_snow(g, m, 0.36, 0.95, 78)
     m = snow_arc(g, 0.90, 1.015, 200, 222, 79, 9)           # a small patch that caught on the lower left
-    add_snow(g, m, 0.22, 0.8, 80)
+    add_snow(g, m, 0.34, 0.8, 80)
     a = fade_border(render(name, px))
     if SCALE == 1: save_webp(a, f'{OUT}/{name}.webp', 88)
 

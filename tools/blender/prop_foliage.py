@@ -96,7 +96,7 @@ def bough(seed, width=.50, ntw=17, needle=.036, dens=540, snow=.030, sweep=.95, 
     return t
 def curtain(seed):
     """Dark hanging twigs seen from the side; the stem runs along the top edge of the tile."""
-    t = Twigs(seed); r = t.r; t.twig(curve((.02, .93, 0), (1, 0, 0), .96, 10, (0, -.05, 0), .02, r), .011, .034, 420, .9, snow=.034)
+    t = Twigs(seed); r = t.r; t.twig(curve((.02, .93, 0), (1, 0, 0), .96, 10, (0, -.05, 0), .02, r), .011, .034, 420, .9)
     for i in range(46):
         x = .03 + .94 * (i + r.uniform(.1, .9)) / 46; L = r.uniform(.45, .90) * (.75 + .25 * math.sin(x * 9 + seed)); c = curve((x, .93, r.uniform(-.05, .05)), (r.uniform(-.25, .25), -1, 0), L, 8, (0, -.4, 0), .05, r); t.twig(c, .005, .034, 560, .75, tipcol=1.05)
         for j in range(5):
@@ -107,7 +107,7 @@ def spire(seed):
     for w in range(9):
         y = .04 + w * .098; L = .46 * (1 - w / 9.6) ** .9 + .03
         for k in range(7):
-            sd = -1 if k % 2 else 1; f = r.uniform(.45, 1); c = curve((.5, y + r.uniform(-.02, .02), r.uniform(0, .05)), (sd * f, .35 - .30 * (1 - w / 9), 0), L * f, 7, (0, -.75 + .5 * w / 9, 0), .03, r); t.twig(c, .005, .035, 560, .85, snow=.024)
+            sd = -1 if k % 2 else 1; f = r.uniform(.45, 1); c = curve((.5, y + r.uniform(-.02, .02), r.uniform(0, .05)), (sd * f, .35 - .30 * (1 - w / 9), 0), L * f, 7, (0, -.75 + .5 * w / 9, 0), .03, r); t.twig(c, .005, .035, 560, .85, snow=.030)
             for j in range(4): u = .2 + j * .2; pp = np.array([np.interp(u, np.linspace(0, 1, 8), c[:, m]) for m in range(3)]); t.twig(curve(pp + [0, 0, .01], (sd * .7, -.6, 0), L * .22, 3, (0, -.4, 0), .05, r), .003, .031, 520, .8, snow=.006)
     return t
 def deadtwig(seed):
@@ -131,6 +131,8 @@ for i, (tw, rs) in enumerate([(bough(11), 1.), (bough(23, .53, 15, snow=.035), 1
     if tw is None: T[i] = net(); continue
     A, c, n, ao = render(tw, f't{i}'); H, F = snowmap(tw, i, rs); T[i] = finish(A, c, n, ao, H, F, 1.0); print('tile', i, len(tw.F), 'tris, cover', round(float((T[i][0][..., 3] > .5).mean()), 3), flush=True)
 D = np.zeros((S * 2, S * 4, 4), np.float32); N = np.zeros((S * 2, S * 4, 3), np.float32)
+for i, (d, n) in T.items():
+    if i != 6: d[:5, :, 3] = d[:, :5, 3] = d[:, -5:, 3] = 0  # nothing may touch a tile border, or mips draw a line there
 for i, (d, n) in T.items(): y, x = divmod(i, 4); D[y * S:y * S + S, x * S:x * S + S] = d; N[y * S:y * S + S, x * S:x * S + S] = n
 srgb = lambda c: np.where(np.clip(c, 0, 1) <= .0031308, np.clip(c, 0, 1) * 12.92, 1.055 * np.clip(c, 0, 1) ** (1 / 2.4) - .055)
 d8 = (np.dstack([srgb(D[..., :3]), D[..., 3]]) * 255 + .5).astype(np.uint8); n8 = (np.clip(N, 0, 1) * 255 + .5).astype(np.uint8)

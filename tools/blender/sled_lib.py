@@ -5,7 +5,7 @@ Everything is written in GAME space: x = left, y = up, z = forward, metres. Conv
 v along the grain) and `atlas` (packed, what the game sees). All layered materials are baked into one 1024 px atlas
 (colour, occlusion/roughness/metalness, normal), so a whole sled is one material and one draw call.
 """
-import bpy, bmesh, math, os, random
+import bpy, bmesh, copy, math, os, random, sys
 import numpy as np
 from mathutils import Matrix, Vector
 
@@ -90,7 +90,7 @@ class Part:
     def __init__(s, V, F, UV, mat, AUV=None):
         s.V = np.array(V, float); s.F = F; s.UV = UV; s.AUV = AUV or UV; s.mat = mat
         s.grp = 'body'; s.density = 1.0; s.lod1 = True; s.sharp = 50; s.copies = []; s.rnd = RNG.random(); s.name = mat
-        s.weighted = True
+        s.weighted = True; s.also = {}
     def set(s, **k):
         for a, b in k.items(): setattr(s, a, b)
         return s
@@ -98,6 +98,15 @@ class Part:
         if R is not None: s.V = s.V @ np.asarray(R).T
         s.V = s.V + np.array(t, float); return s
     def deform(s, f): s.V = np.array(f(s.V)); return s
+
+def moved(x=0, y=0, z=0, R=None):
+    m = np.eye(4); m[:3, 3] = (x, y, z)
+    if R is not None: m[:3, :3] = R
+    return m
+
+def zlathe(prof, n, mat, pos=(0, 0, 0), **k):
+    """Lathe around the z axis; prof = [(radius, z)...] with z increasing on the outside."""
+    return lathe(prof, n, mat, align((0, 0, 1)), pos, **k)
 
 class Model:
     def __init__(s, name): s.name = name; s.parts = []; s.empties = {}; s.pivots = {}
@@ -381,6 +390,12 @@ class G:
     def voro(s, scale, vec=None, feature='F1', out='Distance'):
         d = s.n('ShaderNodeTexVoronoi', feature=feature); s.put(d.inputs['Vector'], vec if vec is not None else s.obj()); d.inputs['Scale'].default_value = scale; return d.outputs[out]
     def ao(s, dist, inside=False, local=False, samples=8):
+        # while baking, occlusion comes from one shared mask pass (r = convex edges, g = cavities, b = broad occlusion)
+        if not LIVE_AO:
+            if 'mask' not in s.c:
+                im = bpy.data.images.get('mask') or bpy.data.images.new('mask', MASK_RES, MASK_RES, float_buffer=True, alpha=False); im.colorspace_settings.name = 'Non-Color'
+                t = s.n('ShaderNodeTexImage', image=im, interpolation='Linear'); s.put(t.inputs[0], s.uv('atlas')); q = s.n('ShaderNodeSeparateColor'); s.put(q.inputs[0], t.outputs[0]); s.c['mask'] = q.outputs
+            return s.c['mask'][0 if inside else (2 if dist > .3 else 1)]
         k = ('ao', dist, inside, local)
         if k not in s.c:
             d = s.n('ShaderNodeAmbientOcclusion', inside=inside, only_local=local, samples=samples); d.inputs['Distance'].default_value = dist; s.c[k] = d.outputs['AO']
@@ -394,7 +409,7 @@ class G:
     def out(s, col, rough, metal, normal=None, bevel=.003, emit=None):
         """Remember the final sockets; the baker wires them to the output."""
         if bevel:
-            d = s.n('ShaderNodeBevel', samples=6); d.inputs[0].default_value = bevel
+            d = s.n('ShaderNodeBevel', samples=4); d.inputs[0].default_value = bevel
             if normal is not None: s.put(d.inputs[1], normal)
             normal = d.outputs[0]
         p = s.n('ShaderNodeBsdfPrincipled'); s.put(p.inputs['Base Color'], col); s.put(p.inputs['Roughness'], rough); s.put(p.inputs['Metallic'], metal)
@@ -410,6 +425,26 @@ class G:
         src = {'bsdf': s.p, 'col': s.e, 'orm': s.e2}[what]; s.t.links.new(src.outputs[0], s.o.inputs[0])
 
 REG = {}
+LIVE_AO = '--preview' in sys.argv or '--icon' in sys.argv
+MASK_RES = 1024
+
+def bake_masks(o, scale=1.0, spp=3):
+    """One slow ray-traced pass; everything after it is only texture lookups."""
+    global LIVE_AO
+    LIVE_AO = True; g = G('maskmat'); c = g.n('ShaderNodeCombineColor')
+    for i, a in enumerate((g.ao(.018 * scale, True, True, 12), g.ao(.08 * scale, samples=10), g.ao(.5 * scale, samples=14))): g.put(c.inputs[i], a)
+    e = g.n('ShaderNodeEmission'); g.put(e.inputs[0], c.outputs[0]); q = g.n('ShaderNodeOutputMaterial'); g.t.links.new(e.outputs[0], q.inputs[0]); LIVE_AO = False
+    im = bpy.data.images['mask']; t = g.n('ShaderNodeTexImage', image=im); g.t.nodes.active = t
+    old = [s.material for s in o.material_slots]
+    for s in o.material_slots: s.material = g.m
+    bpy.context.scene.cycles.samples = spp; o.data.uv_layers.active = o.data.uv_layers['atlas']; o.data.uv_layers['atlas'].active_render = True; sel(o)
+    bpy.ops.object.bake(type='EMIT', use_clear=True, margin=10, margin_type='EXTEND')
+    for s, m in zip(o.material_slots, old): s.material = m
+    # light blur removes the ray noise without losing the edges
+    R = im.size[0]; a = np.empty(R * R * 4, np.float32); im.pixels.foreach_get(a); a = a.reshape(R, R, 4)
+    from scipy.ndimage import gaussian_filter
+    for k, sg in enumerate((.7, 1.0, 1.6)): a[..., k] = gaussian_filter(a[..., k], sg)
+    im.pixels.foreach_set(a.ravel()); im.update()
 
 def snowcap(g, col, rough, metal, amount=.5, normal=None):
     """Snow dust caught in corners that face up."""
@@ -630,7 +665,7 @@ def decimate(o, target, name):
     m = d.modifiers.new('d', 'DECIMATE'); m.ratio = min(1, target / max(1, tris(d))); m.use_collapse_triangulate = True; bpy.ops.object.modifier_apply(modifier='d')
     d.data.set_sharp_from_angle(angle=math.radians(62)); return d
 
-def build(model, res=1024, ss=2, spp=8, out=None, lod1=1200, ground=True, draft=False, margin=.004, ao_in_color=.45, lod2=None):
+def build(model, res=1024, ss=2, spp=8, out=None, lod1=1200, ground=True, draft=False, margin=.004, ao_in_color=.45, ao_scale=1.0):
     """Parts -> joined object -> pack -> bake -> game material -> LODs -> GLB."""
     import time; t0 = time.time()
     groups = {}
@@ -652,19 +687,25 @@ def build(model, res=1024, ss=2, spp=8, out=None, lod1=1200, ground=True, draft=
         bpy.ops.mesh.primitive_plane_add(size=30, location=(0, 0, 0)); gp = bpy.context.active_object
     print(f'[{model.name}] tris {tris(main) + (tris(dup) if dup else 0)} atlas fill {area:.2f} {mn} {mx} t={time.time() - t0:.0f}s', flush=True)
     if draft: return main, dup
+    bake_masks(main, ao_scale); print(f'  masks t={time.time() - t0:.0f}s', flush=True)
     P = save_maps(bake(main, model.name, res, ss, spp), model.name, ao_in_color); print(f'  baked t={time.time() - t0:.0f}s', flush=True)
     for o in list(bpy.data.objects): bpy.data.objects.remove(o)
     gm = game_material(model.name, P); objs = []; info = {}
-    for g, ps in groups.items():
+    names = list(groups) + sorted({g for p in allp for g in p.also} - set(groups))
+    for g in names:
         for lod in (0, 1):
-            use = [p for p in ps if lod == 0 or p.lod1]
+            use = [p for p in groups.get(g, []) if lod == 0 or p.lod1]
+            for p in allp:
+                if g in p.also and (lod == 0 or p.lod1):
+                    q = copy.copy(p); M_ = np.asarray(p.also[g]); q.V = p.V @ M_[:3, :3].T + M_[:3, 3]
+                    q.copies = [M_ @ c @ np.linalg.inv(M_) for c in p.copies]; use.append(q)
             if not use: continue
             a = to_obj('a', use, False); c = [p for p in use if p.copies]
             if c: b = to_obj('b', c, True); sel(a, b); bpy.ops.object.join(); a = bpy.context.view_layer.objects.active
             a.name = f'{g}_LOD{lod}'; a.data.name = a.name
             a.data.materials.clear(); a.data.materials.append(gm); a.data.polygons.foreach_set('material_index', [0] * len(a.data.polygons))
             if lod:
-                share = max(24, lod1 * info[f'{g}_LOD0'] / sum(v for q, v in info.items() if q.endswith('LOD0')))
+                share = max(24, lod1 if g not in groups else lod1 * info[f'{g}_LOD0'] / sum(v for q, v in info.items() if q.endswith('LOD0')))
                 d = decimate(a, share, 'tmp'); bpy.data.objects.remove(a); a = d; a.name = f'{g}_LOD1'; a.data.name = a.name
             for l in [l.name for l in a.data.uv_layers if l.name != 'atlas']: a.data.uv_layers.remove(a.data.uv_layers[l])
             for l in ('rnd', 'aux', 'pid'):

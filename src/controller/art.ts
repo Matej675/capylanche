@@ -45,7 +45,6 @@ export async function paint(canvas: HTMLCanvasElement, name: string, cssSize: nu
   const s = scratch.getContext('2d') as CanvasRenderingContext2D;
   s.imageSmoothingQuality = 'high';
   s.drawImage(sheet, 0, 0, half, half, 0, 0, px, px);
-  s.globalCompositeOperation = 'source-atop';
   s.globalCompositeOperation = 'multiply';
   s.fillStyle = accent;
   s.fillRect(0, 0, px, px);

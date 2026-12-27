@@ -1,7 +1,7 @@
 {
 "pine_a": [
 {
-"foliage": 2878,
+"foliage": 2938,
 "solid": 56
 },
 {
@@ -11,7 +11,7 @@
 ],
 "pine_b": [
 {
-"foliage": 2416,
+"foliage": 2488,
 "solid": 56
 },
 {
@@ -21,7 +21,7 @@
 ],
 "pine_c": [
 {
-"foliage": 2858,
+"foliage": 2950,
 "solid": 56
 },
 {
@@ -31,7 +31,7 @@
 ],
 "pine_small": [
 {
-"foliage": 1060,
+"foliage": 1154,
 "solid": 56
 },
 {
@@ -47,6 +47,126 @@
 {
 "solid": 104,
 "foliage": 18
+}
+],
+"rock_a": [
+{
+"rock": 619
+},
+{
+"rock": 168
+}
+],
+"rock_b": [
+{
+"rock": 899
+},
+{
+"rock": 219
+}
+],
+"rock_c": [
+{
+"rock": 1299
+},
+{
+"rock": 300
+}
+],
+"rock_d": [
+{
+"rock": 1398
+},
+{
+"rock": 317
+}
+],
+"rock_e": [
+{
+"rock": 1500
+},
+{
+"rock": 338
+}
+],
+"cliff_a": [
+{
+"rock": 3020
+},
+{
+"rock": 733
+}
+],
+"cliff_b": [
+{
+"rock": 3020
+},
+{
+"rock": 732
+}
+],
+"cliff_c": [
+{
+"rock": 3018
+},
+{
+"rock": 733
+}
+],
+"ice_spire_a": [
+{
+"ice": 867
+},
+{
+"ice": 237
+}
+],
+"ice_spire_b": [
+{
+"ice": 782
+},
+{
+"ice": 220
+}
+],
+"ice_boulder": [
+{
+"ice": 899
+},
+{
+"ice": 219
+}
+],
+"icicles_a": [
+{
+"ice": 1334
+},
+{
+"ice": 312
+}
+],
+"icicles_b": [
+{
+"ice": 1194
+},
+{
+"ice": 280
+}
+],
+"cave_crystal_a": [
+{
+"ice": 330
+},
+{
+"ice": 140
+}
+],
+"cave_crystal_b": [
+{
+"ice": 480
+},
+{
+"ice": 180
 }
 ]
 }

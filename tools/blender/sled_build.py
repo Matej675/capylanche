@@ -403,11 +403,11 @@ def tub():
 ALL = dict(classic=classic, bob=bob, ring=ring, skeleton=skeleton, log=log, tub=tub)
 
 if __name__ == '__main__':
-    a = sys.argv[1:]; ids = list(ALL) if not a or a[0] == 'all' else a[0].split(','); spp = int(a[a.index('--spp') + 1]) if '--spp' in a else 6
+    a = sys.argv[1:]; ids = list(ALL) if not a or a[0] == 'all' else a[0].split(','); spp = int(a[a.index('--spp') + 1]) if '--spp' in a else 2
     for i in ids:
         reset(); RNG.seed(hash_ := sum(map(ord, i))); M = ALL[i]()
         if '--preview' in a or '--draft' in a:
             build(M, draft=True); S = SCRATCH + '/shots/'
             preview(S + i + '_a.png', res=(720, 480), spp=12); 
             if '--draft' not in a: preview(S + i + '_b.png', (0, 2.2, -5.2), (0, .5, 0), 60, res=(720, 480), spp=12)
-        else: build(M, spp=spp, out=f'{OUT}/{i}.glb')
+        else: build(M, spp=spp, ss=int(a[a.index('--ss') + 1]) if '--ss' in a else 2, out=f'{OUT}/{i}.glb')

@@ -64,10 +64,11 @@ vec3 propTint(float t){ return vec3(floor(t / 65536.), floor(mod(t, 65536.) / 25
 vec3 propPos(vec3 p){
 #ifdef PROP_INST
   vec3 o = iA.xyz; float s = iA.w;
+  float ph = o.x * .37 + o.z * .23;
 #else
-  vec3 o = modelMatrix[3].xyz; float s = 1.;
+  vec3 o = vec3(0.); float s = 1.; float ph = modelMatrix[3].x * .37 + modelMatrix[3].z * .23;
 #endif
-  float w = aData.z / 255.; float ph = o.x * .37 + o.z * .23;
+  float w = aData.z / 255.;
 #ifdef PROP_TREE
   // whole-tree sway grows with height, boughs flutter with their own weight
   float hgt = max(p.y, 0.) * .1; vec3 q = propRot(p * s);
@@ -178,7 +179,7 @@ if (!pCore && pA.a < .5) discard;
 vec3 pTint = vPC.rgb * vPC.rgb * 2.; float pFace = gl_FrontFacing ? 1. : 0.;
 pSnow = pCore ? 0. : pFace * smoothstep(.40, .56, pM.b + (uSnow - .5) * .45);
 float pVar = fract(sin(dot(vPI.rgb, vec3(1.)) + vPW.y * 0.) * 43758.5);
-vec3 pNeedle = pA.rgb * vPI.rgb * pTint * (pFace > .5 ? 1. : .62);
+vec3 pNeedle = pA.rgb * vec3(1.55, 1.75, 1.75) * vPI.rgb * pTint * (pFace > .5 ? 1. : .8);
 diffuseColor.rgb = mix(pNeedle, uSnowTint * mix(vec3(1.), pTint, .55), pSnow); diffuseColor.a = 1.;
 `;
 const FOLIAGE_NORMAL = /* glsl */`
