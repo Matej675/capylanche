@@ -13,7 +13,7 @@ function weights(surf: SurfaceId): [number, number, number, number] {
 
 /** The road and its shoulders, following the line exactly. One mesh per ~64 m. */
 export function roadMeshes(track: Track, terrain: Terrain, r: Route, material: THREE.Material, from = 0, to = r.length, outer = OUTER): THREE.Mesh[] {
-  const out: THREE.Mesh[] = [], CH = 56;
+  const out: THREE.Mesh[] = [], CH = 84;
   // rows: every sample, plus doubled rows at ramp lips and gap edges for crisp corners
   const rows: number[] = []; const cuts: number[] = [];
   for (const q of r.ramps) if (q.s1 > from && q.s1 < to) cuts.push(q.s1);
@@ -106,42 +106,47 @@ function rowNormals(rows: Float32Array[], cols: number): Float32Array[] {
 }
 
 /** Everything beside the road: fine squares close to it, coarse ones far away, with skirts against cracks. */
-export function terrainMeshes(terrain: Terrain, material: THREE.Material, holes: (x: number, z: number) => boolean): THREE.Mesh[] {
-  const out: THREE.Mesh[] = [], SIZE = 192, M = 760; const far = new Map<string, { pos: number[]; nor: number[]; w: number[]; idx: number[] }>();
+export interface LandBlock { near: THREE.Mesh | null; far: THREE.Mesh | null; x0: number; z0: number; x1: number; z1: number }
+interface Buf { pos: number[]; nor: number[]; w: number[]; idx: number[] }
+/** The land beside the road in blocks with two levels of detail; quiet land far from any road only has one. */
+export function terrainMeshes(terrain: Terrain, material: THREE.Material, holes: (x: number, z: number) => boolean): LandBlock[] {
+  const SIZE = 192, M = 760, out: LandBlock[] = [], near = new Map<string, Buf>(), low = new Map<string, Buf>(), quiet = new Map<string, Buf>();
   const x0 = Math.floor((terrain.minX - M) / SIZE), x1 = Math.ceil((terrain.maxX + M) / SIZE), z0 = Math.floor((terrain.minZ - M) / SIZE), z1 = Math.ceil((terrain.maxZ + M) / SIZE);
-  for (let gx = x0; gx < x1; gx++) for (let gz = z0; gz < z1; gz++) {
-    const cx = (gx + 0.5) * SIZE, cz = (gz + 0.5) * SIZE;
-    terrain.height(cx, cz); const away = terrain.near.out;
-    const cells = away < 130 ? 36 : away < 300 ? 18 : 8, st = SIZE / cells, n = cells + 3;
+  const tile = (gx: number, gz: number, cells: number, away: number, into: Map<string, Buf>, group: number, sink: number): void => {
+    const st = SIZE / cells, n = cells + 3;
     const H = new Float32Array(n * n), O = new Float32Array(n * n);
     for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const x = gx * SIZE + (i - 1) * st, z = gz * SIZE + (j - 1) * st; H[i * n + j] = terrain.height(x, z); O[i * n + j] = terrain.near.out; }
-    const v = cells + 1, skirt = v * 4, count = v * v + skirt, pos = new Float32Array(count * 3), nor = new Float32Array(count * 3), w = new Float32Array(count * 4); const idx: number[] = [];
-    let ymin = 1e9;
+    const v = cells + 1, key = `${Math.floor(gx / group)}:${Math.floor(gz / group)}`; let f = into.get(key); if (!f) { f = { pos: [], nor: [], w: [], idx: [] }; into.set(key, f); }
+    const { pos, nor, w, idx } = f, b = pos.length / 3; let skirtAt = b + v * v;
     for (let i = 0; i < v; i++) for (let j = 0; j < v; j++) {
-      const a = (i + 1) * n + j + 1, k = i * v + j, x = gx * SIZE + i * st, z = gz * SIZE + j * st; let y = H[a];
-      const nx = H[a - n] - H[a + n], nz = H[a - 1] - H[a + 1], q = Math.hypot(nx, 2 * st, nz);
-      nor[k * 3] = nx / q; nor[k * 3 + 1] = 2 * st / q; nor[k * 3 + 2] = nz / q;
+      const a = (i + 1) * n + j + 1, x = gx * SIZE + i * st, z = gz * SIZE + j * st; let y = H[a];
+      const nx = H[a - n] - H[a + n], nz = H[a - 1] - H[a + 1], q = Math.hypot(nx, 2 * st, nz); nor.push(nx / q, 2 * st / q, nz / q);
       // the road mesh owns the ground near the road
-      const o = O[a]; if (o < OUTER - 1) y -= smoothstep(OUTER - 1, OUTER - 7, o) * 3.4 + 0.12;
-      pos[k * 3] = x; pos[k * 3 + 1] = y; pos[k * 3 + 2] = z; w[k * 4 + 2] = 0.5 + 0.3 * noise2(x * 0.03, z * 0.03, 77); ymin = Math.min(ymin, y);
+      const o = O[a], edge = OUTER - 1 + (sink > 4 ? st * 0.5 : 0); if (o < edge) y -= smoothstep(edge, edge - 6, o) * sink + 0.12;
+      pos.push(x, y, z); w.push(0, 0, 0.5 + 0.3 * noise2(x * 0.03, z * 0.03, 77), 0);
     }
+    const Y = (k: number): number => pos[(b + k) * 3 + 1];
     for (let i = 0; i < cells; i++) for (let j = 0; j < cells; j++) {
       const k = i * v + j, x = gx * SIZE + (i + 0.5) * st, z = gz * SIZE + (j + 0.5) * st;
       if (away < 200 && holes(x, z)) continue;
       // cut along the shorter height difference for smoother ridges
-      const h00 = pos[k * 3 + 1], h11 = pos[(k + v + 1) * 3 + 1], h01 = pos[(k + 1) * 3 + 1], h10 = pos[(k + v) * 3 + 1];
-      if (Math.abs(h00 - h11) < Math.abs(h01 - h10)) idx.push(k, k + 1, k + v + 1, k, k + v + 1, k + v); else idx.push(k, k + 1, k + v, k + 1, k + v + 1, k + v);
+      if (Math.abs(Y(k) - Y(k + v + 1)) < Math.abs(Y(k + 1) - Y(k + v))) idx.push(b + k, b + k + 1, b + k + v + 1, b + k, b + k + v + 1, b + k + v); else idx.push(b + k, b + k + 1, b + k + v, b + k + 1, b + k + v + 1, b + k + v);
     }
-    // skirts
-    const drop = st * 0.8 + 1; let s = v * v;
-    const edge = (f: (i: number) => number, flip: boolean): void => { for (let i = 0; i < v; i++) { const k = f(i); pos.set([pos[k * 3], pos[k * 3 + 1] - drop, pos[k * 3 + 2]], s * 3); nor.set([nor[k * 3], nor[k * 3 + 1], nor[k * 3 + 2]], s * 3); w.set([0, 0, w[k * 4 + 2], 0], s * 4); if (i > 0) { const a = f(i - 1), b = k, c = s - 1, d = s; void flip; idx.push(a, b, c, b, d, c, a, c, b, b, c, d); } s++; } };
-    edge(i => i, true); edge(i => cells * v + i, false); edge(i => i * v, false); edge(i => i * v + cells, true);
-    if (!idx.length) continue;
-    if (cells < 36) { const k = `${Math.floor(gx / 4)}:${Math.floor(gz / 4)}`; let f = far.get(k); if (!f) { f = { pos: [], nor: [], w: [], idx: [] }; far.set(k, f); } const b = f.pos.length / 3; for (const v of pos) f.pos.push(v); for (const v of nor) f.nor.push(v); for (const v of w) f.w.push(v); for (const v of idx) f.idx.push(v + b); continue; }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('aW', new THREE.BufferAttribute(w, 4)); g.setIndex(idx); g.computeBoundingSphere();
-    const m = new THREE.Mesh(g, material); m.receiveShadow = true; m.matrixAutoUpdate = false; m.name = `terrain:${gx}:${gz}`; m.renderOrder = 2; out.push(m);
+    // skirts, seen from both sides
+    const drop = st * 0.8 + 1;
+    const edge = (at: (i: number) => number): void => { for (let i = 0; i < v; i++) { const k = b + at(i); pos.push(pos[k * 3], pos[k * 3 + 1] - drop, pos[k * 3 + 2]); nor.push(nor[k * 3], nor[k * 3 + 1], nor[k * 3 + 2]); w.push(0, 0, w[k * 4 + 2], 0); if (i > 0) { const a = b + at(i - 1), s = skirtAt; idx.push(a, k, s - 1, k, s, s - 1, a, s - 1, k, k, s - 1, s); } skirtAt++; } };
+    edge(i => i); edge(i => cells * v + i); edge(i => i * v); edge(i => i * v + cells);
+  };
+  for (let gx = x0; gx < x1; gx++) for (let gz = z0; gz < z1; gz++) {
+    terrain.height((gx + 0.5) * SIZE, (gz + 0.5) * SIZE); const away = terrain.near.out;
+    if (away < 130) { tile(gx, gz, 36, away, near, 2, 3.4); tile(gx, gz, 12, 1e9, low, 2, 6); } else tile(gx, gz, away < 300 ? 16 : 8, away, quiet, 4, 3.4);
   }
-  for (const [k, f] of far) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(f.pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(f.nor, 3)); g.setAttribute('aW', new THREE.Float32BufferAttribute(f.w, 4)); g.setIndex(f.idx); g.computeBoundingSphere(); const m = new THREE.Mesh(g, material); m.receiveShadow = true; m.matrixAutoUpdate = false; m.name = `terrainFar:${k}`; m.renderOrder = 2; out.push(m); }
+  const mesh = (f: Buf | undefined, name: string): THREE.Mesh | null => {
+    if (!f || !f.idx.length) return null; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(f.pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(f.nor, 3)); g.setAttribute('aW', new THREE.Float32BufferAttribute(f.w, 4)); g.setIndex(f.idx); g.computeBoundingSphere();
+    const m = new THREE.Mesh(g, material); m.receiveShadow = true; m.matrixAutoUpdate = false; m.name = name; m.renderOrder = 2; return m;
+  };
+  const block = (k: string, group: number, a: Buf | undefined, b: Buf | undefined): void => { const [x, z] = k.split(':').map(Number), w = group * SIZE; out.push({ near: mesh(a, `terrain:${k}`), far: mesh(b, `terrainFar:${k}`), x0: x * w, z0: z * w, x1: (x + 1) * w, z1: (z + 1) * w }); };
+  for (const [k, f] of near) block(k, 2, f, low.get(k)); for (const [k, f] of quiet) block(k, 4, undefined, f);
   return out;
 }
 void clamp01;

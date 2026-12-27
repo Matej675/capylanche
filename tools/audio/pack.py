@@ -15,11 +15,14 @@ for b in ('ui', 'race'):
     open(PUB + b + '.pak', 'wb').write(blob); total += off
     ts.append(f"  {b}: {{ file: '{b}.pak', bytes: {off}, clips: [\n    " + ',\n    '.join(','.join(clips[k:k + 6]) for k in range(0, len(clips), 6)) + ',\n  ] },')
 ts += ['};', '', 'export interface MusicDef { bpm: number; beats: number; seconds: number; stems: Partial<Record<StemName, { file: string; bytes: number }>> }', 'export const MUSIC: Record<MusicId, MusicDef> = {']
-info = json.load(open(W + 'music.json')) if os.path.exists(W + 'music.json') else {}
+info = {os.path.basename(p)[6:-5]: json.load(open(p)) for p in glob.glob(W + 'music_*.json')}
 for k in ('menu', 'podium', 'results', 'peak', 'aurora', 'smoking'):
-    m = info.get(k, dict(bpm=120, beats=4, seconds=0, stems=[])); st = []
+    src = k if k in info else 'peak'   # a track without music of its own races to the Thunder Peak theme
+    m = info.get(src, dict(bpm=120, beats=4, seconds=0, stems=[])); st = []
     for s in m['stems']:
-        f = f'music/{k}_{s}.ogg'; shutil.copyfile(W + f, PUB + f); z = os.path.getsize(PUB + f); total += z; st.append(f"{s}: {{ file: '{f}', bytes: {z} }}")
+        f = f'music/{src}_{s}.ogg'
+        if src != k: st.append(f"{s}: {{ file: '{f}', bytes: {os.path.getsize(PUB + f)} }}"); continue
+        shutil.copyfile(W + f, PUB + f); z = os.path.getsize(PUB + f); total += z; st.append(f"{s}: {{ file: '{f}', bytes: {z} }}")
     ts.append(f"  {k}: {{ bpm: {m['bpm']}, beats: {m['beats']}, seconds: {m['seconds']:.4f}, stems: {{ {', '.join(st)} }} }},")
 ts += ['};', '']
 open(ROOT + '/src/audio/bank.gen.ts', 'w').write('\n'.join(ts))

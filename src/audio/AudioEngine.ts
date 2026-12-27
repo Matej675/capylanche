@@ -426,6 +426,8 @@ export class MusicPlayer {
     for (const name of Object.keys(stems) as StemName[]) {
       const s = ctx.createBufferSource(), g = ctx.createGain();
       s.buffer = stems[name]!; s.loop = true;
+      // Same loop point for every stem, whatever padding the decoder left.
+      s.loopStart = 0; s.loopEnd = Math.min(s.buffer.duration, MUSIC[id]?.seconds || s.buffer.duration);
       g.gain.value = this.level(name);
       s.connect(g); g.connect(out);
       s.start(t);
@@ -501,12 +503,19 @@ export class MusicPlayer {
     }
   }
 
-  /** Short pieces on top of or instead of the loop. win/finish/record fade the loop out first. */
+  /** Short pieces. A race track ends for win/finish/record; a menu or results loop only steps back and returns. */
   stinger(name: StingerName) {
     const ctx = this.e._ctx, dest = this.e._musicIn, buf = this.e._buffer('st_' + name);
-    if (name !== 'countdown') this.stop(0.35);
+    const calm = this.wanted === 'menu' || this.wanted === 'podium' || this.wanted === 'results';
+    if (name !== 'countdown' && !calm) this.stop(0.35);
     if (!ctx || !dest || !buf) return;
     const now = ctx.currentTime;
+    if (name !== 'countdown' && calm && this.cur) {
+      const g = this.cur.out.gain, v = finite(this.wantOpts.volume, 1);
+      g.cancelScheduledValues(0); g.setValueAtTime(g.value, now);
+      g.linearRampToValueAtTime(0.0001, now + 0.12);
+      g.setValueAtTime(0.0001, now + buf.duration * 0.8); g.linearRampToValueAtTime(v, now + buf.duration + 1.2);
+    }
     if (this.sting && this.stingGain) {
       this.stingGain.gain.setTargetAtTime(0, now, 0.05);
       try { this.sting.stop(now + 0.3); } catch { /* fine */ }
@@ -958,6 +967,13 @@ export class AudioEngine {
     for (const s of [...this.sleds]) s.dispose();
   }
 
+  /** End of the page: silence and free everything. The engine cannot be used afterwards. */
+  dispose(): void {
+    this.music.stop(0); this.stopWorld(0);
+    const c = this._ctx; this._ctx = null; this.bufs.clear(); this.musicBufs.clear();
+    if (c && 'close' in c) void c.close().catch(() => {});
+  }
+
   /** A short capybara noise. Rate limited, so it may be called freely. Without a position it is the player or a menu. */
   voice(capyId: CapyId, mood: VoiceMood, x?: number, y?: number, z?: number): void {
     const c = this._ctx;
@@ -998,7 +1014,7 @@ export class AudioEngine {
     if (now < this.duckUntil && amount < this.duckAmt * 0.9) return;
     this.duckAmt = amount; this.duckUntil = now + seconds;
     const g = this.duckGain.gain;
-    g.cancelScheduledValues(0);
+    g.cancelScheduledValues(0); g.setValueAtTime(g.value, now);
     g.setTargetAtTime(1 - amount, now, 0.03);
     g.setTargetAtTime(1, now + seconds, 0.28);
   }

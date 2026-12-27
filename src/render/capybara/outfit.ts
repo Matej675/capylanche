@@ -45,7 +45,7 @@ export class OutfitView {
     chart ??= makeChartTexture(); this.cloth = makeClothMaterial(assets.knit, chart, this.u); this.fluff = makeFluffMaterial(assets.tex.strand, this.u); this.u.uWind = fur.uWind; this.u.uSnow = fur.uSnow; this.u.uSinge = fur.uSinge;
     const mk = (m: THREE.Material, cast: boolean) => { const s = new THREE.SkinnedMesh(EMPTY, m); s.bind(rig.skeleton, ID); s.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, .8, 0), 1.9); s.castShadow = cast; s.receiveShadow = true; s.visible = false; parent.add(s); return s; };
     this.hat = mk(this.cloth, true); this.hatFur = mk(this.fluff, true); this.scarf = mk(this.cloth, true);
-    this.hatFur.onBeforeRender = () => { (this.hatFur.geometry as THREE.InstancedBufferGeometry).instanceCount = this.layers; };
+    this.hatFur.onBeforeRender = this.hatFur.onBeforeShadow = () => { (this.hatFur.geometry as THREE.InstancedBufferGeometry).instanceCount = this.layers; };
   }
 
   setCapy(id: CapyId, lod: 0 | 1): void { this.id = id; this.lod = lod; this.settle = true; this.apply(); }

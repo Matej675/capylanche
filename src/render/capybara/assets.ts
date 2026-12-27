@@ -32,7 +32,7 @@ export class CapybaraAssets {
   geometry(id: CapyId, lod: 0 | 1): CapyGeometry {
     const key = id + lod; let g = this.shape.get(key); if (g) return g;
     const src = this.body[lod], skin = bend(src, id, true);
-    const shell = new THREE.InstancedBufferGeometry(); for (const k in skin.attributes) shell.setAttribute(k, skin.attributes[k]);
+    const shell = new THREE.InstancedBufferGeometry(); shell.instanceCount = MAX_SHELLS; for (const k in skin.attributes) shell.setAttribute(k, skin.attributes[k]);
     const flow = src.getAttribute('aFlow'), idx = src.index!, keep: number[] = [];
     for (let i = 0; i < idx.count; i += 3) { const a = idx.getX(i), b = idx.getX(i + 1), c = idx.getX(i + 2); if (Math.max(flow.getW(a), flow.getW(b), flow.getW(c)) > .055) keep.push(a, b, c); }
     shell.setIndex(this.shellIndex(lod, keep));
@@ -53,7 +53,7 @@ export class CapybaraAssets {
   fluff(name: string, id: CapyId): THREE.InstancedBufferGeometry | null {
     const key = name + id + '*', have = this.parts.get(key); if (have) return have as THREE.InstancedBufferGeometry;
     const src = this.part(name, id); if (!src) return null;
-    const g = new THREE.InstancedBufferGeometry(); for (const k in src.attributes) g.setAttribute(k, src.attributes[k]); g.setIndex(src.index); g.boundingSphere = src.boundingSphere;
+    const g = new THREE.InstancedBufferGeometry(); g.instanceCount = MAX_SHELLS; for (const k in src.attributes) g.setAttribute(k, src.attributes[k]); g.setIndex(src.index); g.boundingSphere = src.boundingSphere;
     const lay = new Float32Array(MAX_SHELLS); for (let i = 0; i < MAX_SHELLS; i++) lay[i] = i; g.setAttribute('aShell', new THREE.InstancedBufferAttribute(lay, 1)); this.parts.set(key, g); return g;
   }
 

@@ -10,7 +10,7 @@ import { propUniforms, type PropField, type PropLibrary } from '../props/PropLib
 import { farMountains, loadFar, type FarAssets } from './far';
 import { dress, type Dressing } from './dressing';
 import { groundMaterial, loadGroundTextures, type GroundMaterial, type GroundTextures } from './ground';
-import { gapMeshes, roadMeshes, terrainMeshes } from './meshes';
+import { gapMeshes, roadMeshes, terrainMeshes, type LandBlock } from './meshes';
 import { Structures, type InsideInfo } from './structures';
 import { Terrain, covered } from './terrain';
 import { sunVector, theme, type Theme } from './themes';
@@ -24,10 +24,10 @@ export interface WorldOptions { base: string; level: 0 | 1 | 2; renderer: THREE.
 const TIP = 0xff5a1f;
 /** Piste poles: one instanced mesh for the whole mountain. */
 function poleMesh(poles: Dressing['poles']): THREE.InstancedMesh {
-  const g = new THREE.CylinderGeometry(0.045, 0.055, 1.9, 7, 6); g.translate(0, 0.85, 0); const c = new Float32Array(g.getAttribute('position').count * 3), p = g.getAttribute('position'), k = new THREE.Color();
+  const g = new THREE.CylinderGeometry(0.045, 0.055, 1.9, 6, 6); g.translate(0, 0.85, 0); const c = new Float32Array(g.getAttribute('position').count * 3), p = g.getAttribute('position'), k = new THREE.Color();
   for (let i = 0; i < p.count; i++) { const y = p.getY(i); k.set(y > 1.45 ? 0xffffff : y > 1.1 ? 0x222222 : 0xffffff); c.set([k.r, k.g, k.b], i * 3); } g.setAttribute('color', new THREE.BufferAttribute(c, 3));
   const m = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5 }), poles.length), M = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(1.25, 1.1, 1.25), v = new THREE.Vector3(), e = new THREE.Euler(), L = new THREE.Color(TIP), R = new THREE.Color(0xff5a1f);
-  poles.forEach((o, i) => { e.set(Math.sin(i * 12.9) * 0.07, 0, Math.sin(i * 7.7) * 0.07); m.setMatrixAt(i, M.compose(v.set(o.x, o.y - 0.15, o.z), q.setFromEuler(e), s)); m.setColorAt(i, o.right ? R : L); }); m.castShadow = true; m.frustumCulled = false; m.name = 'poles'; return m;
+  poles.forEach((o, i) => { e.set(Math.sin(i * 12.9) * 0.07, 0, Math.sin(i * 7.7) * 0.07); m.setMatrixAt(i, M.compose(v.set(o.x, o.y - 0.15, o.z), q.setFromEuler(e), s)); m.setColorAt(i, o.right ? R : L); }); m.castShadow = true; m.computeBoundingSphere(); m.name = 'poles'; return m;
 }
 
 export class World {
@@ -35,7 +35,7 @@ export class World {
   readonly sun: Sun; readonly theme: Theme; readonly terrain: Terrain; readonly sky: Sky; readonly structures: Structures; readonly field: PropField; readonly dressing: Dressing;
   /** follows the camera inside tunnels, dark everywhere else */
   readonly lamp = new THREE.PointLight(0x6fd0ff, 0, 34, 1.4);
-  private readonly mats: GroundMaterial[] = []; private readonly poles: THREE.InstancedMesh; private readonly inInfo: InsideInfo = { kind: null, amount: 0 };
+  private readonly mats: GroundMaterial[] = []; private readonly poles: THREE.InstancedMesh[] = []; private readonly roads: THREE.Mesh[] = []; private readonly land: LandBlock[]; private readonly inInfo: InsideInfo = { kind: null, amount: 0 };
   /** 0 outside .. 1 in a tunnel, smoothed */
   inside = 0; insideKind: 'cave' | 'mine' = 'cave'; private weather = 0;
   private constructor(readonly track: Track, readonly def: TrackDef, tx: GroundTextures, sky: SkyAssets, farA: FarAssets, readonly props: PropLibrary, readonly opt: WorldOptions) {
@@ -52,7 +52,7 @@ export class World {
     const lvl = opt.level, mk = (road: boolean, inside: THREE.Vector4 | null = null): GroundMaterial => { const m = groundMaterial(tx, th.ground, this.sun.dir, col, road, lvl, inside); this.mats.push(m); return m; };
     const road = mk(true), land = mk(false), cave = new THREE.Vector4(0.10, 0.42, 0.72, 0.34), mine = new THREE.Vector4(0.012, 0.008, 0.005, 0.2);
     const caveWall = mk(false, cave), mineWall = mk(false, mine), caveRoad = mk(true, cave), mineRoad = mk(true, mine); caveWall.side = mineWall.side = THREE.DoubleSide;
-    const add = (l: THREE.Mesh[]): void => { for (const m of l) { m.castShadow = true; s.add(m); } };
+    const add = (l: THREE.Mesh[]): void => { for (const m of l) { m.castShadow = true; if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere(); s.add(m); this.roads.push(m); } };
     for (const r of track.routes) {
       const c = covered(r), look = r.side?.look;
       if (!c) add(roadMeshes(track, this.terrain, r, road));
@@ -60,11 +60,11 @@ export class World {
       add(gapMeshes(r, track, road));
     }
     this.structures = new Structures(track, this.terrain, props, { land, cave: caveWall, mine: mineWall }); s.add(this.structures.group);
-    for (const m of terrainMeshes(this.terrain, land, this.structures.holeAt)) { m.castShadow = true; s.add(m); }
+    this.land = terrainMeshes(this.terrain, land, this.structures.holeAt); for (const b of this.land) for (const m of [b.near, b.far]) if (m) { m.castShadow = true; s.add(m); }
     s.add(farMountains(this.terrain, farA, tx, th.far.base, th.ground.snow, th.ground.rock));
     this.dressing = dress(track, this.terrain, props, [0.72, 0.9, 1][lvl]);
     this.field = props.createField([...this.dressing.items, ...this.structures.items], { chunk: 44, shadow: true }); s.add(this.field.object);
-    this.poles = poleMesh(this.dressing.poles); s.add(this.poles);
+    for (let i = 0; i < this.dressing.poles.length; i += 40) this.poles.push(poleMesh(this.dressing.poles.slice(i, i + 40))); s.add(...this.poles);
     propUniforms.uSnowTint.value.setRGB(...th.snowTint);
   }
   static async load(def: TrackDef, props: PropLibrary, opt: WorldOptions): Promise<World> {
@@ -92,9 +92,13 @@ export class World {
     if (q.kind) this.insideKind = q.kind; const k = dt > 0 ? 1 - Math.exp(-6 * dt) : 1; this.inside += (q.amount - this.inside) * k;
     const w = race ? race.mountain.weather : 0; this.weather += (w - this.weather) * (dt > 0 ? 1 - Math.exp(-0.8 * dt) : 1); this.applyMood();
     const cave = this.insideKind === 'cave'; this.lamp.color.set(cave ? 0x58c4ff : 0xffa04a); this.lamp.intensity = this.inside * (cave ? 60 : 75) * (cave ? 1 : 0.9 + 0.1 * Math.sin(time * 13) * Math.sin(time * 7.3)); this.lamp.position.copy(focus).addScaledVector(forward, 5); this.lamp.position.y += 3.4;
+    // detail by distance
+    const cp = camera.position; for (const b of this.land) if (b.near && b.far) { const dx = Math.max(b.x0 - cp.x, 0, cp.x - b.x1), dz = Math.max(b.z0 - cp.z, 0, cp.z - b.z1), n = dx * dx + dz * dz < 190 * 190; b.near.visible = n; b.far.visible = !n; }
+    for (const m of this.roads) { const b = m.geometry.boundingSphere!; m.visible = Math.hypot(b.center.x - cp.x, b.center.z - cp.z) - b.radius < 760; }
+    for (const p of this.poles) { const b = p.boundingSphere!; p.visible = Math.hypot(b.center.x - cp.x, b.center.z - cp.z) - b.radius < 330; }
     this.structures.update(dt, time, race); this.sun.update(focus, forward);
     this.props.updateWind(time, 0.45 + 0.4 * w); this.field.update(camera.position, this.opt.level, camera);
   }
-  dispose(): void { this.field.dispose(); this.structures.dispose(); this.poles.geometry.dispose(); (this.poles.material as THREE.Material).dispose(); this.poles.dispose(); this.sun.dispose(); this.sky.dispose(); this.scene.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh && (m.name.startsWith('road') || m.name.startsWith('terrain'))) m.geometry.dispose(); if (m.name === 'far') { m.geometry.dispose(); (m.material as THREE.Material).dispose(); } }); for (const m of this.mats) m.dispose(); this.scene.clear(); }
+  dispose(): void { this.field.dispose(); this.structures.dispose(); for (const p of this.poles) { p.geometry.dispose(); (p.material as THREE.Material).dispose(); p.dispose(); } this.sun.dispose(); this.sky.dispose(); this.scene.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh && (m.name.startsWith('road') || m.name.startsWith('terrain'))) m.geometry.dispose(); if (m.name === 'far') { m.geometry.dispose(); (m.material as THREE.Material).dispose(); } }); for (const m of this.mats) m.dispose(); this.scene.clear(); }
 }
 const _grey = new THREE.Color();

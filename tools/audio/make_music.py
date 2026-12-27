@@ -70,6 +70,7 @@ class Song:
 
 def master(stems, target, ceil=-1.6):
     """One gain curve from the full mix for all stems: they stay in balance and add up cleanly."""
+    stems = {k: eq(np.concatenate([v[-SR:], v]), ('pk', 3500, .6, 1.5), ('hs', 6500, 3.5))[SR:] for k, v in stems.items()}   # air
     full = sum(stems.values()); g = db(target - lufs(full)); full = full * g; n = len(full)
     F3 = np.concatenate([full, full]); a = follow(eq(F3, ('hp', 60)), .01, .18); lv = 20 * np.log10(a + 1e-6); gr = np.where(lv > -13, (lv + 13) * -.4, 0)
     y = F3 * db(gr)[:, None]; z = limit(y, ceil); m = np.abs(y).max(1); lim = np.where(m > 1e-4, np.minimum(1, np.abs(z).max(1) / np.maximum(m, 1e-9)), 1)

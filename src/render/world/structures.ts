@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { Rng, clamp, clamp01, noise2, smooth, smoothstep } from '../../sim/math';
 import type { Race } from '../../sim/race';
 import type { Route, Track } from '../../sim/track';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { propMaterial, type PropField, type PropItem, type PropLibrary } from '../props/PropLibrary';
 import { covered, type Terrain } from './terrain';
 import { tunnelMesh } from './meshes';
@@ -81,6 +82,7 @@ export class Structures {
       if (e.kind === 'slab') { const o = this.slab(e.r ?? 3, mats.land, e.s); o.position.copy(p); o.visible = false; g.add(o); this.slabs.push({ o, x: p.x, y: p.y, z: p.z, r: e.r ?? 3 }); }
       if (e.kind === 'icicles') { const o = lib.has('icicles_b') ? lib.make('icicles_b', 1) : new THREE.Group(); o.position.set(p.x, p.y + 5.4, p.z); o.scale.setScalar(0.95); g.add(o); this.icicles.push(o); }
     }
+    this.buildDeck();
   }
   private readonly posts: { x: number; y: number; z: number; h: number }[] = [];
   private geo(pos: number[], w: number[] | null, idx: number[]): THREE.BufferGeometry { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); if (w) g.setAttribute('aW', new THREE.Float32BufferAttribute(w, 4)); g.setIndex(idx); g.computeVertexNormals(); g.computeBoundingSphere(); this.own.push(g); return g; }
@@ -172,7 +174,14 @@ export class Structures {
       o.position.set(q.x + (q.state === 'shake' ? Math.sin(time * 70) * 0.05 : 0), q.state === 'fall' ? y - 5.4 * Math.pow(q.t / 0.42, 2) : q.state === 'broken' && q.t > 5 ? y + (7 - q.t) * 0.7 : y, q.z);
     }
   }
-  reset(): void { this.bridgeT = -1; for (const f of this.falls) { f.o.visible = true; f.vy = 0; f.o.position.copy(f.base); f.o.rotation.copy(f.rot); } for (const h of this.holes) { h.t = -1; h.m.visible = false; } for (const s of this.slabs) s.o.visible = false; for (const w of this.walls) w.visible = true; }
+  /** The part of the bridge that can fall. One baked mesh per material while it is whole, single planks while it falls. */
+  private readonly deck: THREE.Mesh[] = [];
+  private buildDeck(): void {
+    if (!this.falls.length) return; const byMat = new Map<THREE.Material, { geo: THREE.BufferGeometry[]; m: THREE.Mesh }>();
+    for (const f of this.falls) { f.o.updateMatrixWorld(true); f.o.traverse(o => { const m = o as THREE.Mesh; if (!m.isMesh) return; const e = byMat.get(m.material as THREE.Material) ?? { geo: [], m }; e.geo.push(m.geometry.clone().applyMatrix4(m.matrixWorld)); byMat.set(m.material as THREE.Material, e); }); f.o.visible = false; }
+    for (const [mat, e] of byMat) { const g = mergeGeometries(e.geo); for (const q of e.geo) q.dispose(); if (!g) continue; const m = new THREE.Mesh(g, mat); m.customDepthMaterial = e.m.customDepthMaterial; m.castShadow = m.receiveShadow = true; m.name = 'deck'; this.deck.push(m); this.group.add(m); }
+  }
+  reset(): void { this.bridgeT = -1; for (const d of this.deck) d.visible = true; for (const f of this.falls) { f.o.visible = false; f.vy = 0; f.o.position.copy(f.base); f.o.rotation.copy(f.rot); } for (const h of this.holes) { h.t = -1; h.m.visible = false; } for (const s of this.slabs) s.o.visible = false; for (const w of this.walls) w.visible = true; }
   dispose(): void { for (const g of this.own) g.dispose(); for (const m of this.ownMat) m.dispose(); this.group.clear(); }
 }
 void propMaterial; export type { PropField };

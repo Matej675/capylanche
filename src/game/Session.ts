@@ -163,7 +163,8 @@ export class Session {
     const race = this.race, me = race.sleds[this.watch], shells = SHELLS[this.d.level];
     for (const v of this.views) {
       const s = v.s; if (!s.isPlayer) v.setDetail(Math.hypot(s.x - this.camera.cam.position.x, s.z - this.camera.cam.position.z) < (this.d.level ? 17 : 10), Math.round(shells * 0.6));
-      v.root.visible = s.isPlayer || Math.hypot(s.x - this.camera.cam.position.x, s.z - this.camera.cam.position.z) < 420;
+      // nobody may sit between the camera and the player
+      const cd = Math.hypot(s.x - this.camera.cam.position.x, s.y + 0.8 - this.camera.cam.position.y, s.z - this.camera.cam.position.z); v.root.visible = s.index === this.watch || (cd < 420 && cd > 2.5);
       v.update(vdt, this.time, this.alpha, race);
       if (s.rescueT > 0) this.rescueArc(v);
       this.fx.sled(s.index, v.fx, vdt);
