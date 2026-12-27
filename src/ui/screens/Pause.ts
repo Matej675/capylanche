@@ -36,7 +36,7 @@ export class ReconnectScreen extends Screen {
     this.stage = null;
     this.card = new PairCard(ui);
     const quit = button('Quit race', { icon: 'home' });
-    this.el.append(panel('lost', snow(), h('div', 'qrbox', this.card.qr), h('div', 'info', h('h2', '', 'Phone lost'), h('p', '', 'Wake your phone or scan again. The race waits for you.'), h('div', 'codebox', h('span', '', 'Room code'), this.card.code), this.card.state)));
+    this.el.append(panel('lostbox', snow(), h('div', 'qrbox', this.card.qr), h('div', 'info', h('h2', '', 'Phone lost'), h('p', '', 'Wake your phone or scan again. The race waits for you.'), h('div', 'codebox', h('span', '', 'Room code'), this.card.code), this.card.state)));
     // Only reachable by touch: there is no phone to steer with right now.
     if (ui.inRace) { this.el.append(h('div', 'corner', quit)); quit.addEventListener('click', () => ui.leaveRace(() => ui.toMode())); }
   }

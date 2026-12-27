@@ -48,7 +48,7 @@
 .row { display: flex; gap: 2.4rem; justify-content: center; align-items: center; }
 
 /* ---------- capybara ---------- */
-.capy .board { position: absolute; left: var(--m); top: 13.4rem; width: 66rem; padding: 2.8rem 3rem 2.4rem; }
+.capy .board { position: absolute; left: var(--m); top: 12.8rem; width: 64rem; padding: 2.4rem 3rem 1.6rem; }
 .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.4rem; margin-bottom: 1.8rem; }
 .tile { position: relative; aspect-ratio: 1; display: block; transition: transform .16s var(--ease); }
 .tile .pic { position: absolute; inset: .9rem; }
@@ -156,7 +156,7 @@
 .pause .sign { position: relative; left: auto; top: auto; margin-bottom: 1rem; }
 .pause .menu { width: 100%; display: grid; gap: 1.8rem; padding: 4.4rem 4.6rem 4rem; } .pause .menu .btn { min-height: 8rem; font-size: 3.2rem; }
 .screen.in > .stackbox { animation-name: riseS; } @keyframes riseS { from { opacity: 0; transform: translate(-50%, -48%); } }
-.lost { position: absolute; left: 50%; top: 50%; width: 112rem; height: 58rem; margin: -31rem 0 0 -56rem; display: flex; gap: 5rem; padding: 5rem; } .lost .qrbox { width: 48rem; height: 48rem; flex: none; } .lost .info { flex: 1; display: flex; flex-direction: column; justify-content: space-between; padding: 1rem 0; } .lost h2 { font-size: 5.4rem; } .lost p { font-size: 2.9rem; color: var(--cream2); } .lost .codebox { flex-direction: column; align-items: flex-start; gap: 1rem; } .lost .linkstate { font-size: 2.7rem; }
+.lostbox { position: absolute; left: 50%; top: 50%; width: 112rem; height: 58rem; margin: -31rem 0 0 -56rem; display: flex; gap: 5rem; padding: 5rem; } .lostbox .qrbox { width: 48rem; height: 48rem; flex: none; } .lostbox .info { flex: 1; display: flex; flex-direction: column; justify-content: space-between; padding: 1rem 0; } .lostbox h2 { font-size: 5.4rem; } .lostbox p { font-size: 2.9rem; color: var(--cream2); } .lostbox .codebox { flex-direction: column; align-items: flex-start; gap: 1rem; } .lostbox .linkstate { position: static; font-size: 2.7rem; }
 .sheet { position: absolute; left: var(--m); right: var(--m); top: 14rem; }
 .settings .sheet { display: grid; grid-template-columns: 1fr 1fr; gap: 0 5rem; padding: 3.6rem 4rem; } .colm { display: grid; align-content: start; gap: 1.1rem; }
 .set { display: grid; grid-template-columns: 4rem 19rem 1fr auto; gap: 1.6rem; align-items: center; height: 8.6rem; padding: 0 2rem; border-radius: 1.8rem; font-size: 2.4rem; }
