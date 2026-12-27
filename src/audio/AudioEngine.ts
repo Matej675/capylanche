@@ -214,7 +214,7 @@ class LoopVoice implements LoopHandle {
 
   private apply(tau = 0.04) {
     if (this.stopped) return;
-    const ctx = this.e._ctx, dest = this.e._world;
+    const ctx = this.e._ctx, dest = this.e._bed;
     if (!ctx || !dest) return;
     if (!this.layer) {
       if (this.placed) {
@@ -311,7 +311,7 @@ export class SledSound {
 
   update(s: SledState) {
     if (this.dead) return;
-    const ctx = this.e._ctx, dest = this.e._world;
+    const ctx = this.e._ctx, dest = this.e._bed;
     if (!ctx || !dest || ctx.state !== 'running') return;
     if (!this.ready) this.build(ctx, dest);
     const now = ctx.currentTime, dt = clamp(now - this.last, 0, 0.1);
@@ -541,6 +541,8 @@ export class AudioEngine {
   /** Internal, shared with the classes above. */
   _ctx: AnyCtx | null = null;
   _world: GainNode | null = null;
+  /** Everything that sounds without a break: sleds, wind, the avalanche. Steps back for a moment when something important is heard. */
+  _bed: GainNode | null = null;
   _musicIn: AudioNode | null = null;
 
   private uiBus: GainNode | null = null;
@@ -613,7 +615,7 @@ export class AudioEngine {
     const g = (to: AudioNode, v = 1) => { const n = c.createGain(); n.gain.value = v; n.connect(to); return n; };
     this.sfxVol = g(master); this.uiVol = g(master); this.voiceVol = g(master); this.musicVol = g(master);
     this.worldMute = g(this.sfxVol);
-    this._world = g(this.worldMute);
+    this._world = g(this.worldMute); this._bed = g(this._world);
     this.uiBus = g(this.uiVol);
     this.voiceBus = g(this.voiceVol);
 
@@ -1012,12 +1014,12 @@ export class AudioEngine {
 
   // ---------------------------------------------------------------- mixing
 
-  /** Lowers the music by `amount` (0..1) for `seconds`, then lets it back in. */
+  /** Lowers the music by `amount` (0..1) for `seconds`, then lets it back in. The steady sounds of the race step back a little less. */
   duck(amount: number, seconds: number): void {
     const c = this._ctx;
     if (!c || !this.duckGain) return;
     amount = clamp(finite(amount, 0), 0, 0.95); seconds = clamp(finite(seconds, 0), 0, 10);
-    if (amount < 0.03) return;
+    if (amount < 0.12) return;
     const now = c.currentTime;
     // A small duck must not cut a bigger one short.
     if (now < this.duckUntil && amount < this.duckAmt * 0.9) return;
@@ -1026,6 +1028,7 @@ export class AudioEngine {
     g.cancelScheduledValues(0); g.setValueAtTime(g.value, now);
     g.setTargetAtTime(1 - amount, now, 0.03);
     g.setTargetAtTime(1, now + seconds, 0.28);
+    if (this._bed) { const b = this._bed.gain; b.cancelScheduledValues(0); b.setValueAtTime(b.value, now); b.setTargetAtTime(1 - amount * 0.7, now, 0.025); b.setTargetAtTime(1, now + seconds * 0.8, 0.22); }
   }
 
   /** Pause menu: the mountain goes quiet and the music sinks into the background. Menu sounds keep working. */

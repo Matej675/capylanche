@@ -237,7 +237,7 @@ export class Session {
     const race = this.race, me = race.sleds[this.watch], cam = this.camera.cam, a = race.mountain.avalanche, m = race.track.main, w = this.d.world;
     if (a.active && !a.stopped && vdt > 0) {
       { const q = this.front[6]; this.camera.behind.set(q.x, q.y, q.z); } const hw = m.at(m.hw, a.front) + 9; for (let i = 0; i < 13; i++) { const d = (i / 12 * 2 - 1) * hw, p = race.track.pointOn(m, a.front + 6 * (1 - (d / hw) ** 2), d, 0), f = this.front[i]; f.x = p.x; f.y = p.y; f.z = p.z; }
-      this.fx.avalancheFront(this.front, hw * 2, clamp01(0.35 + a.t / 1.2), vdt); const gap = me.progress - a.front, near = gap > -10 ? clamp01(1.25 - gap / 88) : 0; if (near > 0) this.camera.shake(0.18 * near + 0.05);
+      this.fx.avalancheFront(this.front, hw * 2, clamp01(0.35 + a.t / 1.2), vdt); const gap = me.progress - a.front, near = gap > -10 ? clamp01(1.2 - gap / 62) : 0; if (near > 0) this.camera.shake(0.18 * near + 0.05);
       if (near > 0 && this.camera.rear <= 0) { const sp = Math.max(14, me.speed); this.fx.avalancheAir(this.camera.fwd.x, this.camera.fwd.z, sp, me.vy / sp, near, vdt); }
       if (near > 0) {
         const L = this.arms, lead = 26 + 34 * near; for (let i = 0; i < L.length; i++) { const f = L[i], side = i % 2 ? 1 : -1, s = Math.min(m.length - 6, Math.max(a.front, me.progress - 22) + (i >> 1) / (L.length / 2 - 1) * lead), p = race.track.pointOn(m, s, side * (m.at(m.hw, s) + 9 + (i % 3) * 4), 0); f.x = p.x; f.y = p.y; f.z = p.z; f.fx = m.at(m.fx, s); f.fz = m.at(m.fz, s); f.slope = m.at(m.grade, s); f.side = side; }
@@ -257,7 +257,7 @@ export class Session {
     // ---- picture mood
     this.flash *= Math.exp(-5 * dt); this.chroma *= Math.exp(-3 * dt); if (this.phase !== 'intro') this.fade = Math.max(0, this.fade - dt * 2.4);
     this.radial += ((racing ? clamp01((sp - 1.25) * 1.3) * 0.34 + boost * 0.2 : 0) - this.radial) * (1 - Math.exp(-6 * dt));
-    const L = this.look, base = w.theme.look; L.radial = this.radial; L.flash = this.flash + (me.buried > 0 ? me.buried * 0.35 : 0); L.chroma = this.chroma; L.fade = this.fade; L.exposure = (base.exposure ?? 1) * (1 + w.inside * 0.12) * (1 - 0.08 * this.gloom); L.saturation = (base.saturation ?? 1.1) * (1 - race.mountain.weather * 0.08);
+    const L = this.look, base = w.theme.look; L.radial = this.radial; L.flash = this.flash + (me.buried > 0 ? me.buried * 0.35 : 0); L.chroma = this.chroma; L.fade = this.fade; L.exposure = (base.exposure ?? 1) * (1 + w.inside * 0.12) * (1 - 0.17 * this.gloom); L.saturation = (base.saturation ?? 1.1) * (1 - race.mountain.weather * 0.08);
   }
 
   // ------------------------------------------------------------------ sound
@@ -294,7 +294,7 @@ export class Session {
     let warn = 0, side = 0; h.warnKind = 'rocket';
     for (const r of race.items.rockets) if (r.target === me.index && r.owner !== me.index) { const dx = r.x - me.x, dz = r.z - me.z, l = Math.hypot(dx, dz), v = clamp01(1.15 - l / 75); if (v > warn) { warn = v; side = -Math.sin(wrapPi(Math.atan2(dx, dz) - this.views[me.index].yaw + Math.PI)); } }
     const y = race.items.yeti; if (y && y.target === me.index && (y.phase === 'horn' || y.phase === 'chase')) { warn = Math.max(warn, y.phase === 'horn' ? 0.45 : clamp01(1.1 - y.gap / 34)); h.warnKind = 'yeti'; side = y.side * 0.4; }
-    { const a = race.mountain.avalanche, gap = me.progress - a.front; if (warn < 0.01 && a.active && !a.stopped && !me.finished && gap > 0 && this.camera.rear <= 0) { warn = clamp01((56 - gap) / 40); h.warnKind = 'powder'; } }
+    { const a = race.mountain.avalanche, gap = me.progress - a.front; if (warn < 0.01 && a.active && !a.stopped && !me.finished && gap > 0 && this.camera.rear <= 0) { warn = clamp01((38 - gap) / 28); h.warnKind = 'powder'; } }
     h.warn = warn; h.warnSide = side; for (const v of this.views) v.warned = race.items.rockets.some(r => r.target === v.s.index && (r.x - v.s.x) ** 2 + (r.z - v.s.z) ** 2 < 1600);
     if (warn > 0 && h.warnKind !== 'powder' && !this.paused) { this.warnBeep -= dt * (1.5 + warn * 6.5); if (this.warnBeep <= 0) { this.warnBeep = 1; this.d.audio.play('rocketWarning', { volume: 0.6 + warn * 0.4 }); } } else this.warnBeep = 0;
     if (h.roulette > 0 && !this.paused) { this.roulTick -= dt * lerp(17, 7, h.roulette); if (this.roulTick <= 0) { this.roulTick = 1; this.d.audio.play('rouletteTick', { rate: 0.95 + h.roulette * 0.25 }); } }

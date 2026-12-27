@@ -97,7 +97,7 @@ export class RacerView {
     this.boosters += ((s.boosterT > 0 ? 1 : 0) - this.boosters) * k(9);
     const q = this.sp; q.speed = speed; q.steer = s.steer; q.drift = this.drift; q.air = this.airK; q.bounce = this.bounce; q.boosters = this.boosters < 0.01 ? 0 : this.boosters; q.time = time; this.sled.update(dt, q);
     // ---- driver
-    const it = s.itemRoulette > 0 ? null : s.item, held = it && HELD[it] || null;
+    const it = s.itemRoulette > 0 || s.busy || this.flip ? null : s.item, held = it && HELD[it] || null;   // stowed away while tumbling
     if (this.useT > 0) this.useT -= dt;
     this.hold(held && (this.useT <= 0 || held.at === 'shoulder') ? held : this.sipA.t >= 0 ? HELD.mate! : this.hornA.t >= 0 ? HELD.yeti! : this.useT > 0 && this.heldId && HELD[this.heldId as ItemId]?.at === 'shoulder' ? HELD[this.heldId as ItemId]! : null);
     this.aim += ((this.held && (this.heldId === 'rpg' || this.heldId === 'harpoon') ? 1 : 0) - this.aim) * k(12);

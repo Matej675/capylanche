@@ -31,9 +31,9 @@ const ui = (gain: number, o: Partial<SfxDef> = {}): SfxDef =>
 export const SFX = {
   // --- sled handling
   driftStart: d(0.6, 4, { gap: 0.1 }),
-  driftLevel1: d(0.62, 6, { max: 2, jitter: 0.01 }),
-  driftLevel2: d(0.68, 6, { max: 2, jitter: 0.01 }),
-  driftLevel3: d(0.76, 7, { max: 2, jitter: 0.01 }),
+  driftLevel1: d(0.64, 6, { max: 2, jitter: 0.01, duck: [0.22, 0.2] }),
+  driftLevel2: d(0.70, 6, { max: 2, jitter: 0.01, duck: [0.28, 0.22] }),
+  driftLevel3: d(0.78, 7, { max: 2, jitter: 0.01, duck: [0.34, 0.26] }),
   boostSmall: d(0.62, 6, { max: 3 }),
   boostMedium: d(0.72, 6, { max: 3 }),
   boostBig: d(0.85, 7, { max: 3 }),
@@ -141,7 +141,7 @@ export const LOOPS = {
   rocketFly: l(0.9, 14, 260), harpoonReel: l(0.5, 9, 90), steam: l(0.4, 7, 60), shieldHum: l(0.28, 6, 40),
   rescueWinch: l(0.45, 10, 80),
   // world
-  avalanche: l(1.0, 45, 900, 0.9), crowd: l(0.6, 30, 260), startWind: l(0.5), cave: l(0.55), mine: l(0.5), forest: l(0.4), village: l(0.45),
+  avalanche: l(0.88, 45, 900, 0.9), crowd: l(0.6, 30, 260), startWind: l(0.5), cave: l(0.55), mine: l(0.5), forest: l(0.4), village: l(0.45),
   hotSpring: l(0.45, 9, 90), groomer: l(0.85, 16, 190, 1.2),
 } satisfies Record<string, LoopDef>;
 

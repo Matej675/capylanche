@@ -61,7 +61,7 @@ void main() {
   vec2 c = position.xy; float al = a1.a * near;
   { // powder between the camera and the driver turns thin, so it never hides the sled
     vec3 h = (viewMatrix * vec4(uHero, 1.0)).xyz; float gap = mv.z - h.z;
-    if (mode < 0.5 && gap > 0.2 && h.z < -1.0) al *= mix(0.22, 1.0, max(smoothstep(0.35, 1.5 + size * 0.45, distance(mv.xy * (h.z / min(mv.z, -0.1)), h.xy)), 1.0 - smoothstep(0.2, 0.9, gap)));
+    if (mode < 1.5 && gap > 0.2 && h.z < -1.0) al *= mix(0.22, 1.0, max(smoothstep(0.35, 1.5 + size * 0.45, distance(mv.xy * (h.z / min(mv.z, -0.1)), h.xy)), 1.0 - smoothstep(0.2, 0.9, gap)));
   }
   vec2 r, u; vec3 axis = mat3(viewMatrix) * a3.xyz; float len = length(a3.xyz);
   float hu = size;

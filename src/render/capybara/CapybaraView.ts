@@ -205,8 +205,8 @@ export class CapybaraView {
         else if (style === 1) { if (s > 0) hand(L1, s, .52 + .07 * Math.sin(h), .80 + yb, .30, .8, -.9, -.2, .35 + .4 * Math.sin(h), 1, .2, .1, .1, -1, .5); else hand(L1, s, .14, .56 + yb, .44, 1, -.5, .1, -.8, .1, .4, 0, 1, .3, .5); }
         else hand(L1, s, .08 + .12 * (.5 + .5 * Math.sin(h * 1.6)), .60 + yb + .03 * Math.sin(h * .8), .50, .9, -.8, .1, -.1, .8, .6, -.9 * s, 0, 0, .15);
       }
-      L1[C.P + 1] += .075 * hop; L1[C.PR + 2] += .07 * Math.sin(h * .5); L1[C.H] = -.14 + .05 * Math.sin(h); L1[C.H + 2] = .06 * Math.sin(h * .5); if (p.mode === 'stand') for (const o of [C.FL, C.FR]) L1[o + 1] += .045 * hop;
-      lerpInto(c, L1, w, 0, C.LID); c[C.SMILE] += 1.0 * w; c[C.JAW] += (.30 + .15 * Math.sin(h * .7)) * w; c[C.LID] += (.82 + .22 * Math.sin(h * .35 + this.ph)) * w; c[C.EARS] += .5 * w;
+      L1[C.P + 1] += .075 * hop; L1[C.PR + 2] += .07 * Math.sin(h * .5); L1[C.H] = (p.mode === 'stand' ? .10 : -.14) + .05 * Math.sin(h); L1[C.H + 2] = .06 * Math.sin(h * .5); if (p.mode === 'stand') for (const o of [C.FL, C.FR]) L1[o + 1] += .045 * hop;
+      lerpInto(c, L1, w, 0, C.LID); c[C.SMILE] += 1.0 * w; c[C.JAW] += (.30 + .15 * Math.sin(h * .7)) * w; c[C.LID] += (p.mode === 'stand' ? -.25 + .95 * ss(.55, .8, Math.sin(h * .22 + this.ph * 5)) : .82 + .22 * Math.sin(h * .35 + this.ph)) * w; c[C.EARS] += .5 * w;
     }
     if (p.sad > .002) { const w = p.sad; c[C.S] += .20 * w; c[C.H] += .26 * w; c[C.H + 1] *= 1 - .5 * w; c[C.EARS] -= .55 * w; c[C.LID] += .22 * w; c[C.SMILE] -= .8 * w; c[C.P + 1] -= .01 * w; }
     if (p.duck > .002) { const w = p.duck; c[C.S] += .62 * w; c[C.PR] += .20 * w; c[C.P + 1] -= .02 * w; c[C.H] += .34 * w; c[C.EARS] -= 1.1 * w; c[C.LID] += .30 * w; }

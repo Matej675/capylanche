@@ -295,12 +295,12 @@ def grandstand(lod):
     g.add(mound(4.2, 2.3, .22, 6, 16, 3)); return finish(g, dist=1.6)
 def podium(lod):
     """1-2-3 steps: ice blocks with wooden tops. Heights 1.05, .75, .5 m. Standing points: x = 0, +1.75 (2nd, left of winner as seen from the crowd is -X), -1.75 (3rd)."""
-    reseed(10); g, ice = Geo(), Geo(); specs = [(0, 1.05, '1', (1.15, .75, .16)), (-1.75, .75, '2', (.75, .8, .88)), (1.75, .50, '3', (.80, .42, .18))]; W, D = 1.68, 1.7
+    reseed(10); g, ice = Geo(), Geo(); specs = [(0, 1.05, '1', (1.15, .75, .16)), (-1.75, .75, '2', (.75, .8, .88)), (1.75, .50, '3', (1.15, .56, .26))]; W, D = 1.68, 1.7
     for x, h, n, c in specs:
         b = box(W, h - .1, D, .07, 'ice', (1, 1, 1), 0, snow=0).move(x, (h - .1) / 2, 0); ice.add(b)
         for i in range(6): g.add(box(W + .10, .10, (D + .1) / 6 - .012, .012 if lod == 0 else 0, 'cedar', np.ones(3) * rng.uniform(1., 1.35), 0).move(x, h - .05, (i - 2.5) * (D + .1) / 6))
         for sx in (-1, 1): g.add(box(.13, h - .1, .13, .015, 'timber', (.95, .75, .55)).move(x + sx * (W / 2 - .02), (h - .1) / 2, D / 2), box(.13, h - .1, .13, .015, 'timber', (.95, .75, .55)).move(x + sx * (W / 2 - .02), (h - .1) / 2, -D / 2))
-        disc = shape(circle(min(.34, h * .36), 24 if lod == 0 else 12), .07, 'timber', (.9, .7, .5), bevel=.015, back=False).move(x, (h - .1) / 2 + .01, D / 2 + .02); g.add(disc, text(n, min(.5, h * .55), .05, .008, FONTF, 'metal', c, 3).set(flags=FLAG_METAL).move(x, (h - .1) / 2 - min(.5, h * .55) * .34, D / 2 + .085))
+        disc = shape(circle(min(.34, h * .36), 24 if lod == 0 else 12), .07, 'paint', (.055, .10, .20), bevel=.015, back=False).move(x, (h - .1) / 2 + .01, D / 2 + .02); g.add(disc, text(n, min(.5, h * .55), .05, .008, FONTF, 'metal', c, 3).set(flags=FLAG_METAL).move(x, (h - .1) / 2 - min(.5, h * .55) * .25, D / 2 + .085))
         s = snow_pillow(.42, .3, .10, int(h * 10), 6, 6); g.add(s.move(x + W * .30 * (1 if x <= 0 else -1), h, -D * .36), snow_pillow(W * .5, .22, .09, int(h * 7), 6, 6).move(x - .3, h - .01, -D / 2 + .05))
     g.add(mound(3.4, 1.7, .16, 4, 18, 3)); out = finish(g, dist=1.2); bake_ao([ice], [g], rays=16, dist=1., floor=.6, sky=False); out['ice'] = ice; return out
 FONTF = None

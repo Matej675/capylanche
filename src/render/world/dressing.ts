@@ -141,7 +141,7 @@ export function dress(track: Track, terrain: Terrain, lib: PropLibrary, density:
     const hw = m.at(m.hw, s) + 1.7, id = track.sectionAt(s).id; if (s - last < (id === 'forest' ? 230 : 330) || Math.abs(m.at(m.k, s)) > 0.006 || track.partner(m, s) || m.left[m.idx(s)] === 'shed' || (track.def.sheds ?? []).some(q => s > q.s0 - 40 && s < q.s1 + 40) || m.gaps.some(g => s > g.s0 - 40 && s < g.s1 + 70) || m.ramps.some(r => s > r.s0 - 6 && s < r.s1 + (r.height > 3 ? 110 : 40)) || id === 'waterfall') continue;
     if (track.routes.some(r => r.side?.look === 'cable' && s > r.forkS0 - 30 && s < r.forkS1 + 20)) continue;
     const a = P(m, s, hw), b = P(m, s, -hw); if (!free(a.x, a.z) || !free(b.x, b.z)) continue; last = s;
-    const ya = terrain.height(a.x, a.z), yb = terrain.height(b.x, b.z), yaw = m.at(m.yaw, s), y = Math.max((ya + yb) / 2 + 6.2, m.at(m.y, s) + 6.4);
+    const ya = terrain.height(a.x, a.z), yb = terrain.height(b.x, b.z), yaw = m.at(m.yaw, s), y = Math.max((ya + yb) / 2 + 7.0, m.at(m.y, s) + 7.4);
     put('flag_a', a.x, ya, a.z, yaw, 1.25); put('flag_a', b.x, yb, b.z, yaw + Math.PI, 1.25); put('prayer_flags', (a.x + b.x) / 2, y + 0.4, (a.z + b.z) / 2, yaw, hw / 3);
   }
   // --- the end of the valley: a big lodge closes the view behind the finish

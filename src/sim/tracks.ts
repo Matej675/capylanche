@@ -154,7 +154,7 @@ export const PEAK: TrackDef = {
   ],
   sides: [
     {
-      id: 'bridge', name: 'Broken bridge', entry: 'fork', look: 'bridge', edge: 'bank', surf: 'snow', hw: 4.6, difficulty: 0.7, flow: 0.935,
+      id: 'bridge', name: 'Broken bridge', entry: 'fork', look: 'bridge', edge: 'bank', surf: 'snow', hw: 4.6, difficulty: 0.7, flow: 0.915,
       points: [{ main: 962, d: -5 }, { main: 986, d: -5.4 }, { main: 1006, d: -8 }, { u: 0.12, off: 0 }, { u: 0.5, off: 0, y: 1.5 }, { u: 0.88, off: 0, y: 0 }, { main: 1398, d: -7.5 }, { main: 1420, d: -5.2 }, { main: 1448, d: -4 }],
       ramps: [{ s0: 168, s1: 180, height: 1.35, kind: 'wood' }],
       gaps: [{ id: 'bridgegap', s0: 181, s1: 205, open: true, kind: 'bridge' }],
@@ -179,7 +179,7 @@ export const PEAK: TrackDef = {
       ramps: [{ s0: 236, s1: 246, height: 1.2, kind: 'ice' }],
     },
     {
-      id: 'mine', name: 'Abandoned mine', entry: 'fork', look: 'mine', edge: 'tunnel', surf: 'rock', hw: 3.6, difficulty: 0.8, flow: 0.815,
+      id: 'mine', name: 'Abandoned mine', entry: 'fork', look: 'mine', edge: 'tunnel', surf: 'rock', hw: 3.6, difficulty: 0.8, flow: 0.80,
       points: [{ main: 2806, d: -9.5 }, { main: 2832, d: -10.5 }, { main: 2854, d: -15 }, { u: 0.14, off: -26 }, { u: 0.36, off: -58 }, { u: 0.56, off: -34, y: -2 }, { u: 0.78, off: -46, y: -2 }, { main: 3283, d: -13 }, { main: 3308, d: -7 }, { main: 3342, d: -5 }],
       rail: [84, 338],
       ramps: [{ s0: 206, s1: 218, height: 1.5, kind: 'wood' }],

@@ -15,6 +15,8 @@ const SHOTS = [
   ['bang1', [T(1500)[0], 0.5, 'blast(17)', 0.067]], ...[[2, 0.066], [3, 0.1], [4, 0.134], [5, 0.2], [6, 0.3]].map(([n, t]) => ['bang' + n, [t]]),
   // the piste machine: from the sled, then close from the front and from behind
   ['groomer', [T(2662)[0], 0.7]], ...[['groomera', 9, 5, 2.6], ['groomerb', -8, -5.5, 3.2]].map(([n, ds, dd, up]) => [n, [`{ const R = game.session.race, g = R.mountain.groomers[0], F = R.track.finish; camAt(g.s - F + ${ds}, g.d + ${dd}, ${up}, g.s - F, g.d, 1.3); }`, 0.034]]),
+  // braking in front of the avalanche: it breaks over the sled and moves on
+  ['caught', [T(4225)[0], 1.4, 'steer(0, false); hold[3] = true', 'until(r => r.player.buried > 0.5)', 0.1]], ['caught2', ['steer(0, false)', 0.8]], ['caught3', ['steer(0, false)', 1.6]],
   ['shed', [T(4432)[0], 0.35]], ['shed2', [T(4464)[0], 0.3]],
   ['podium', [T(5020)[0], 3, "until(() => ui.current && /podium/.test(ui.current.el.className))", 5, 'nap']], ['results', ['game.skip()', 1.5, 'nap', 0.3, 'nap', 0.3, 'nap']],
   // one uninterrupted race: x<second>
@@ -28,9 +30,9 @@ const SHOTS = [
   await p.evaluate(m => { window.MODE = m; }, process.env.MODE || '');
   await p.evaluate(async () => {
     game.manual = true; const c = quick(); c.player.outfit = { hat: 'bobble', scarf: 'long', color: 'cherry' }; c.difficulty = 'normal'; if (window.MODE) c.mode = MODE; ui.root.classList.remove('noscene'); await ui.startRace(c);
-    const r = game.pipe.render; window.adv = s => { const n = Math.max(1, Math.round(s * 30)); for (let i = 0; i < n; i++) { game.pipe.render = i === n - 1 ? r : () => {}; if (window.hold) { const k = game.session.race.player.ctl; if (hold[3]) Object.defineProperty(k, 'brake', { configurable: true, get: () => true, set() {} }); else delete k.brake, k.brake = false; k.steer = hold[0]; k.drift = hold[1]; if (hold[2]) { k.driftPress = true; hold[2] = false; } } game.tick(1 / 30); } game.pipe.render = r; };
+    const r = game.pipe.render; window.ctl = () => { if (window.hold) { const k = game.session.race.player.ctl; if (hold[3]) Object.defineProperty(k, 'brake', { configurable: true, get: () => true, set() {} }); else delete k.brake, k.brake = false; k.steer = hold[0]; k.drift = hold[1]; if (hold[2]) { k.driftPress = true; hold[2] = false; } } }; window.adv = s => { const n = Math.max(1, Math.round(s * 30)); for (let i = 0; i < n; i++) { game.pipe.render = i === n - 1 ? r : () => {}; ctl(); game.tick(1 / 30); } game.pipe.render = r; };
     window.camAt = (s, d, u, s2, d2, u2) => { const R = game.session.race, T = R.track, F = T.finish, a = T.pointOn(T.main, F + s, d, u), b = T.pointOn(T.main, F + s2, d2, u2), c = game.session.camera, f = c.update; window.camFree = () => { delete c.update; }; c.update = function (...q) { f.apply(c, q); c.cam.position.set(a.x, a.y, a.z); c.cam.lookAt(b.x, b.y, b.z); }; };
-    window.until = f => { game.pipe.render = () => {}; for (let i = 0; i < 400 && !f(game.session.race); i++) { game.tick(1 / 30); const y = game.session.race.items.yeti; if (i % 15 === 0) (window.YL ??= []).push(y ? `${y.phase} ${y.gap.toFixed(1)} t${y.target} esc${y.escaped}` : 'none'); } game.pipe.render = r; };
+    window.until = f => { game.pipe.render = () => {}; for (let i = 0; i < 400 && !f(game.session.race); i++) { ctl(); game.tick(1 / 30); const y = game.session.race.items.yeti; if (i % 15 === 0) (window.YL ??= []).push(y ? `${y.phase} ${y.gap.toFixed(1)} t${y.target} esc${y.escaped}` : 'none'); } game.pipe.render = r; };
     window.steer = (x, d) => { window.hold = [x, d, d]; game.debug.autopilot = false; };
     window.onRoute = (id, s) => { const R = game.session.race, m = R.player, q = R.track.route(id), a = q.at ? R.track.pointOn(q, s, 0, 0) : null; m.route = q; m.p.s = s; m.p.d = 0; m.x = m.px = a.x; m.y = m.py = a.y + 0.1; m.z = m.pz = a.z; m.yaw = q.at(q.yaw, s); m.speed = 22; m.vx = Math.sin(m.yaw) * 22; m.vz = Math.cos(m.yaw) * 22; m.vy = 0; game.session.camera.snap(); };
     window.blast = d => { const R = game.session.race, m = R.player, a = R.track.pointOn(m.route, m.p.s + d, 2.5, 0.4); R.items.explode(a.x, a.y, a.z, 9, 3, 12, m.index, true); };

@@ -265,8 +265,8 @@ def logo():
     font_file = os.path.join(CACHE, '..', 'RammettoOne.ttf')
     if not os.path.exists(font_file):
         urllib.request.urlretrieve('https://raw.githubusercontent.com/google/fonts/main/ofl/rammettoone/RammettoOne-Regular.ttf', font_file)
-    w, h = 1400, 400
-    g = frame(w, h, res=1500)
+    w, h = 1640, 500
+    g = frame(w, h, res=2300)
     rng = np.random.default_rng(12)
     text = 'CAPYLANCHE'
     ss = 2
@@ -315,7 +315,7 @@ def logo():
     m = np.isin(lab, 1 + np.nonzero(size > 0.035)[0])
     mesh('snow', g, 0.70 + inflate(g, m) * 1.15 * (1 + 0.08 * noise(g, 5, 97)), m, snow())
     shadow_catcher(size=20)
-    done('logo', w, h, fade=0.015, q=88)
+    done('logo', w, h, fade=0.03, q=92)
 
 
 PARTS = {f.__name__: f for f in (wood_panel, ice_panel, slot, snow_cap, sign, backdrop, drift, turn, logo)}

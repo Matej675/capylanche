@@ -1,10 +1,10 @@
 /* ---------- boot + title ---------- */
-.logo { width: 78rem; }
+.logo { width: 91.4rem; }
 .logo b { font: 400 11rem/1 Capy; letter-spacing: .02em; text-shadow: 0 .6rem 0 #2a4a66; }
 .boot { background: #1b2e4d; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6rem; }
 .bootbar { width: 44rem; height: 1.8rem; border-radius: 1rem; background: #0f1c33; overflow: hidden; padding: .3rem; }
 .bootbar i { display: block; height: 100%; border-radius: 1rem; background: var(--lantern); transform-origin: 0 50%; transform: scaleX(.04); transition: transform .3s; }
-.title .logo { position: absolute; left: 50%; top: 5rem; margin-left: -39rem; }
+.title .logo { position: absolute; left: 50%; top: 2.2rem; margin-left: -45.7rem; }
 .title .tap { position: absolute; left: 0; right: 0; bottom: 7rem; text-align: center; font: 400 4.4rem/1 Capy; text-shadow: 0 .3rem 0 #16263f, 0 .2rem 2rem rgba(8, 18, 36, .9); }
 .title .tap span { display: inline-block; animation: breathe 1.7s ease-in-out infinite alternate; }
 .title.tapped .tap span { animation: tapped .3s var(--ease) forwards; }
@@ -164,4 +164,4 @@
 .slider { position: relative; height: 4rem; display: block; } .rail { position: absolute; left: 0; right: 0; top: 1.2rem; height: 1.6rem; border-radius: 1rem; background: #22120a; overflow: hidden; } .rail .fill { position: absolute; inset: .25rem; border-radius: 1rem; background: linear-gradient(#ffe2a0, #ffb63d); transform-origin: 0 50%; } .run { position: absolute; left: 1.8rem; right: 1.8rem; top: 0; height: 4rem; } .knob { position: absolute; left: -1.9rem; top: .1rem; width: 3.8rem; height: 3.8rem; border-radius: 50%; background: radial-gradient(circle at 34% 28%, #fff, #cfeaf6 45%, #84bbd6); box-shadow: 0 .3rem .3rem rgba(20, 8, 0, .6); }
 .opts { grid-column: 3 / 5; display: flex; background: #26140a; border-radius: 1.4rem; padding: .5rem; } .opt { flex: 1; text-align: center; padding: .9rem .4rem; border-radius: 1rem; font-size: 2.2rem; line-height: 1.1; white-space: nowrap; color: var(--cream2); } .opt.on { background: linear-gradient(#f7fcff, #b7dcec); color: #1c3350; box-shadow: 0 .2rem 0 #5f97b3; }
 .foot { position: absolute; right: var(--m); bottom: 3.2rem; display: flex; gap: 2.4rem; }
-.credits .sheet { bottom: 11rem; padding: 3rem; } .window { height: 100%; overflow: hidden; mask-image: linear-gradient(transparent, #000 8%, #000 92%, transparent); } .roll { padding: 4rem 6rem 8rem; text-align: center; } .roll .logo { width: 50rem; margin: 0 auto 2rem; } .roll h3 { font-size: 3.6rem; margin: 4.4rem 0 1.6rem; color: var(--lantern); } .roll .lead { font-size: 3rem; } .credit { margin: 1.2rem 0; } .credit b { display: block; font-size: 2.6rem; } .credit span { color: var(--cream2); font-size: 2.2rem; }
+.credits .sheet { bottom: 11rem; padding: 3rem; } .window { height: 100%; overflow: hidden; mask-image: linear-gradient(transparent, #000 8%, #000 92%, transparent); } .roll { padding: 4rem 6rem 8rem; text-align: center; } .roll .logo { width: 58.6rem; max-width: 100%; margin: 0 auto 2rem; } .roll h3 { font-size: 3.6rem; margin: 4.4rem 0 1.6rem; color: var(--lantern); } .roll .lead { font-size: 3rem; } .credit { margin: 1.2rem 0; } .credit b { display: block; font-size: 2.6rem; } .credit span { color: var(--cream2); font-size: 2.2rem; }
