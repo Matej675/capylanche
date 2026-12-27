@@ -179,7 +179,7 @@ export function tunnelMesh(r: Route, a: number, b: number, material: THREE.Mater
   const cave = kind === 'cave', N = 22, pos: number[] = [], w: number[] = [], idx: number[] = []; let rows = 0;
   for (let s = a - 1; s <= b + 1.01; s += 2, rows++) {
     const cx = r.at(r.x, s), cz = r.at(r.z, s), fx = r.at(r.fx, s), fz = r.at(r.fz, s), y = r.at(r.y, s), hw = r.at(r.hw, s), mouth = Math.min(s - a, b - s);
-    const swell = cave ? 1 + 0.35 * noise2(s * 0.031, 3.3, 5) + 0.15 * Math.sin(s * 0.05) : 1 + 0.12 * noise2(s * 0.06, 1.7, 6), W = hw + (cave ? 1.5 + 1.8 * Math.max(0, swell - 1) * 3 : 0.95), H = (cave ? 6.6 : 5.5) * (0.85 + 0.15 * smoothstep(0, 14, mouth)) * swell;
+    const swell = cave ? 1 + 0.35 * noise2(s * 0.031, 3.3, 5) + 0.15 * Math.sin(s * 0.05) : 1 + 0.12 * noise2(s * 0.06, 1.7, 6), W = hw + (cave ? 1.5 + 1.8 * Math.max(0, swell - 1) * 3 : 0.95), H = (cave ? 6.6 : 7.0) * ((cave ? 0.85 : 0.94) + (cave ? 0.15 : 0.06) * smoothstep(0, 14, mouth)) * swell;
     for (let i = 0; i <= N; i++) {
       const t = i / N * Math.PI, c = Math.cos(t), sn = Math.sin(t), p = cave ? 0.72 : 0.42; let d = -Math.sign(c) * Math.pow(Math.abs(c), p) * W, h = Math.pow(sn, cave ? 0.8 : 0.45) * H - 0.5;
       const q = noise2(d * 0.35 + s * 0.02, s * 0.21 + h * 0.3, 9) * (cave ? 0.75 : 0.45) + noise2(d * 0.9, s * 0.6 + h, 10) * (cave ? 0.3 : 0.28); const k = smoothstep(0, 1.2, h + 0.4);

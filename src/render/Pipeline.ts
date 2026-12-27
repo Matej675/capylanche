@@ -55,11 +55,14 @@ vec3 film(vec3 c) {
 }
 #if MIRROR > 0
 // Reflections on smooth ice: follow the mirrored line of sight through the depth buffer until it meets something.
-uniform sampler2D tDepth; uniform mat4 uProj, uProjInv; uniform vec3 uGround; uniform vec2 uNearFar;
+uniform sampler2D tDepth; uniform mat4 uProj, uProjInv; uniform vec3 uGround; uniform vec2 uNearFar; uniform float uFlat;
 float eye(vec2 u) { float d = texture2D(tDepth, clamp(u * uScale, uTexel, uScale - uTexel)).r; return uNearFar.x * uNearFar.y / (uNearFar.y - (uNearFar.y - uNearFar.x) * d); }
 vec2 onScreen(vec3 q) { vec4 c = uProj * vec4(q, 1.0); return c.xy / c.w * 0.5 + 0.5; }
+vec3 place(vec2 u) { vec4 c = uProjInv * vec4(u * 2.0 - 1.0, 0.0, 1.0); vec3 V = normalize(c.xyz / c.w); return V * (eye(u) / -V.z); }
 vec3 mirror(vec2 uv, vec3 col, float m) {
   vec4 c = uProjInv * vec4(uv * 2.0 - 1.0, 0.0, 1.0); vec3 V = normalize(c.xyz / c.w); float z = eye(uv); vec3 P = V * (z / -V.z), R = reflect(V, uGround);
+  // the mirror is a flat one: where the ice really bends (the walls of a half-pipe) it fades out instead of cutting wedges
+  vec2 o = uTexel / uScale * 3.0; vec3 X = place(uv + vec2(o.x, 0.0)) - P, Y = place(uv + vec2(0.0, o.y)) - P; m *= smoothstep(0.94, 0.985, abs(dot(normalize(cross(X, Y)), uGround))); if (m < 0.02) return col;
   float a = 0.0, b = 0.10 + 0.018 * z; bool hit = false; vec2 u = uv;
   for (int i = 0; i < MIRROR; i++) {
     vec3 q = P + R * b; if (q.z > -0.15) break; u = onScreen(q); if (u.x < 0.0 || u.x > 1.0 || u.y > 1.0 || u.y < 0.0) break;
@@ -74,6 +77,7 @@ vec3 mirror(vec2 uv, vec3 col, float m) {
   float l = dot(col, vec3(0.3333)); u.x += (l - 0.4) * 0.006; float s = 0.0015 + 0.012 * clamp(b * 0.12, 0.0, 1.0);
   vec4 h = texture2D(tColor, u * uScale) * 0.4 + texture2D(tColor, clamp(u + vec2(s * 0.3, s), 0.0, 1.0) * uScale) * 0.3 + texture2D(tColor, clamp(u - vec2(s * 0.3, s), 0.0, 1.0) * uScale) * 0.3;
   float f = 0.46 + 0.50 * pow(1.0 - clamp(dot(-V, uGround), 0.0, 1.0), 3.0), rim = smoothstep(0.0, 0.08, u.x) * smoothstep(0.0, 0.08, 1.0 - u.x) * smoothstep(0.0, 0.06, 1.0 - u.y);
+  m *= mix(1.0 - smoothstep(1.4, 2.8, b), 1.0, uFlat);
   return mix(col, min(h.rgb, vec3(2.5)), m * f * rim * (1.0 - miss) * smoothstep(0.4, 0.9, h.a));
 }
 #endif
@@ -121,6 +125,8 @@ export class Pipeline {
   readonly stats = { calls: 0, triangles: 0, textures: 0, geometries: 0, programs: 0 };
   /** which way is up for the ice around the player: the mirror plane */
   readonly ground = new THREE.Vector3(0, 1, 0);
+  /** 1 = the ice is flat all around, 0 = half-pipe: only what stands right on the ice is mirrored */
+  flat = 1;
   private hdr: THREE.WebGLRenderTarget | null = null;
   private mips: THREE.WebGLRenderTarget[] = [];
   private readonly down: FullScreenQuad; private readonly up: FullScreenQuad; private final: FullScreenQuad;
@@ -149,7 +155,7 @@ export class Pipeline {
       uniforms: {
         tColor: { value: null }, tBloom: { value: null }, uScale: { value: new THREE.Vector2(1, 1) }, uTexel: { value: new THREE.Vector2() }, uTime: { value: 0 }, uAspect: { value: 1.6 },
         uExposure: { value: 1 }, uBloom: { value: 0.5 }, uVignette: { value: 0.3 }, uSat: { value: 1 }, uContrast: { value: 1 }, uWarmth: { value: 0 }, uRadial: { value: 0 }, uFlash: { value: 0 }, uFade: { value: 0 }, uChroma: { value: 0 }, uSharp: { value: 0.28 },
-        tDepth: { value: null }, uProj: { value: new THREE.Matrix4() }, uProjInv: { value: new THREE.Matrix4() }, uGround: { value: new THREE.Vector3(0, 1, 0) }, uNearFar: { value: new THREE.Vector2(0.1, 5000) },
+        tDepth: { value: null }, uProj: { value: new THREE.Matrix4() }, uProjInv: { value: new THREE.Matrix4() }, uGround: { value: new THREE.Vector3(0, 1, 0) }, uFlat: { value: 1 }, uNearFar: { value: new THREE.Vector2(0.1, 5000) },
         uShadows: { value: new THREE.Vector3(1, 1, 1) }, uHighlights: { value: new THREE.Vector3(1, 1, 1) }, uCenter: { value: this.center },
       },
     });
@@ -209,7 +215,7 @@ export class Pipeline {
     f.tColor.value = hdr.texture; f.tBloom.value = this.mips[0].texture; f.uScale.value.set(sx, sy); f.uTexel.value.set(1 / this.w, 1 / this.h); f.uTime.value = time % 10; f.uAspect.value = this.aspect;
     f.uExposure.value = L.exposure; f.uBloom.value = L.bloom * 0.35; f.uVignette.value = L.vignette; f.uSat.value = L.saturation; f.uContrast.value = L.contrast; f.uWarmth.value = L.warmth; f.uRadial.value = L.radial; f.uFlash.value = L.flash; f.uFade.value = L.fade; f.uChroma.value = L.chroma;
     f.uShadows.value.fromArray(L.shadows); f.uHighlights.value.fromArray(L.highlights);
-    if (hdr.depthTexture) { f.tDepth.value = hdr.depthTexture; f.uProj.value.copy(camera.projectionMatrix); f.uProjInv.value.copy(camera.projectionMatrixInverse); f.uGround.value.copy(this.ground).transformDirection(camera.matrixWorldInverse); f.uNearFar.value.set(camera.near, camera.far); }
+    if (hdr.depthTexture) { f.uFlat.value = this.flat; f.tDepth.value = hdr.depthTexture; f.uProj.value.copy(camera.projectionMatrix); f.uProjInv.value.copy(camera.projectionMatrixInverse); f.uGround.value.copy(this.ground).transformDirection(camera.matrixWorldInverse); f.uNearFar.value.set(camera.near, camera.far); }
     r.setRenderTarget(null); this.final.render(r);
   }
 }

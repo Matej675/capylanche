@@ -40,6 +40,10 @@ Choices made without asking, because the brief says to choose what makes the gam
 - **Tight hairpins, narrow spots and slaloms** came late, after a critic could drive the whole course without braking. Total bend angles stayed the same, so the rest of the course did not move.
 - **The computer drivers follow the line with the least bending**, not the shortest one, which cut corners to a radius nobody could drive.
 - **A piste machine works on the road** below the lake. It is slow, loud, has a beacon, and always leaves more than half the road free.
+- **Computer drivers predict their slide.** They work out where the sled will be when it reaches a rock, pick one side and keep it. Before that they steered for a point ahead and slid into rocks at hairpin exits.
+- **No rock stands at the exit of a hairpin** on the side where every sled slides out. Sleds that still meet a rock are led around it and never stop dead.
+- **The avalanche lets go after about two seconds**, then falls back for a moment. Otherwise a slow sled would stay in the white for seven seconds.
+- **The camera stays inside tunnels.** When a sled scrapes along the wall, the camera is held a metre away from the rock.
 - **The brake always wins over a boost**, so the button never seems broken.
 - **Tree edges use alpha-to-coverage** instead of hard cut-outs. It uses the smoothing samples that are paid for anyway.
 - **Snow clouds are computed as volumes and stored as pictures** lit from three sides. Real volumetric clouds would be too slow for the tablet.

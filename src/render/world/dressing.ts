@@ -13,10 +13,10 @@ const ROCKS: Mix = [['rock_a', 1], ['rock_b', 1], ['rock_c', 0.7], ['rock_d', 0.
 const ZONES: Record<string, Zone> = {
   summit: { trees: 0.012, mix: [['pine_dead', 1], ['pine_small', 1]], edge: 9, rocks: 0.035, rockMix: ROCKS },
   forest: { trees: 0.86, mix: PINES, edge: 2.6, rocks: 0.02, rockMix: ROCKS },
-  glacier: { trees: 0.03, mix: PINES, edge: 26, rocks: 0.018, rockMix: ROCKS, extra: [['ice_spire_a', 1], ['ice_spire_b', 1], ['ice_boulder', 1.2]], extras: 0.055 },
+  glacier: { trees: 0.03, mix: PINES, edge: 26, rocks: 0.018, rockMix: ROCKS, extra: [['ice_spire_a', 1], ['ice_spire_b', 1], ['ice_boulder', 1.2]], extras: 0.075 },
   lake: { trees: 0.42, mix: PINES, edge: 5, rocks: 0.02, rockMix: ROCKS },
   split: { trees: 0.42, mix: PINES, edge: 11, rocks: 0.05, rockMix: ROCKS },
-  waterfall: { trees: 0.10, mix: PINES, edge: 14, rocks: 0.03, rockMix: ROCKS, extra: [['ice_spire_a', 1], ['ice_spire_b', 1], ['ice_boulder', 1]], extras: 0.045 },
+  waterfall: { trees: 0.10, mix: PINES, edge: 14, rocks: 0.03, rockMix: ROCKS, extra: [['ice_spire_a', 1], ['ice_spire_b', 1], ['ice_boulder', 1]], extras: 0.065 },
   avalanche: { trees: 0.055, mix: [['pine_dead', 1], ['pine_small', 0.8], ['pine_b', 0.8]], edge: 7, rocks: 0.05, rockMix: ROCKS },
   village: { trees: 0.17, mix: PINES, edge: 24, rocks: 0.008, rockMix: ROCKS },
   ridge: { trees: 0.02, mix: [['pine_dead', 1], ['pine_small', 1]], edge: 9, rocks: 0.04, rockMix: ROCKS },
@@ -120,7 +120,12 @@ export function dress(track: Track, terrain: Terrain, lib: PropLibrary, density:
       if (bare) { const w = choose([['rock_c', 1], ['rock_d', 1], ['rock_e', 1]], rng.next()); if (lib.has(w)) { const k = rng.range(2.6, 3.8) / lib.bounds(w).radius; put(w, p.x, here - 0.7, p.z, rng.range(0, 6.28), k); keep.push({ x: p.x, z: p.z, r: 4.5 }); } continue; }
       put(n, p.x, terrain.height(p.x, p.z) - b.height * sc * 0.42, p.z, m.at(m.yaw, s) - side * Math.PI / 2 + Math.PI + rng.range(-0.25, 0.25), sc); keep.push({ x: p.x, z: p.z, r: b.radius * sc * 0.8 });
     }
-    if (edge[i] === 'ice' && Math.floor(s / 13) !== Math.floor((s - 2) / 13) && rng.next() < 0.7) beside(choose([['ice_spire_a', 1], ['ice_spire_b', 1], ['ice_boulder', 1]], rng.next()), s, side * (hw + rng.range(3.4, 6.5)), rng.range(0, 6.28), rng.range(0.5, 1.15), 0.3);
+    if (edge[i] === 'ice' && Math.floor(s / 13) !== Math.floor((s - 2) / 13) && rng.next() < 0.8) {      // on the shoulder of the wall, never on its steep face
+      for (let d = hw + rng.range(3.4, 6.5); d < hw + 24; d += 1.5) {
+        const p = P(m, s, side * d), y = terrain.height(p.x, p.z), g = Math.max(Math.abs(terrain.height(p.x + 1.4, p.z) - y), Math.abs(terrain.height(p.x - 1.4, p.z) - y), Math.abs(terrain.height(p.x, p.z + 1.4) - y), Math.abs(terrain.height(p.x, p.z - 1.4) - y)) / 1.4;
+        if (g < 0.5) { if (free(p.x, p.z)) beside(choose([['ice_spire_a', 1], ['ice_spire_b', 1], ['ice_boulder', 1]], rng.next()), s, side * d, rng.range(0, 6.28), rng.range(0.6, 1.25), 0.3 + g); break; }
+      }
+    }
   }
   // --- piste poles
   for (const [side, edge] of [[-1, m.left], [1, m.right]] as const) for (let s = 14; s < m.length - 4; s += 13) {
@@ -161,12 +166,12 @@ export function dress(track: Track, terrain: Terrain, lib: PropLibrary, density:
       const y = terrain.height(x, z), n = terrain.near, out = n.out; if (out < 1.6) continue;
       const ms = n.route === m ? n.s : n.route.at(n.route.mainS, n.s), Z = ZONES[track.sectionAt(ms).id] ?? ZONES.valley;
       if (!free(x, z)) continue;
-      const slope = Math.hypot(terrain.height(x + 1.5, z) - y, terrain.height(x, z + 1.5) - y) / 1.5;
+      const slope = Math.max(Math.hypot(terrain.height(x + 1.5, z) - y, terrain.height(x, z + 1.5) - y), Math.hypot(terrain.height(x - 1.5, z) - y, terrain.height(x, z - 1.5) - y)) / 1.5;
       const thin = density * (1 - 0.72 * smoothstep(70, R, out)), line = n.route === m ? edgeStart(m, n.s, n.d, Z.edge) : Z.edge;
       if (out > line && h3 < Z.trees * clump * thin && slope < 1.05) { const nm = choose(Z.mix, h4), sc = (0.72 + 0.62 * hash(gx, gz, 5)) * (out < line + 5 ? 0.86 : 1) ; put(nm, x, y - 0.12 - slope * 0.35, z, h1 * 6.28, sc, (h2 - 0.5) * 0.09, tintOf(hash(gx, gz, 6))); continue; }
       const q = hash(gx, gz, 7);
-      if (Z.extra && out > 2.2 && out < 60 && q < (Z.extras ?? 0) * density) { put(choose(Z.extra, h4), x, y - 0.35, z, h1 * 6.28, 0.6 + 1.0 * hash(gx, gz, 8)); continue; }
-      if (out > 2.4 && q > 1 - Z.rocks * (0.4 + clump) * density) put(choose(Z.rockMix, h4), x, y - 0.25 - slope * 0.4, z, h1 * 6.28, 0.5 + 0.8 * hash(gx, gz, 8), (h2 - 0.5) * 0.3);
+      if (Z.extra && out > 2.2 && out < 60 && q < (Z.extras ?? 0) * density) { if (slope < 0.6) put(choose(Z.extra, h4), x, y - 0.35 - slope * 1.1, z, h1 * 6.28, 0.6 + 1.0 * hash(gx, gz, 8)); continue; }       // nothing sticks out of a steep wall
+      if (out > 2.4 && slope < 1.3 && q > 1 - Z.rocks * (0.4 + clump) * density) put(choose(Z.rockMix, h4), x, y - 0.25 - slope * 0.4, z, h1 * 6.28, 0.5 + 0.8 * hash(gx, gz, 8), (h2 - 0.5) * 0.3);
     }
   }
   if (missing.size) console.info('dressing: not available yet:', [...missing].join(', '));
