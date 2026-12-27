@@ -9,7 +9,7 @@ import type { SurfaceId } from '../tuning';
 
 export const STEP = 2;
 
-export type EdgeKind = 'bank' | 'rock' | 'drop' | 'ice' | 'fence' | 'street' | 'tunnel' | 'none';
+export type EdgeKind = 'bank' | 'rock' | 'drop' | 'ice' | 'fence' | 'street' | 'tunnel' | 'shed' | 'none';
 
 export interface Segment {
   len: number;
@@ -113,6 +113,8 @@ export interface TrackDef {
   startHeight: number;
   start: number;
   finish: number;
+  /** Wooden avalanche galleries over the main road: narrower, with posts on both sides. */
+  sheds?: { s0: number; s1: number; hw: number }[];
   /** Crests (amp > 0: first flat, then steep) and dips (amp < 0) between s0 and s1. */
   rolls?: { s0: number; s1: number; amp: number }[];
   main: Segment[];
@@ -238,6 +240,7 @@ function buildMain(def: TrackDef): { route: Route; sections: Section[] } {
     s += g.len;
   }
   hwRaw[n - 1] = hw; gRaw[n - 1] = gRaw[n - 2]; r.surf[n - 1] = surf; r.left[n - 1] = left; r.right[n - 1] = right; bankMul[n - 1] = 1;
+  for (const q of def.sheds ?? []) for (let i = 0; i < n; i++) { const at = i * STEP; if (at > q.s0 - 26 && at < q.s1 + 26) hwRaw[i] = q.hw; if (at > q.s0 - 3 && at < q.s1 + 3) r.left[i] = r.right[i] = 'shed'; }
   // crests and dips: the road runs flatter, then drops away (or the other way round). Heights at both ends stay the same
   const roll = new Float32Array(n); for (const q of def.rolls ?? []) for (let i = Math.ceil(q.s0 / STEP); i < n && i * STEP < q.s1; i++) roll[i] += q.amp * Math.sin(2 * Math.PI * (i * STEP - q.s0) / (q.s1 - q.s0));
   const k = gaussBlur(kRaw, 5), gr = gaussBlur(gRaw, 11), rl = gaussBlur(roll, 3);
@@ -260,7 +263,7 @@ function buildMain(def: TrackDef): { route: Route; sections: Section[] } {
 
 /** Room between the road edge and the hard limit. */
 export function edgeRoom(e: EdgeKind): number {
-  switch (e) { case 'bank': return 3.6; case 'rock': return 1.6; case 'ice': return 1.6; case 'drop': return 40; case 'fence': return 0.8; case 'street': return 1.2; case 'tunnel': return 0.4; default: return 2; }
+  switch (e) { case 'bank': return 3.6; case 'rock': return 1.6; case 'ice': return 1.6; case 'drop': return 40; case 'fence': return 0.8; case 'street': return 1.2; case 'tunnel': return 0.4; case 'shed': return 0.9; default: return 2; }
 }
 
 function buildSide(def: SideDef, index: number, main: Route, track: Track): Route {
@@ -583,6 +586,7 @@ export function edgeRise(e: EdgeKind, x: number): number {
     case 'bank': return 0.55 * smoothstep(0, 2.2, x) + 1.5 * smoothstep(1.6, 5.0, x);
     case 'rock': return 0.3 * smoothstep(0, 1, x) + 2.2 * smoothstep(1.2, 2.6, x);
     case 'ice': return 0.35 * smoothstep(0, 1, x) + 2.4 * smoothstep(1.0, 2.6, x);
+    case 'shed': return 0.2 * smoothstep(0, 1.2, x);
     case 'fence': return 0.25 * smoothstep(0, 1.5, x);
     case 'street': return 0.15 * smoothstep(0, 0.4, x);
     case 'drop': return 0.22 * smoothstep(0, 0.8, x) * (1 - smoothstep(1.2, 2.2, x));

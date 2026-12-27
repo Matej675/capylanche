@@ -73,6 +73,7 @@ export const PEAK: TrackDef = {
     { len: 150, turn: -6, grade: -0.06, hw: 8.6 },
     { len: 150, grade: -0.02, hw: 11.5 },
   ],
+  sheds: [{ s0: 4456, s1: 4500, hw: 8.8 }],
   rolls: [
     { s0: 236, s1: 344, amp: 0.09 }, { s0: 350, s1: 470, amp: 0.13 },
     { s0: 540, s1: 636, amp: 0.14 }, { s0: 664, s1: 756, amp: 0.13 }, { s0: 758, s1: 844, amp: 0.14 }, { s0: 866, s1: 926, amp: 0.1 },
@@ -136,8 +137,8 @@ export const PEAK: TrackDef = {
     { s: 4214, d: -4.5, r: 1.7, kind: 'rock' },
     { s: 4288, d: 5.5, r: 1.9, kind: 'rock' },
     { s: 4350, d: -8.5, r: 1.6, kind: 'rock' },
-    { s: 4444, d: 3.0, r: 1.8, kind: 'rock' },
-    { s: 4512, d: -5.0, r: 1.7, kind: 'rock' },
+    { s: 4418, d: 7.6, r: 1.8, kind: 'rock' },
+    { s: 4538, d: -6.0, r: 1.7, kind: 'rock' },
     { s: 4592, d: 7.0, r: 1.8, kind: 'rock' },
   ],
   crates: [

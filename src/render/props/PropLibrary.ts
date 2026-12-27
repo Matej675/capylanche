@@ -6,7 +6,7 @@ import { impostorDims, propDepthMaterial, propMaterial, propUniforms, setPropTex
 export { propUniforms, propMaterial, type MatKey } from './propMaterials';
 
 /** GLB packs in public/models/props. Node names are  prop|lod|material. */
-const PACKS = ['trees', 'nature', 'village', 'track', 'mine'];
+const PACKS = ['trees', 'nature', 'village', 'track', 'mine', 'shed'];
 const IMPOSTOR_ROWS = ['pine_a', 'pine_b', 'pine_c', 'pine_small', 'pine_dead'];
 
 export interface PropItem { name: string; x: number; y: number; z: number; yaw: number; scale: number; tilt?: number; tint?: number }

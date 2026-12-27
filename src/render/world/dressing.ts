@@ -45,6 +45,8 @@ export function dress(track: Track, terrain: Terrain, lib: PropLibrary, density:
     // tunnels: clear the mouths; bridge and cable: clear the whole corridor
     for (let s = 0; s < r.length; s += 6) { const mouth = s < r.sepS + 34 || s > r.joinS - 34, all = look === 'bridge' || look === 'cable'; if (mouth || all) { const i = r.idx(s); keep.push({ x: r.x[i], z: r.z[i], r: r.hw[i] + (all ? 5 : 6) }); } }
   }
+  // the avalanche gallery: one bay behind the other along the bend
+  for (const q of track.def.sheds ?? []) for (let s = q.s0 + 2.75; s < q.s1; s += 5.5) { const p = P(m, s, 0); put('shed_bay', p.x, m.at(m.y, s) - 0.05, p.z, m.at(m.yaw, s), 1, -Math.atan(m.at(m.grade, s))); keep.push({ x: p.x, z: p.z, r: 17 }); }
   const S = track.sections, at = (id: string): number => S.find(q => q.id === id)?.s0 ?? -1;
 
   // --- village: two rows of houses, lanterns, church
@@ -118,7 +120,7 @@ export function dress(track: Track, terrain: Terrain, lib: PropLibrary, density:
   }
   // --- piste poles
   for (const [side, edge] of [[-1, m.left], [1, m.right]] as const) for (let s = 14; s < m.length - 4; s += 13) {
-    const i = m.idx(s); if (edge[i] === 'street' || edge[i] === 'fence' || track.partner(m, s) || track.gapAt(m, s, side * m.hw[i]) || (edge[i] === 'rock')) continue;
+    const i = m.idx(s); if (edge[i] === 'street' || edge[i] === 'fence' || edge[i] === 'shed' || track.partner(m, s) || track.gapAt(m, s, side * m.hw[i]) || (edge[i] === 'rock')) continue;
     const p = P(m, s, side * (m.hw[i] + 0.75)); poles.push({ ...p, y: terrain.height(p.x, p.z), right: side > 0 });
   }
   // --- things close to the edge: they rush past and make the speed readable
@@ -132,7 +134,7 @@ export function dress(track: Track, terrain: Terrain, lib: PropLibrary, density:
   }
   // --- strings of flags over the road, where it runs straight
   for (let s = 250, last = 0; s < (v0 > 0 ? v0 - 40 : m.length - 80); s += 6) {
-    const hw = m.at(m.hw, s) + 1.7, id = track.sectionAt(s).id; if (s - last < (id === 'forest' ? 230 : 330) || Math.abs(m.at(m.k, s)) > 0.006 || track.partner(m, s) || m.gaps.some(g => s > g.s0 - 40 && s < g.s1 + 70) || m.ramps.some(r => s > r.s0 - 6 && s < r.s1 + (r.height > 3 ? 110 : 40)) || id === 'waterfall') continue;
+    const hw = m.at(m.hw, s) + 1.7, id = track.sectionAt(s).id; if (s - last < (id === 'forest' ? 230 : 330) || Math.abs(m.at(m.k, s)) > 0.006 || track.partner(m, s) || m.left[m.idx(s)] === 'shed' || (track.def.sheds ?? []).some(q => s > q.s0 - 40 && s < q.s1 + 40) || m.gaps.some(g => s > g.s0 - 40 && s < g.s1 + 70) || m.ramps.some(r => s > r.s0 - 6 && s < r.s1 + (r.height > 3 ? 110 : 40)) || id === 'waterfall') continue;
     if (track.routes.some(r => r.side?.look === 'cable' && s > r.forkS0 - 30 && s < r.forkS1 + 20)) continue;
     const a = P(m, s, hw), b = P(m, s, -hw); if (!free(a.x, a.z) || !free(b.x, b.z)) continue; last = s;
     const ya = terrain.height(a.x, a.z), yb = terrain.height(b.x, b.z), yaw = m.at(m.yaw, s), y = Math.max((ya + yb) / 2 + 6.2, m.at(m.y, s) + 6.4);

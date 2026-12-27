@@ -150,7 +150,7 @@ export class Hud {
     if (w !== s.warn || (w && h0.warnKind !== s.kind)) {
       s.warn = w; s.kind = h0.warnKind;
       this.warn.className = `warn ${w ? 'on' : ''} ${h0.warnKind}`;
-      this.edge.classList.toggle('on', w); this.edge.classList.toggle('cold', h0.warnKind === 'snow');
+      this.edge.classList.toggle('on', w); this.edge.classList.toggle('cold', h0.warnKind === 'powder');
     }
     if (w) {
       this.warn.style.transform = `translateX(${(h0.warnSide * 26).toFixed(1)}vw) scale(${(0.72 + h0.warn * 0.5).toFixed(2)})`;

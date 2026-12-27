@@ -86,12 +86,12 @@ export class World {
   }
   /** Fog, light and sky for the weather of the moment and for tunnels. */
   private applyMood(): void {
-    const th = this.theme, D = th.dusk, k = D ? this.dusk : 0, w = this.weather * (1 - 0.62 * k), i = this.inside, f = fogUniforms, mix = (c: THREE.Color, a: number, b: number): THREE.Color => c.set(a).lerp(_to.set(b), k);
+    const th = this.theme, D = th.dusk, k = D ? this.dusk : 0, w = this.weather * (1 - 0.78 * k), i = this.inside, f = fogUniforms, mix = (c: THREE.Color, a: number, b: number): THREE.Color => c.set(a).lerp(_to.set(b), k);
     f.uFogSun.value.copy(this.sun.dir); mix(f.uFogSunColor.value as THREE.Color, th.fogSun, D?.fogSun ?? 0).multiplyScalar((1 - 0.75 * w) * (1 + 0.5 * k)); mix(f.uFogTop.value as THREE.Color, th.fogTop, D?.fogTop ?? 0).lerp(_grey.set(0x9fb0c6), w * 0.7);
     f.uFogParams.value.set(th.fogDensity * (1 + w * 3.4), th.fogFalloff * (1 - 0.5 * w), th.fogBase, 0.94);
     mix((this.scene.fog as THREE.FogExp2).color, th.fogColor, D?.fogColor ?? 0).lerp(_grey.set(0xb4c2d4), w * 0.7);
     mix(this.sun.near.color, th.sunColor, D?.sunColor ?? 0); const t = this.sky.material.uniforms.uTint.value as THREE.Color, T = D?.skyTint ?? th.skyTint; t.setRGB(...th.skyTint).lerp(_to.setRGB(...T), k);
-    this.sky.cloud = w * 0.75; this.sun.near.intensity = th.sunPower * (1 - 0.42 * w) * (1 + 0.12 * k); this.scene.environmentIntensity = th.ambient * (1 - 0.72 * i) * (1 + 0.1 * w) * (1 - 0.2 * k);
+    this.sky.cloud = w * 0.75; this.sun.near.intensity = th.sunPower * (1 - 0.42 * w) * (1 + 0.3 * k); this.scene.environmentIntensity = th.ambient * (1 - 0.72 * i) * (1 + 0.1 * w) * (1 - 0.2 * k);
     propUniforms.uSnow.value = 0.5 + 0.18 * w; propUniforms.uNight.value = th.night + 0.35 * w + i * 0.6 + 0.6 * k;
   }
   /** Follows a new simulation of the same mountain. */
@@ -102,7 +102,7 @@ export class World {
     const r = route && this.track.routes[route.index] || null, q = r ? this.structures.inside(r, s, this.inInfo) : this.inInfo; if (!r) { q.kind = null; q.amount = 0; }
     if (q.kind) this.insideKind = q.kind; const k = dt > 0 ? 1 - Math.exp(-6 * dt) : 1; this.inside += (q.amount - this.inside) * k;
     const w = race ? race.mountain.weather : 0; this.weather += (w - this.weather) * (dt > 0 ? 1 - Math.exp(-0.8 * dt) : 1); 
-    if (r) { const at = r.at(r.mainS, s), u = Math.min(1, Math.max(0, (at / this.track.finish - 0.76) / 0.18)); this.dusk += (u * u * (3 - 2 * u) - this.dusk) * (dt > 0 ? 1 - Math.exp(-1.2 * dt) : 1); }
+    if (r) { const at = r.at(r.mainS, s), u = Math.min(1, Math.max(0, (at / this.track.finish - 0.69) / 0.15)); this.dusk += (u * u * (3 - 2 * u) - this.dusk) * (dt > 0 ? 1 - Math.exp(-1.2 * dt) : 1); }
     this.applyMood();
     const cave = this.insideKind === 'cave'; this.lamp.color.set(cave ? 0x58c4ff : 0xffa04a); this.lamp.intensity = this.inside * (cave ? 60 : 75) * (cave ? 1 : 0.9 + 0.1 * Math.sin(time * 13) * Math.sin(time * 7.3)); this.lamp.position.copy(focus).addScaledVector(forward, 5); this.lamp.position.y += 3.4;
     // detail by distance
