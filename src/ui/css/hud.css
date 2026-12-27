@@ -3,7 +3,7 @@
 .hud.on { opacity: 1; } .hud.veiled { opacity: .0; }
 .hud .big { position: absolute; }
 .hud > * { position: absolute; }
-.digits { display: flex; font: 400 5.2rem/1 Capy; } .digits i { width: .68em; text-align: center; font: inherit; } .digits i.thin { width: .3em; }
+.digits { display: flex; font: 400 5.2rem/1 Capy; } .digits i { width: .8em; text-align: center; font: inherit; } .digits i.thin { width: .36em; }
 .hud .place, .hud .clock, .hud .speed, .hud .big, .hud .final, .bigplace { -webkit-text-stroke: .16em #14243f; paint-order: stroke fill; }
 
 .place { left: 4.4rem; bottom: 2.6rem; font: 400 19rem/.9 Capy; color: #fff3dc; will-change: transform; transform-origin: 20% 80%; -webkit-text-stroke-width: .11em !important; }
@@ -14,7 +14,7 @@
 .trial .place, .tutorial .place { display: none; }
 
 .item { left: 4.4rem; top: 3.8rem; width: 16.4rem; height: 16.4rem; }
-.item .frame { position: absolute; inset: 0; border-radius: 3rem; background: #6b3f1f; box-shadow: inset 0 0 0 .8rem #a66c39, inset 0 0 0 1.1rem #2d190b; }
+.item .frame { position: absolute; inset: -.8rem; background: url('/ui/slot.webp') center / 100% 100% no-repeat; filter: drop-shadow(0 .5rem .6rem rgba(8, 18, 36, .5)); }
 .item .win { position: absolute; inset: 1.7rem; overflow: hidden; border-radius: 1.8rem; }
 .reel { position: absolute; inset: 0; } .pick { position: absolute; left: 0; top: 0; width: 100%; height: 100%; opacity: 0; } .pick img { width: 100%; height: 100%; object-fit: contain; } .pick.on { opacity: 1; }
 .item.got .pick.on { animation: got .42s var(--spring); } @keyframes got { from { transform: scale(.3); } }

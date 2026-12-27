@@ -7,7 +7,7 @@ const { chromium } = require('playwright');
   const p = await b.newPage({ viewport: { width: +w, height: +h } }); const errs = [];
   p.on('console', m => { if (m.type() === 'error' || (m.type() === 'warning' && !/GPU stall|swiftshader/i.test(m.text()))) errs.push(m.type() + ': ' + m.text().slice(0, 400)); }); p.on('pageerror', e => errs.push('PAGEERROR ' + (e.stack || e.message).slice(0, 700)));
   const base = process.env.URL || 'http://127.0.0.1:5173/';
-  await p.goto(`${base}?debug=1&shot=1&clean=1&seed=7&${query}`); await p.waitForFunction(() => window.game, null, { timeout: 60000 });
+  await p.goto(`${base}?debug=1&shot=1&clean=1&seed=7&${query}`); await p.waitForFunction(() => window.game && ui.current && /title/.test(ui.current.el.className), null, { timeout: 90000 });
   await p.evaluate(() => { game.manual = true; window.advance = (sec, step = 1 / 30, draw = false) => { const n = Math.round(sec / step), g = game; const pipe = g.pipe, r = pipe.render; if (!draw) pipe.render = () => {}; for (let i = 0; i < n; i++) { if (i === n - 1) pipe.render = r; g.tick(step); } pipe.render = r; }; window.go = async o => { ui.stages.clear(); ui.current?.leave?.(); const c = quick(o); await game.startRace(c, () => {}); ui.phase = 'race'; ui.lastConfig = c; ui.layer.replaceChildren(); ui.over.replaceChildren(); ui.screen = null; ui.root.classList.add('racing'); ui.hudView.reset(c); }; });
   const t0 = Date.now();
   for (const s of JSON.parse(steps)) {

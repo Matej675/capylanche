@@ -204,6 +204,7 @@ export class Ui implements UiApi {
     if (this.phase === 'loading') return;
     this.lastConfig = cfg;
     this.phase = 'loading';
+    this.root.classList.remove('noscene');
     const load = new LoadingScreen(this, cfg);
     this.audio.play('uiReady');
     const t0 = performance.now();

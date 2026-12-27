@@ -14,7 +14,7 @@ const server = http.createServer((q, r) => {
 server.listen(0, '127.0.0.1', () => {
   process.env.BASE = `http://127.0.0.1:${server.address().port}${SUB}`;
   const k = require('./controller-kit.cjs'), { check, until, sleep } = k;
-  k.run('e2e', 560000, async (kit, peer) => {
+  k.run('e2e', 1500000, async (kit, peer) => {
     const tab = await kit.page('tablet', { viewport: { width: 640, height: 400 } }); tab.setDefaultTimeout(60000);
     await tab.goto(`${k.BASE}?debug=1&clean=1&seed=11&intro=1&q=low&peer=127.0.0.1:${peer.port}`);
     const S = f => tab.evaluate(f), screen = () => S(() => ui.current?.constructor.name && (ui.current.el.className || '')), shot = async n => { if (out) { fs.mkdirSync(out, { recursive: true }); await tab.screenshot({ path: `${out}/${n}.jpg`, type: 'jpeg', quality: 80 }); } };
@@ -57,9 +57,10 @@ server.listen(0, '127.0.0.1', () => {
     const again = await phone.context().newPage(); await again.goto(await S(() => link.url)); await until('second visit connects', async () => { if ((await k.view(again)) === 'play') return true; await again.locator('#go').click({ force: true, timeout: 800 }).catch(() => {}); return false; }, 15000);
     const f2 = await k.Fingers.on(again); await until('race goes on', async () => { if (await S(() => !ui.current && !game.session.paused)) return true; const Q = await k.pad(again); if (await S(() => !!ui.current)) await f2.tap(1, Q.big.x, Q.big.y, 60); await sleep(500); return false; }, 25000); check('race continues after reconnecting', true);
     Object.assign(f, { cdp: f2.cdp, points: f2.points }); Object.defineProperty(phone, 'evaluate', { value: again.evaluate.bind(again) });
-    // ---- to the finish
-    w = await drive(q => q.fin || q.phase !== 'race', 330000); const time = await S(() => game.session.race.player.finishTime); check('finished the race with the phone', time > 0, `${time.toFixed(1)} s, place ${w.place}`);
-    await until('podium', () => S(() => ui.phase === 'podium'), 60000); await sleep(1500); await shot('23-podium'); check('podium', true);
+    // ---- to the finish (this machine has no graphics card: draw every 6th frame only, so that the game runs at full speed)
+    await S(() => { const r = game.pipe.render; let n = 0; window.fullRender = () => { game.pipe.render = r; }; game.pipe.render = function (...a) { if (n++ % 6 === 0) r.apply(this, a); }; });
+    w = await drive(q => q.fin || q.phase !== 'race', 700000); const time = await S(() => game.session.race.player.finishTime); check('finished the race with the phone', time > 0, `${time.toFixed(1)} s, place ${w.place}`);
+    await S(() => fullRender()); await until('podium', () => S(() => ui.phase === 'podium'), 60000); await sleep(1500); await shot('23-podium'); check('podium', true);
     await until('results', async () => { const c = await S(() => ui.current?.el.className ?? ''); if (/result/.test(c)) return true; await press(); return false; }, 40000); await sleep(1500); await shot('24-results'); check('results', true);
     const before = await S(() => game.session?.race.opt.seed ?? -1); void before; await menus(() => game.racing && ui.phase === 'race' && game.session.race.time < 5); check('"Race again" starts another race', true); await shot('25-again');
     check('nothing missing on the server', missing.filter(m => !/icons\//.test(m)).length === 0, missing.slice(0, 5).join(', ')); if (missing.length) console.log('missing:', [...new Set(missing)].join(' '));
