@@ -1,0 +1,70 @@
+// Exhaust flames: quads that turn around their axis towards the camera, with a flame drawn in the shader.
+import * as THREE from 'three';
+import { FOG_APPLY, HASH, fogUniforms, type FxLight } from './common';
+
+const VERT = /* glsl */`
+precision highp float;
+attribute vec4 j0, j1, j2;   // origin + half width, direction * length + seed, colour + kind
+varying vec2 vUv; flat varying vec4 vC; flat varying float vS; varying float vSee;
+#include <fog_pars_vertex>
+void main() {
+  vec3 o = (viewMatrix * vec4(j0.xyz, 1.0)).xyz, d = mat3(viewMatrix) * j1.xyz; float len = length(d); vec3 a = d / max(len, 1e-4);
+  vec3 see = normalize(o); vec3 r = cross(a, see); float s = length(r); r = s > 1e-3 ? r / s : vec3(1.0, 0.0, 0.0);
+  // seen from behind the flame would shrink to nothing: keep some length on screen
+  vec3 up = normalize(mix(cross(see, r) * -sign(dot(cross(see, r), a) + 1e-5) * -1.0, a, clamp(s * 1.6, 0.0, 1.0)));
+  float l = len * mix(0.55, 1.0, clamp(s * 1.4, 0.0, 1.0));
+  vec3 p = o + r * position.x * j0.w + up * (position.y * 1.12 - 0.12) * l;
+  vUv = vec2(position.x, position.y); vC = j2; vS = j1.w; vSee = s;
+  vec4 mvPosition = vec4(p, 1.0); gl_Position = projectionMatrix * mvPosition;
+  #include <fog_vertex>
+}`;
+const FRAG = /* glsl */`
+precision highp float;
+uniform float uTime; varying vec2 vUv; flat varying vec4 vC; flat varying float vS; varying float vSee;
+#include <fog_pars_fragment>
+${HASH}
+void main() {
+  float y = vUv.y, t = uTime * 9.0 + vS * 17.0;
+  float n = vnoise(vec2(vUv.x * 2.2 + vS * 9.0, y * 3.2 - t)) * 0.62 + vnoise(vec2(vUv.x * 5.0 - vS * 5.0, y * 7.0 - t * 1.7)) * 0.38;
+  float x = vUv.x + (n - 0.5) * 0.55 * y;
+  // body: opens quickly behind the nozzle, then thins out in licking tongues
+  float w = (0.42 + 0.5 * smoothstep(0.0, 0.28, y)) * (1.0 - smoothstep(0.35, 1.05, y + (n - 0.5) * 0.75) * 0.95);
+  float body = 1.0 - smoothstep(0.15, 1.0, abs(x) / max(w, 0.02));
+  body *= smoothstep(0.0, 0.09, y) * (1.0 - smoothstep(0.72, 1.0, y));
+  float core = (1.0 - smoothstep(0.0, 0.42, abs(x) / max(w, 0.02))) * (1.0 - smoothstep(0.12, 0.62 + 0.25 * n, y)) * smoothstep(0.02, 0.1, y);
+  float edge = 1.0 - smoothstep(0.8, 1.0, abs(vUv.x));
+  vec3 col = vC.rgb * (body * body * (0.55 + 0.9 * n)) * 1.25 + mix(vC.rgb, vec3(length(vC.rgb)), 0.72) * core * 1.15;
+  if (vC.a > 0.5) { // rocket motor: blue-white root and shock diamonds
+    float dia = pow(max(cos(y * 26.0 - 0.6), 0.0), 3.0) * (1.0 - smoothstep(0.0, 0.62, y)) * (1.0 - smoothstep(0.0, 0.34, abs(vUv.x)));
+    col += vec3(7.0, 4.6, 2.4) * dia + vec3(0.7, 1.6, 5.0) * (1.0 - smoothstep(0.03, 0.22, y)) * body * 0.8;
+  }
+  col *= edge;
+  gl_FragColor = vec4(col, 0.0);
+  ${FOG_APPLY}
+}`;
+const ST = 12;
+
+export class Jets {
+  readonly mesh: THREE.Mesh;
+  private n = 0;
+  private readonly buf: Float32Array; private readonly ib: THREE.InstancedInterleavedBuffer; private readonly geo: THREE.InstancedBufferGeometry; private readonly mat: THREE.ShaderMaterial;
+  constructor(light: FxLight, private readonly max: number) {
+    this.buf = new Float32Array(max * ST); this.ib = new THREE.InstancedInterleavedBuffer(this.buf, ST, 1); this.ib.setUsage(THREE.DynamicDrawUsage);
+    const g = this.geo = new THREE.InstancedBufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
+    ['j0', 'j1', 'j2'].forEach((k, i) => g.setAttribute(k, new THREE.InterleavedBufferAttribute(this.ib, 4, i * 4))); g.instanceCount = 0;
+    this.mat = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, transparent: true, premultipliedAlpha: true, depthWrite: false, fog: true, side: THREE.DoubleSide, toneMapped: false, uniforms: { ...fogUniforms(), uTime: light.time } });
+    this.mat.name = 'fx-jets'; this.mat.forceSinglePass = true;
+    const m = this.mesh = new THREE.Mesh(g, this.mat); m.frustumCulled = false; m.renderOrder = 31; m.matrixAutoUpdate = false; m.visible = false; m.name = 'fx-jets';
+  }
+  /** Valid for one frame. dir must be a unit vector. */
+  add(x: number, y: number, z: number, dx: number, dy: number, dz: number, len: number, half: number, r: number, g: number, b: number, rocket: boolean, seed: number): void {
+    if (this.n >= this.max) return; const o = this.n++ * ST, q = this.buf;
+    q[o] = x; q[o + 1] = y; q[o + 2] = z; q[o + 3] = half; q[o + 4] = dx * len; q[o + 5] = dy * len; q[o + 6] = dz * len; q[o + 7] = seed; q[o + 8] = r; q[o + 9] = g; q[o + 10] = b; q[o + 11] = rocket ? 1 : 0;
+  }
+  flush(): void {
+    this.geo.instanceCount = this.n; this.mesh.visible = this.n > 0;
+    if (this.n) { this.ib.clearUpdateRanges(); this.ib.addUpdateRange(0, this.n * ST); this.ib.needsUpdate = true; } this.n = 0;
+  }
+  dispose(): void { this.geo.dispose(); this.mat.dispose(); this.mesh.removeFromParent(); }
+}

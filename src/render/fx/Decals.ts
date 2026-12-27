@@ -32,7 +32,7 @@ void main() {
   float t = vT.y; vec3 add = vec3(0.0); vec3 cov = vec3(0.0); float a = 0.0;
   if (vD.x < 0.5 || (vD.x > 2.5 && vD.x < 3.5)) {
     // crater: normal and soot from a picture, turned by a random angle
-    float s = sin(vD.y), c = cos(vD.y); vec2 q = mat2(c, s, -s, c) * p; vec4 m = texture2D(tDecal, q * 0.5 + 0.5);
+    float s = sin(vD.y), c = cos(vD.y); vec2 q = mat2(c, s, -s, c) * p; vec4 m = texture2D(tDecal, vec2(0.5 + 0.5 * q.x, 0.5 - 0.5 * q.y));
     float fade = (1.0 - smoothstep(0.75, 1.0, t)) * vD.z;
     vec2 n = (vec2(m.b, m.a) * 2.0 - 1.0) * (vD.x < 0.5 ? 1.0 : 0.25); n = mat2(c, -s, s, c) * n;
     vec3 nrm = normalize(vec3(n.x, 1.0, -n.y)); float dl = max(dot(nrm, uSunDir), 0.0) - max(uSunDir.y, 0.0);
@@ -76,7 +76,6 @@ export class Decals {
     const n = marks + flashes; this.buf = new Float32Array(n * V * ST); this.ib = new THREE.InterleavedBuffer(this.buf, ST); this.ib.setUsage(THREE.DynamicDrawUsage);
     const g = this.geo = new THREE.BufferGeometry(), idx: number[] = [];
     g.setAttribute('position', new THREE.InterleavedBufferAttribute(this.ib, 3, 0)); g.setAttribute('d0', new THREE.InterleavedBufferAttribute(this.ib, 4, 3)); g.setAttribute('d1', new THREE.InterleavedBufferAttribute(this.ib, 4, 7));
-    // colour is packed into the free slot of the vertex, see write()
     const col = new THREE.BufferAttribute(new Float32Array(n * V * 3), 3); col.setUsage(THREE.DynamicDrawUsage); g.setAttribute('col', col);
     for (let d = 0; d < n; d++) for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) { const a = d * V + j * (G + 1) + i, b = a + 1, c = a + G + 1; idx.push(a, c, b, b, c, c + 1); }
     g.setIndex(idx);
@@ -101,8 +100,6 @@ export class Decals {
   update(now: number): void {
     if (this.dirty && now > this.until) { this.mesh.visible = false; this.dirty = false; }
   }
-  /** After the upload the ranges can be forgotten. */
-  uploaded(): void { this.ib.clearUpdateRanges(); (this.geo.getAttribute('col') as THREE.BufferAttribute).clearUpdateRanges(); }
   clear(): void { this.buf.fill(0); this.ib.clearUpdateRanges(); this.ib.needsUpdate = true; this.mesh.visible = false; this.dirty = false; this.until = 0; this.stay = this.brief = 0; }
   dispose(): void { this.geo.dispose(); this.mat.dispose(); this.mesh.removeFromParent(); }
 }

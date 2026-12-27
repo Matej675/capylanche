@@ -16,13 +16,13 @@ for j in range(-2, T + 2):
     for i in range(-1, T + 1):
         cx, cy = i + .5 + jx[j % T, i % T], j + jy[j % T, i % T]
         for s in (-1, 1):
-            a = np.array([cx + s * .055, cy - .16]); b = np.array([cx + s * .40, cy + 1.02]); d = b - a; L = np.hypot(*d); d /= L
-            x, y = fu - a[0], fv - a[1]; t = (x * d[0] + y * d[1]) / L; w = x * d[1] - y * d[0] + s * .05 * np.sin(np.clip(t, 0, 1) * np.pi); r = .245 * jr[j % T, i % T] * (1 - .25 * np.clip(t - .75, 0, 1) / .25)
-            m = (t > -.12) & (t < 1.08); e = np.where(t < 0, t * L / r, np.where(t > 1, (t - 1) * L / r, 0)); q = 1 - (w / r)**2 - e**2; ok = m & (q > 0); h = np.sqrt(np.maximum(q, 0)) * .62 + .34 * (1 - t); hit = ok & (h > H)
+            a = np.array([cx + s * .125, cy - .22]); b = np.array([cx + s * .385, cy + .98]); d = b - a; L = np.hypot(*d); d /= L
+            x, y = fu - a[0], fv - a[1]; t = (x * d[0] + y * d[1]) / L; w = x * d[1] - y * d[0] + s * .035 * np.sin(np.clip(t, 0, 1) * np.pi); r = .205 * jr[j % T, i % T] * (.80 + .20 * np.sin(np.clip(t * 1.1, 0, 1) * np.pi))
+            m = (t > -.2) & (t < 1.2); e = np.where(t < .12, (t - .12) * L / r * .8, np.where(t > .9, (t - .9) * L / r * .8, 0)); q = 1 - (w / r)**2 - e**2; ok = m & (q > 0); h = np.sqrt(np.maximum(q, 0)) * .62 + .34 * (1 - t); hit = ok & (h > H)
             # two-ply twist and loose fibres
             ply = .5 + .5 * np.cos((t * L * 3.1 - s * w / r * .55) * 2 * np.pi); H = np.where(hit, h, H); FIB = np.where(hit, ply, FIB)
 H = np.maximum(H, -.05); fine = noise(.8) * .5 + noise(2) * .5; H2 = gaussian_filter(H + .055 * FIB + .030 * fine, .8, mode='wrap')
-gy, gx = np.gradient(np.pad(H2, 4, 'wrap')); k = N / T * .42; gx, gy = gx[4:-4, 4:-4] * k, gy[4:-4, 4:-4] * k; n = np.stack([-gx, -gy, np.ones_like(gx)], -1); n /= np.linalg.norm(n, axis=-1, keepdims=True)
+gy, gx = np.gradient(np.pad(H2, 4, 'wrap')); k = N / T * .30; gx, gy = gx[4:-4, 4:-4] * k, gy[4:-4, 4:-4] * k; n = np.stack([-gx, -gy, np.ones_like(gx)], -1); n /= np.linalg.norm(n, axis=-1, keepdims=True)
 save = lambda name, a, q: (Image.fromarray((np.clip(a, 0, 1) * 255 + .5).astype(np.uint8)).save(os.path.join(OUT, name + '.webp'), quality=q, method=6), print(name, os.path.getsize(os.path.join(OUT, name + '.webp')) // 1024, 'KB'))
 save('knit_n', n * .5 + .5, 90)
 hn = np.clip((H + .05) / 1.0, 0, 1); ao = np.clip(.5 + 1.6 * (H - gaussian_filter(H, 14, mode='wrap')) + .28, 0, 1); save('knit', np.stack([hn, np.clip(.5 + .22 * fine + .25 * (FIB - .5), 0, 1), ao], -1), 90)

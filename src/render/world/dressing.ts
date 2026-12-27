@@ -1,0 +1,139 @@
+// Decides where trees, rocks, signs, houses and everything else stand. Pure placement, same result every time.
+import { Rng, clamp, fbm, noise2, smoothstep } from '../../sim/math';
+import { STEP, type Route, type Track } from '../../sim/track';
+import type { PropItem, PropLibrary } from '../props/PropLibrary';
+import type { Terrain } from './terrain';
+
+type Mix = [string, number][];
+interface Zone { trees: number; mix: Mix; edge: number; rocks: number; rockMix: Mix; extra?: Mix; extras?: number }
+const PINES: Mix = [['pine_a', 1], ['pine_b', 1], ['pine_c', 1], ['pine_small', 0.55]];
+const ROCKS: Mix = [['rock_a', 1], ['rock_b', 1], ['rock_c', 0.7], ['rock_d', 0.45], ['rock_e', 0.3]];
+/** trees/rocks = share of 5.5 m cells that get one, edge = metres outside the road where they start */
+const ZONES: Record<string, Zone> = {
+  summit: { trees: 0.012, mix: [['pine_dead', 1], ['pine_small', 1]], edge: 9, rocks: 0.035, rockMix: ROCKS },
+  forest: { trees: 0.50, mix: PINES, edge: 2.6, rocks: 0.02, rockMix: ROCKS },
+  glacier: { trees: 0.03, mix: PINES, edge: 26, rocks: 0.018, rockMix: ROCKS, extra: [['ice_spire_a', 1], ['ice_spire_b', 1], ['ice_boulder', 1.2]], extras: 0.055 },
+  lake: { trees: 0.24, mix: PINES, edge: 5, rocks: 0.02, rockMix: ROCKS },
+  split: { trees: 0.22, mix: PINES, edge: 11, rocks: 0.05, rockMix: ROCKS },
+  waterfall: { trees: 0.10, mix: PINES, edge: 14, rocks: 0.03, rockMix: ROCKS, extra: [['ice_spire_a', 1], ['ice_spire_b', 1], ['ice_boulder', 1]], extras: 0.045 },
+  avalanche: { trees: 0.055, mix: [['pine_dead', 1], ['pine_small', 0.8], ['pine_b', 0.8]], edge: 7, rocks: 0.05, rockMix: ROCKS },
+  village: { trees: 0.17, mix: PINES, edge: 24, rocks: 0.008, rockMix: ROCKS },
+  ridge: { trees: 0.02, mix: [['pine_dead', 1], ['pine_small', 1]], edge: 9, rocks: 0.04, rockMix: ROCKS },
+  canyon: { trees: 0.12, mix: PINES, edge: 12, rocks: 0.05, rockMix: ROCKS },
+  valley: { trees: 0.34, mix: PINES, edge: 4, rocks: 0.02, rockMix: ROCKS },
+  lava: { trees: 0.012, mix: [['pine_dead', 1]], edge: 9, rocks: 0.10, rockMix: ROCKS },
+  crystal: { trees: 0.02, mix: PINES, edge: 20, rocks: 0.02, rockMix: ROCKS, extra: [['cave_crystal_a', 1], ['cave_crystal_b', 1], ['ice_spire_a', 0.7]], extras: 0.06 },
+};
+function choose(m: Mix, q: number): string { let t = 0; for (const [, w] of m) t += w; q *= t; for (const [n, w] of m) { q -= w; if (q <= 0) return n; } return m[0][0]; }
+
+export interface Dressing { items: PropItem[]; poles: { x: number; y: number; z: number; right: boolean }[]; lanterns: { x: number; y: number; z: number }[] }
+
+export function dress(track: Track, terrain: Terrain, lib: PropLibrary, density: number): Dressing {
+  const items: PropItem[] = [], poles: Dressing['poles'] = [], lanterns: Dressing['lanterns'] = [], rng = new Rng(track.def.seed * 977 + 5), m = track.main, missing = new Set<string>();
+  const put = (name: string, x: number, y: number, z: number, yaw: number, scale = 1, tilt = 0, tint?: number): void => { if (!lib.has(name)) { missing.add(name); return; } items.push({ name, x, y, z, yaw, scale, tilt, tint }); };
+  const P = (r: Route, s: number, d: number): { x: number; z: number } => { const cx = r.at(r.x, s), cz = r.at(r.z, s), fx = r.at(r.fx, s), fz = r.at(r.fz, s); return { x: cx - fz * d, z: cz + fx * d }; };
+  /** on the ground beside the main road, facing it when face = true */
+  const beside = (name: string, s: number, d: number, face: number, scale = 1, sink = 0): void => { const p = P(m, s, d); put(name, p.x, terrain.height(p.x, p.z) - sink, p.z, m.at(m.yaw, s) + face, scale); };
+  // places other things need: no trees there
+  const keep: { x: number; z: number; r: number }[] = [];
+  const free = (x: number, z: number): boolean => { for (const k of keep) if ((x - k.x) ** 2 + (z - k.z) ** 2 < k.r * k.r) return false; return true; };
+  for (const r of track.routes) {
+    const look = r.side?.look; if (!look || terrain.open(r)) continue;
+    // tunnels: clear the mouths; bridge and cable: clear the whole corridor
+    for (let s = 0; s < r.length; s += 6) { const mouth = s < r.sepS + 34 || s > r.joinS - 34, all = look === 'bridge' || look === 'cable'; if (mouth || all) { const i = r.idx(s); keep.push({ x: r.x[i], z: r.z[i], r: r.hw[i] + (all ? 5 : 6) }); } }
+  }
+  const S = track.sections, at = (id: string): number => S.find(q => q.id === id)?.s0 ?? -1;
+
+  // --- village: two rows of houses, lanterns, church
+  const v0 = at('village');
+  if (v0 >= 0) {
+    const houses = ['cabin_a', 'chalet', 'cabin_b', 'cabin_a', 'cabin_b', 'chalet']; let h = 0;
+    for (const side of [-1, 1]) for (let s = v0 + (side > 0 ? 34 : 18); s < track.finish - 26;) {
+      const n = houses[h++ % houses.length]; if (!lib.has(n)) { s += 20; continue; }
+      const b = lib.bounds(n), w = b.radius * 1.05, d = side * (m.at(m.hw, s) + b.radius * 0.82 + 3.4), p = P(m, s, d), sc = rng.range(0.94, 1.08);
+      let lo = 1e9; for (const [ax, az] of [[0, 0], [4, 0], [-4, 0], [0, 4], [0, -4]]) lo = Math.min(lo, terrain.height(p.x + ax, p.z + az));
+      put(n, p.x, lo - 0.15, p.z, m.at(m.yaw, s) - side * Math.PI / 2 + Math.PI + (side > 0 ? 0 : 0) + rng.range(-0.08, 0.08), sc); keep.push({ x: p.x, z: p.z, r: b.radius + 3 });
+      // a second row further back
+      const d2 = side * (Math.abs(d) + b.radius * 2.6 + rng.range(0, 8)), p2 = P(m, s + 12, d2), n2 = houses[(h * 5 + 2) % houses.length];
+      if (rng.next() < 0.75) { put(n2, p2.x, terrain.height(p2.x, p2.z) - 0.4, p2.z, m.at(m.yaw, s) - side * Math.PI / 2 + Math.PI + rng.range(-0.5, 0.5), sc); keep.push({ x: p2.x, z: p2.z, r: 10 }); }
+      s += w * 1.75 + rng.range(2, 6);
+    }
+    beside('church', track.finish - 34, -46, Math.PI / 2, 1.15, 0.3); { const p = P(m, track.finish - 34, -46); keep.push({ x: p.x, z: p.z, r: 15 }); }
+    for (let s = v0 + 6, k = 0; s < track.finish - 6; s += 15, k++) { const side = k % 2 ? 1 : -1, d = side * (m.at(m.hw, s) + 1.7), p = P(m, s, d), y = terrain.height(p.x, p.z); put('lantern_post', p.x, y - 0.05, p.z, m.at(m.yaw, s) - side * Math.PI / 2 + Math.PI, 1); lanterns.push({ x: p.x, y: y + 3.4, z: p.z }); }
+    for (let s = v0 + 40; s < track.finish - 30; s += 47) for (const side of [-1, 1]) beside(rng.next() < 0.5 ? 'hay_bale' : 'barrel', s, side * (m.at(m.hw, s) + 2.2), rng.range(0, 6));
+  }
+  // --- start and finish gates
+  for (const [n, s] of [['banner_arch_start', track.start + 3], ['banner_arch_finish', track.finish]] as const) { const p = P(m, s, 0); if (lib.has(n)) put(n, p.x, m.at(m.y, s) - 0.1, p.z, m.at(m.yaw, s) + Math.PI, clamp(m.at(m.hw, s) * 2.35 / 24, 0.85, 1.35)); }
+  for (const [s0, s1, step] of [[2, track.start + 40, 9], [track.finish - 60, track.finish + 60, 11]] as const) for (let s = s0; s < s1; s += step) for (const side of [-1, 1]) beside('flag_a', s, side * (m.at(m.hw, s) + 2.6), rng.range(-0.4, 0.4), rng.range(0.9, 1.15));
+  // --- finish: hot spring for the crowd, stands
+  { const s = track.finish + 34, p = P(m, s, m.at(m.hw, s) + 15); put('hot_spring_pool', p.x, m.at(m.y, s) - 0.1, p.z, m.at(m.yaw, s) + Math.PI / 2, 1.15); keep.push({ x: p.x, z: p.z, r: 16 }); for (const k of [-26, 8, 26]) beside('grandstand', s + k, -(m.at(m.hw, s) + 6.5), Math.PI / 2, 1, 0.1); }
+
+  // --- fences, nets, arrows by edge kind and bend
+  for (const [side, edge] of [[-1, m.left], [1, m.right]] as const) {
+    let lastSign = -100;
+    for (let s = 6; s < m.length - 6; s += 3) {
+      const i = m.idx(s), hw = m.hw[i], k = m.k[i], outer = k * side < -0.004;
+      if (track.partner(m, s) || track.gapAt(m, s, side * hw)) continue;
+      const near = Math.min(...track.routes.filter(r => r !== m && r.side?.entry === 'fork').map(r => Math.min(Math.abs(s - r.forkS0), Math.abs(s - r.forkS1)))) ;
+      if (edge[i] === 'fence') beside('fence', s, side * (hw + 1.1), Math.PI / 2);
+      if (outer && Math.abs(k) > 0.0085 && edge[i] !== 'ice' && edge[i] !== 'rock' && edge[i] !== 'street' && near > 30 && i % 2 === 0) { if (Math.floor(s / 4) !== Math.floor((s - 3) / 4)) beside('net_fence', s, side * (hw + 4.3), Math.PI / 2); }
+      // the arrow stands where you look when the bend starts
+      if (outer && Math.abs(k) > 0.009 && Math.abs(m.at(m.k, s - 24)) < 0.006 && s - lastSign > 60) { lastSign = s; for (const o of [14, 30]) beside(k > 0 ? 'sign_arrow_right' : 'sign_arrow_left', s + o, side * (hw + 3.2), Math.PI, 1.15); }
+    }
+  }
+  // --- what is ahead
+  const sign = (n: string, s: number, side: number): void => beside(n, s, side * (m.at(m.hw, s) + 2.0), Math.PI + side * 0.25, 1.25);
+  for (const r of track.routes) {
+    const look = r.side?.look; if (!look) continue; const first = r.side!.points[0], right = 'main' in first && first.d > 0 ? 1 : -1;
+    const n = ({ bridge: 'sign_bridge', cable: 'sign_lift', lake: 'sign_lake', cave: 'sign_ice', mine: 'sign_mine', icewall: 'sign_ice', trail: 'sign_arrow_right' } as Record<string, string>)[look];
+    if (n && look !== 'icewall') { sign(n, r.mainS[0] - 26, right); if (look !== 'cable') sign(n, r.mainS[0] - 60, right); }
+  }
+  for (const q of m.ramps) if (q.height > 3 && q.kind !== 'wood') for (const side of [-1, 1]) sign('sign_jump', q.s0 - 34, side);
+  // --- obstacles in the road
+  for (const r of track.routes) for (const o of r.obstacles) {
+    const p = P(r, o.s, o.d), y = track.ground(r, p.x, p.z, { s: o.s, d: o.d }), yy = y === -Infinity ? r.at(r.y, o.s) : y;
+    const n = o.kind === 'tree' ? 'pine_b' : o.kind === 'rock' ? (o.r > 1.6 ? 'rock_c' : 'rock_b') : o.kind === 'ice' ? 'ice_boulder' : o.kind === 'cart' ? 'minecart' : 'rock_a';
+    const sc = o.kind === 'tree' ? 1.05 : lib.has(n) ? o.r * 1.12 / lib.bounds(n).radius : 1; put(n, p.x, yy - (o.kind === 'tree' ? 0.1 : 0.15 * o.r), p.z, rng.range(0, 6.28), sc);
+  }
+  // --- cliffs along rock walls, ice hanging from ice walls
+  for (const [side, edge] of [[-1, m.left], [1, m.right]] as const) for (let s = 10; s < m.length - 10; s += 2) {
+    const i = m.idx(s), hw = m.hw[i]; if (track.partner(m, s)) continue;
+    if (edge[i] === 'rock' && Math.floor(s / 17) !== Math.floor((s - 2) / 17)) {
+      const n = choose([['cliff_a', 1], ['cliff_b', 1], ['cliff_c', 1]], rng.next()); if (!lib.has(n)) { missing.add(n); continue; }
+      const b = lib.bounds(n), sc = rng.range(0.55, 0.85), d = side * (hw + 5.5 + b.radius * sc * 0.42), p = P(m, s, d); if (!free(p.x, p.z)) continue;
+      put(n, p.x, terrain.height(p.x, p.z) - b.height * sc * 0.42, p.z, m.at(m.yaw, s) - side * Math.PI / 2 + Math.PI + rng.range(-0.25, 0.25), sc); keep.push({ x: p.x, z: p.z, r: b.radius * sc * 0.8 });
+    }
+    if (edge[i] === 'ice' && Math.floor(s / 13) !== Math.floor((s - 2) / 13) && rng.next() < 0.7) beside(choose([['ice_spire_a', 1], ['ice_spire_b', 1], ['ice_boulder', 1]], rng.next()), s, side * (hw + rng.range(3.4, 6.5)), rng.range(0, 6.28), rng.range(0.5, 1.15), 0.3);
+  }
+  // --- piste poles
+  for (const [side, edge] of [[-1, m.left], [1, m.right]] as const) for (let s = 14; s < m.length - 4; s += 13) {
+    const i = m.idx(s); if (edge[i] === 'street' || edge[i] === 'fence' || track.partner(m, s) || track.gapAt(m, s, side * m.hw[i]) || (edge[i] === 'rock')) continue;
+    const p = P(m, s, side * (m.hw[i] + 0.75)); poles.push({ ...p, y: terrain.height(p.x, p.z), right: side > 0 });
+  }
+  // --- woods and rocks everywhere else
+  const CELL = 5.5, done = new Set<number>(), R = 170;
+  for (let i = 0; i < m.n; i += 2) {
+    const zone = ZONES[track.sectionAt(i * STEP).id] ?? ZONES.valley; void zone;
+    for (let d = -R; d <= R; d += CELL * 0.9) {
+      const gx = Math.floor((m.x[i] - m.fz[i] * d) / CELL), gz = Math.floor((m.z[i] + m.fx[i] * d) / CELL), key = (gx + 4000) * 8192 + gz + 4000; if (done.has(key)) continue; done.add(key);
+      const h1 = hash(gx, gz, 1), h2 = hash(gx, gz, 2), h3 = hash(gx, gz, 3), h4 = hash(gx, gz, 4), x = (gx + 0.12 + 0.76 * h1) * CELL, z = (gz + 0.12 + 0.76 * h2) * CELL;
+      const clump = clamp(fbm(x * 0.018, z * 0.018, 3, 91) * 0.9 + 0.62, 0, 1.25);
+      // cheap rejection before the height lookup
+      const y = terrain.height(x, z), n = terrain.near, out = n.out; if (out < 1.6) continue;
+      const ms = n.route === m ? n.s : n.route.at(n.route.mainS, n.s), Z = ZONES[track.sectionAt(ms).id] ?? ZONES.valley;
+      if (!free(x, z)) continue;
+      const slope = Math.hypot(terrain.height(x + 1.5, z) - y, terrain.height(x, z + 1.5) - y) / 1.5;
+      const thin = density * (1 - 0.72 * smoothstep(70, R, out)), line = n.route === m ? edgeStart(m, n.s, n.d, Z.edge) : Z.edge;
+      if (out > line && h3 < Z.trees * clump * thin && slope < 1.05) { const nm = choose(Z.mix, h4), sc = (0.72 + 0.62 * hash(gx, gz, 5)) * (out < line + 5 ? 0.86 : 1) ; put(nm, x, y - 0.12 - slope * 0.35, z, h1 * 6.28, sc, (h2 - 0.5) * 0.09, tintOf(hash(gx, gz, 6))); continue; }
+      const q = hash(gx, gz, 7);
+      if (Z.extra && out > 2.2 && out < 60 && q < (Z.extras ?? 0) * density) { put(choose(Z.extra, h4), x, y - 0.35, z, h1 * 6.28, 0.6 + 1.0 * hash(gx, gz, 8)); continue; }
+      if (out > 2.4 && q > 1 - Z.rocks * (0.4 + clump) * density) put(choose(Z.rockMix, h4), x, y - 0.25 - slope * 0.4, z, h1 * 6.28, 0.5 + 0.8 * hash(gx, gz, 8), (h2 - 0.5) * 0.3);
+    }
+  }
+  if (missing.size) console.info('dressing: not available yet:', [...missing].join(', '));
+  void noise2; return { items, poles, lanterns };
+}
+/** Walls push the trees further out. */
+function edgeStart(m: Route, s: number, d: number, e: number): number { const i = m.idx(s), k = d > 0 ? m.right[i] : m.left[i]; return k === 'rock' || k === 'ice' ? Math.max(e, 7) : k === 'bank' ? Math.max(e, 4.6) : e; }
+function tintOf(q: number): number { const v = 0.86 + q * 0.14, w = 0.94 + (1 - q) * 0.06; return (Math.round(v * 255) << 16) | (Math.round(255 * Math.min(1, v + 0.05)) << 8) | Math.round(255 * w); }
+function hash(x: number, y: number, k: number): number { let h = Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(k, 1274126177); h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16; return (h >>> 0) / 4294967296; }

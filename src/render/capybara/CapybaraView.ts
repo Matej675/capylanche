@@ -129,7 +129,7 @@ export class CapybaraView {
       for (let i = C.LID; i < C.N; i++) cur[i] += (c[i] - cur[i]) * kf;
     }
     this.solve(dt, p);
-    this.wear.update(dt, t, p, this.acc, this.vel, this.scale, this.inner);
+    this.wear.update(dt, t, p, this.acc, this.vel, this.inner, CP, CQ, this.rig.b.neck.quaternion);
     // ---- 6. fur
     const f = this.fur; f.uSinge.value += (p.singed - f.uSinge.value) * damp(10, dt); f.uTime.value = t;
     const wind = Math.min(1.6, p.speed) * (onSled ? 1 : 0), w = f.uWind.value, gust = Math.sin(t * 13) * .5 + Math.sin(t * 21.7) * .5;
@@ -270,9 +270,9 @@ export class CapybaraView {
     B.jaw.rotation.set(.42 * c[C.JAW] + .006 * br, 0, 0); const sniff = Math.max(0, Math.sin(t * .37 + this.ph * 9) - .93) * 14, ni = r.bones.indexOf(B.nose) * 3; B.nose.position.set(o[ni], o[ni + 1] + .0025 * sniff * Math.sin(t * 24), o[ni + 2]);
     // ears: flick, fold back in the wind, bounce
     const fk = this.flickT >= 0 ? Math.sin(this.flickT / .32 * Math.PI) * Math.sin(this.flickT * 42) : 0, ear = c[C.EARS], flap = Math.min(1.5, p.speed) * .05 * Math.sin(t * 27);
-    const el = this.eL.step(clamp(-a.y * .010 - p.bounce * .25, -.5, .5), dt), er = this.eR.step(clamp(-a.y * .010 - p.bounce * .25, -.5, .5), dt), k = this.wear.earScale * this.idn.ear, ek = this.wear.earFold;
-    B.earL.rotation.set(-.55 * Math.max(0, -ear) * ek + .15 * Math.max(0, ear) + (this.flickSide > 0 ? .5 * fk : 0) + el * .6, 0, -this.idn.earOut - .28 * Math.max(0, -ear) * ek + flap + el + this.wear.earTilt * -1, 'XYZ'); B.earL.scale.setScalar(k);
-    B.earR.rotation.set(-.55 * Math.max(0, -ear) * ek + .15 * Math.max(0, ear) + (this.flickSide < 0 ? .5 * fk : 0) + er * .6, 0, this.idn.earOut + .28 * Math.max(0, -ear) * ek - flap - er + this.wear.earTilt, 'XYZ'); B.earR.scale.setScalar(k);
+    const el = this.eL.step(clamp(-a.y * .010 - p.bounce * .25, -.5, .5), dt), er = this.eR.step(clamp(-a.y * .010 - p.bounce * .25, -.5, .5), dt), k = this.wear.earScale * this.idn.ear, ek = this.wear.earFree;
+    B.earL.rotation.set(-.55 * Math.max(0, -ear) * ek + (.15 * Math.max(0, ear)) * ek + ((this.flickSide > 0 ? .5 * fk : 0) + el * .6) * ek, 0, -this.idn.earOut * ek - .28 * Math.max(0, -ear) * ek + (flap + el) * ek - this.wear.earTilt, 'XYZ'); B.earL.scale.setScalar(k);
+    B.earR.rotation.set(-.55 * Math.max(0, -ear) * ek + (.15 * Math.max(0, ear)) * ek + ((this.flickSide < 0 ? .5 * fk : 0) + er * .6) * ek, 0, this.idn.earOut * ek + .28 * Math.max(0, -ear) * ek - (flap + er) * ek + this.wear.earTilt, 'XYZ'); B.earR.scale.setScalar(k);
     // ---- attachment points
     const sm = this.shoulderMount; v1.set(-.315, .155, -.02); v1.applyQuaternion(chestQ).add(chestP); sm.position.copy(v1); e.set(clamp(-p.lookPitch * .5, -.3, .3), clamp(p.lookYaw * .35, -.35, .35), 0); sm.quaternion.setFromEuler(e); q1.copy(chestQ); sm.quaternion.slerp(q1, 1 - Math.max(.75, p.aim));
     this.rightPaw.position.set(.004, -.030, .052);

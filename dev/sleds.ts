@@ -46,7 +46,8 @@ const VIEWS: Record<string, () => void> = {
 let sleds: Awaited<ReturnType<typeof loadSleds>>;
 const spin: THREE.Object3D[] = [];
 async function main(): Promise<void> {
-  const it = await loadItems(base); void it; sleds = await loadSleds(base);
+  if (q.has('item') || q.has('items') || q.has('crates')) await loadItems(base);
+  if (!q.has('item') && !q.has('items')) sleds = await loadSleds(base);
   if (q.has('item')) {
     const id = q.get('item') as ItemModelId, o = id === 'crate' ? createCrateMesh(1) : makeItem(id, num('lod', 0) as 0 | 1); scene.add(o); const bb = new THREE.Box3().setFromObject(o), c = bb.getCenter(new THREE.Vector3()), s = bb.getSize(new THREE.Vector3()).length();
     if (id === 'crate') { const m = new THREE.Matrix4().makeRotationY(num('ry', 0.6)); m.setPosition(0, 1.0, 0); (o as THREE.InstancedMesh).setMatrixAt(0, m); (o as THREE.InstancedMesh).computeBoundingSphere(); c.set(0, 1, 0); s; } else if (id !== 'hotspring') { o.position.y = 0.45 - bb.min.y; c.y += o.position.y; }

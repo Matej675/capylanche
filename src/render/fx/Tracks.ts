@@ -86,7 +86,8 @@ export class Tracks {
   lift(r: number): void { if (this.open[r]) { this.open[r] = 0; this.start(r); } }
   flush(): void {
     if (this.dirtyHi < 0) return;
-    this.ib.clearUpdateRanges(); this.ib.addUpdateRange(this.dirtyLo * ST, (this.dirtyHi - this.dirtyLo + 1) * ST); this.ib.needsUpdate = true; this.dirtyLo = 1e9; this.dirtyHi = -1;
+    if (this.ib.updateRanges.length > 12) { this.ib.clearUpdateRanges(); this.dirtyLo = 0; this.dirtyHi = this.runners * this.seg - 1; }   // not drawn for a while
+    this.ib.addUpdateRange(this.dirtyLo * ST, (this.dirtyHi - this.dirtyLo + 1) * ST); this.ib.needsUpdate = true; this.dirtyLo = 1e9; this.dirtyHi = -1;
   }
   clear(): void { this.buf.fill(0); this.open.fill(0); this.dirtyLo = 0; this.dirtyHi = this.runners * this.seg - 1; }
   dispose(): void { this.geo.dispose(); this.mat.dispose(); this.mesh.removeFromParent(); }

@@ -17,5 +17,8 @@ Seven background workers (names for SendMessage): `phone` (src/net, src/controll
 - Game session: camera, input, HUD state, podium, ghost, tutorial
 - Integrate workers' parts, then critique loops
 
+## Usage limit
+The account's 5-hour limit was hit at about 02:35 UTC with seven workers running, everything stood still until 06:27 UTC. Next reset 11:00 UTC. So: at most two workers at a time, economical prompts, main session does the integration.
+
 ## Known bugs
 - none noted

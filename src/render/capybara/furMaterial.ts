@@ -12,6 +12,8 @@ export interface FurUniforms {
   /** Covered fur: plane in bind space (n, d) and x = half band width, y = remaining length, z = 1 whole cap / 0 band only, w = scarf squash. */
   uHatPlane: { value: THREE.Vector4 }; uHat: { value: THREE.Vector4 };
   /** Everything above the plane is hidden by a hat and may be dropped. */
+  /** x = lowest height the hat plane acts on, y = 1: the ball is mirrored left and right. */
+  uHat2: { value: THREE.Vector4 }; uHatBall: { value: THREE.Vector4 };
   uShells: { value: number };
   uTime: { value: number };
 }
@@ -21,13 +23,13 @@ export interface FurTextures { fur: THREE.Texture; normal: THREE.Texture; region
 export const furUniforms = (): FurUniforms => ({
   uBase: { value: new THREE.Color() }, uBelly: { value: new THREE.Color() }, uSnout: { value: new THREE.Color() }, uDark: { value: new THREE.Color() }, uGrey: { value: new THREE.Color('#b9b2aa') },
   uMarks: { value: new THREE.Vector4() }, uSinge: { value: 0 }, uSnow: { value: 0 }, uWind: { value: new THREE.Vector3() }, uFurLen: { value: 1 },
-  uHatPlane: { value: new THREE.Vector4(0, 1, 0, 99) }, uHat: { value: new THREE.Vector4(.05, 1, 0, 1) }, uShells: { value: 8 }, uTime: { value: 0 },
+  uHatPlane: { value: new THREE.Vector4(0, 1, 0, 99) }, uHat: { value: new THREE.Vector4(.05, 1, 0, 1) }, uHat2: { value: new THREE.Vector4(.9, 0, 0, 0) }, uHatBall: { value: new THREE.Vector4(0, 0, 0, 0) }, uShells: { value: 8 }, uTime: { value: 0 },
 });
 
 const VERT_PARS = /* glsl */`
 attribute vec4 aFlow; attribute vec4 aMisc;
 varying vec3 vMisc; varying vec3 vBind; varying float vLen;
-uniform vec3 uWind; uniform float uFurLen, uShells, uSinge, uTime; uniform vec4 uHatPlane, uHat;
+uniform vec3 uWind; uniform float uFurLen, uShells, uSinge, uTime; uniform vec4 uHatPlane, uHat, uHat2, uHatBall;
 #ifdef FUR_SHELL
 attribute float aShell; varying float vH;
 #endif
@@ -39,7 +41,8 @@ float furLen = aFlow.w * .06 * uFurLen;
 {
   float hs = dot(uHatPlane.xyz, position) - uHatPlane.w;
   float cover = mix(1. - smoothstep(uHat.x - .012, uHat.x + .012, abs(hs)), smoothstep(-.016, .006, hs), uHat.z);
-  cover *= step(1.0, position.y + .38 * position.z + .06);
+  cover *= step(1.0, position.y + .38 * position.z + .06) * step(uHat2.x, position.y);
+  vec3 bp = position; if (uHat2.y > .5) bp.x = abs(bp.x); cover = max(cover, 1. - smoothstep(uHatBall.w - .02, uHatBall.w + .006, distance(bp, uHatBall.xyz)));
   furLen *= mix(1., uHat.y, cover);
   // the scarf ring presses the coat down
   float sc = position.y + .30 * position.z - .815; furLen *= mix(1., uHat.w, 1. - smoothstep(.05, .10, abs(sc)));
@@ -141,7 +144,8 @@ const WRAP_FROM = 'float dotNL = saturate( dot( geometryNormal, directLight.dire
 function wrapLights(): string {
   const src = THREE.ShaderChunk.lights_physical_pars_fragment, at = src.indexOf('void RE_Direct_Physical('), i = src.indexOf(WRAP_FROM, at);
   if (i < 0) return src;
-  return src.slice(0, i) + 'float dotNL = saturate( ( dot( geometryNormal, directLight.direction ) + FUR_WRAP ) / ( 1. + FUR_WRAP ) );' + src.slice(i + WRAP_FROM.length);
+  const SPEC = 'reflectedLight.directSpecular += irradiance * specularBRDF', rest = src.slice(i + WRAP_FROM.length).replace(SPEC, 'reflectedLight.directSpecular += furNL * directLight.color * min( specularBRDF, vec3( 4. ) )');
+  return src.slice(0, i) + 'float furNL = saturate( dot( geometryNormal, directLight.direction ) ), dotNL = saturate( ( dot( geometryNormal, directLight.direction ) + FUR_WRAP ) / ( 1. + FUR_WRAP ) );' + rest;
 }
 
 export function makeFurMaterial(tex: FurTextures, u: FurUniforms, shell: boolean, strandTile: number): THREE.MeshStandardMaterial {

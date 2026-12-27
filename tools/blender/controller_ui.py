@@ -265,20 +265,20 @@ def logo():
     font_file = os.path.join(CACHE, '..', 'RammettoOne.ttf')
     if not os.path.exists(font_file):
         urllib.request.urlretrieve('https://raw.githubusercontent.com/google/fonts/main/ofl/rammettoone/RammettoOne-Regular.ttf', font_file)
-    w, h = 1400, 480
+    w, h = 1400, 400
     g = frame(w, h, res=1500)
     rng = np.random.default_rng(12)
     text = 'CAPYLANCHE'
     ss = 2
     k = ss / g.step
-    font = ImageFont.truetype(font_file, int(1.62 * k))
+    font = ImageFont.truetype(font_file, int(1.52 * k))
     adv = [font.getlength(c) / k * 1.015 for c in text]
     total = sum(adv)
     im = Image.new('L', (g.nx * ss, g.ny * ss), 0)
     x = -total / 2
     for i, c in enumerate(text):
         t = (x + adv[i] / 2) / (total / 2)
-        cx, cy = x + adv[i] / 2, -0.34 + 0.62 * (1 - t * t) - 0.06 * (i % 2)      # riding over a hill
+        cx, cy = x + adv[i] / 2, -0.30 + 0.62 * (1 - t * t) - 0.06 * (i % 2)      # riding over a hill
         lay = Image.new('L', im.size, 0)
         px = ((cx + g.hw) * k, (g.hh - cy) * k)
         ImageDraw.Draw(lay).text(px, c, font=font, fill=255, anchor='mm')
@@ -304,16 +304,16 @@ def logo():
 
     # Snow: whatever part of a letter has open air right above it.
     M = d > 0.0
-    drop = int(0.17 / g.step)
+    drop = int(0.19 / g.step)
     below = np.zeros_like(M)
     below[:-drop] = M[drop:]                               # letter material still above this point
     top = M & ~below
     lumps = g.blur(top.astype(float), 0.05) * (1 + 0.22 * noise(g, 5, 96, 2))
-    m = lumps > 0.36
+    m = lumps > 0.32
     lab, n = ndimage.label(m)
     size = ndimage.sum(m, lab, range(1, n + 1)) * g.step ** 2
     m = np.isin(lab, 1 + np.nonzero(size > 0.035)[0])
-    mesh('snow', g, 0.70 + inflate(g, m) * 0.95 * (1 + 0.08 * noise(g, 5, 97)), m, snow())
+    mesh('snow', g, 0.70 + inflate(g, m) * 1.15 * (1 + 0.08 * noise(g, 5, 97)), m, snow())
     shadow_catcher(size=20)
     done('logo', w, h, fade=0.015, q=88)
 

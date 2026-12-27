@@ -49,6 +49,14 @@ export class CapybaraAssets {
     return g;
   }
 
+  /** Faux fur and pompoms: the same geometry drawn once per shell layer. */
+  fluff(name: string, id: CapyId): THREE.InstancedBufferGeometry | null {
+    const key = name + id + '*', have = this.parts.get(key); if (have) return have as THREE.InstancedBufferGeometry;
+    const src = this.part(name, id); if (!src) return null;
+    const g = new THREE.InstancedBufferGeometry(); for (const k in src.attributes) g.setAttribute(k, src.attributes[k]); g.setIndex(src.index); g.boundingSphere = src.boundingSphere;
+    const lay = new Float32Array(MAX_SHELLS); for (let i = 0; i < MAX_SHELLS; i++) lay[i] = i; g.setAttribute('aShell', new THREE.InstancedBufferAttribute(lay, 1)); this.parts.set(key, g); return g;
+  }
+
   private readonly shellIdx: (THREE.BufferAttribute | undefined)[] = [];
   private shellIndex(lod: number, keep: number[]): THREE.BufferAttribute { return this.shellIdx[lod] ??= new THREE.BufferAttribute(new Uint16Array(keep), 1); }
 
@@ -91,13 +99,13 @@ const RENAME: Record<string, string> = { _flow: 'aFlow', _misc: 'aMisc', _part: 
 
 /** Loads the shared model and textures once. `base` is import.meta.env.BASE_URL (or './'). */
 export async function loadCapybaras(base: string, onProgress?: (f: number) => void): Promise<CapybaraAssets> {
-  const gl = new GLTFLoader(), tl = new THREE.TextureLoader(); let done = 0; const total = 11;
+  const gl = new GLTFLoader(), tl = new THREE.TextureLoader(); let done = 0; const total = 10;
   const step = <T>(p: Promise<T>): Promise<T> => p.then(v => { onProgress?.(++done / total); return v; });
   const T = base + 'textures/capybara/', M = base + 'models/capybara/';
-  const [body, outfit, fur, normal, region, marks, skin, knitN, knitC, felt, pattern] = await Promise.all([
+  const [body, outfit, fur, normal, region, marks, skin, knitN, knitC, details] = await Promise.all([
     step(gl.loadAsync(M + 'capybara.glb')), step(gl.loadAsync(M + 'outfit.glb').catch(() => null)),
     step(texture(tl, T + 'fur.webp', false)), step(texture(tl, T + 'normal.webp', false)), step(texture(tl, T + 'region.webp', false)), step(texture(tl, T + 'marks.webp', false)), step(texture(tl, T + 'skin.webp', false)),
-    step(texture(tl, T + 'knit_n.webp', false, true)), step(texture(tl, T + 'knit.webp', false, true)), step(texture(tl, T + 'details.webp', false, true)), step(texture(tl, T + 'details_n.webp', false, true)),
+    step(texture(tl, T + 'knit_n.webp', false, true)), step(texture(tl, T + 'knit.webp', false, true)), step(texture(tl, T + 'details.webp', false, true)),
   ]);
   const meshes = (root: THREE.Object3D) => { const m = new Map<string, THREE.BufferGeometry>(); root.traverse(o => { const s = o as THREE.SkinnedMesh; if (!s.isMesh) return; for (const k in RENAME) { const a = s.geometry.getAttribute(k); if (a) { s.geometry.setAttribute(RENAME[k], a); s.geometry.deleteAttribute(k); } } m.set(s.name, s.geometry); }); return m; };
   const bm = meshes(body.scene); let sk: THREE.Skeleton | null = null; body.scene.traverse(o => { const s = o as THREE.SkinnedMesh; if (s.isSkinnedMesh) sk ??= s.skeleton; });
@@ -107,5 +115,5 @@ export async function loadCapybaras(base: string, onProgress?: (f: number) => vo
     // scarf nodes are simulated in root space, so they hang off the root directly
     def.parent[i] = def.names[i].startsWith('tail') ? -1 : S.bones.indexOf(S.bones[i].parent as THREE.Bone);
   }
-  return new CapybaraAssets(def, [bm.get('body0')!, bm.get('body1')!], outfit ? meshes(outfit.scene) : new Map(), { fur, normal, region, marks, skin, strand: makeStrandTexture() }, { knitN, knitC, felt, pattern });
+  return new CapybaraAssets(def, [bm.get('body0')!, bm.get('body1')!], outfit ? meshes(outfit.scene) : new Map(), { fur, normal, region, marks, skin, strand: makeStrandTexture() }, { knitN, knitC, details });
 }

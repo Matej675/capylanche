@@ -424,5 +424,65 @@
 "solid": 872,
 "ice": 126
 }
+],
+"mine_entrance": [
+{
+"solid": 3548,
+"rock": 1860,
+"ice": 600
+},
+{
+"solid": 1116,
+"rock": 476,
+"ice": 180
+}
+],
+"mine_frame": [
+{
+"solid": 1484
+},
+{
+"solid": 246
+}
+],
+"rail_segment": [
+{
+"solid": 744
+},
+{
+"solid": 72
+}
+],
+"minecart": [
+{
+"solid": 1300
+},
+{
+"solid": 688
+}
+],
+"barrel": [
+{
+"solid": 636
+},
+{
+"solid": 170
+}
+],
+"crate_wood": [
+{
+"solid": 1674
+},
+{
+"solid": 102
+}
+],
+"mine_lamp": [
+{
+"solid": 335
+},
+{
+"solid": 127
+}
 ]
 }
