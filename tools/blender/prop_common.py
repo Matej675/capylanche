@@ -333,7 +333,7 @@ def snow_field(gs, cell=.08, thick=.12, edge=.25, slope=.62, ymin=-1e9, target=4
     P, F = np.array(P), np.array(F); u = np.unique(F); r = -np.ones(len(P), int); r[u] = np.arange(len(u)); P, F = P[u], r[F]
     P, F = decimate(P, F, target); N = vnormals(P, F); T = TILE['snow']
     return Geo(P, F, N, np.column_stack([P[:, 0], P[:, 2]]) / T, layer='snow', snow=1.)
-def snow_shell(P, F, thick=.15, slope=.55, width=.28, seed=0, blur=6, noise=.16, nscale=1., ymin=-1e9, extra=None, minarea=.05):
+def snow_shell(P, F, thick=.15, slope=.55, width=.28, seed=0, blur=6, noise=.16, nscale=1., ymin=-1e9, extra=None, minarea=.05, close=0):
     """Snow that grows out of a surface: thickness follows how much a spot looks at the sky and runs smoothly through zero, so the edge is the line where snow and stone meet."""
     from scipy import sparse as sp
     from scipy.sparse import csgraph
@@ -344,6 +344,10 @@ def snow_shell(P, F, thick=.15, slope=.55, width=.28, seed=0, blur=6, noise=.16,
     f = N[:, 1] * sky - .35 * (1 - sky)
     for _ in range(blur): f = A @ f
     f = f + noise * np.array([noise3(P * nscale * 1.4 + seed * 3.7), noise3(P * nscale * 3.6 + seed * 9.1) * .6]).sum(0); f[P[:, 1] < ymin] -= .5
+    # snow bridges small dents: grow the high values into them, then shrink back
+    a_, b_ = e[:, 0], e[:, 1]
+    for _ in range(close): g = f.copy(); np.maximum.at(g, a_, f[b_]); f = g
+    for _ in range(close): g = f.copy(); np.minimum.at(g, a_, f[b_]); f = g
     for _ in range(2): f = A @ f
     t = np.clip((f - slope) / width, -1, 1); th = np.where(t > 0, thick * np.sqrt(np.clip(1 - (1 - t) ** 2, 0, 1)), thick * .9 * t)
     d = N

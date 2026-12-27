@@ -17,7 +17,7 @@ def rock(name, size, sink, R=None, squash=(1, 1, 1), seed=0, tris=(1100, 260), t
     if R is not None: P = P @ np.asarray(R).T
     P = P * np.array(squash); P[:, 1] -= P[:, 1].min() + sink; P, F = decimate(P, F, 14000); P, F = bottom_cut(P, F, -.3); HN = vnormals(P, F); lods = []; cell = max(.05, size / 42)
     body = Geo(P, F, HN, np.zeros((len(P), 2)), layer=layer)
-    cap = snow_shell(P, F, thick, slope - .06, seed=seed, nscale=2.2 / size, ymin=.02, minarea=(size * .16) ** 2, blur=8)
+    cap = snow_shell(P, F, thick, slope - .06, seed=seed, nscale=2.2 / size, ymin=.02, minarea=(size * .16) ** 2, blur=8, close=7)
     for k, t in enumerate(tris):
         g = rock_geo(P, F, int(t * .62), layer, P, HN, tint)
         c = cap.copy()
