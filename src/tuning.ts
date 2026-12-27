@@ -35,8 +35,8 @@ export const DRIFT = {
   stickNeeded: 0.3,        // how far the stick must be pushed to choose a direction
   hopSpeed: 3.1,           // small hop when DRIFT is pressed
   graceTime: 0.24,         // after the hop, time left to choose a direction
-  rateOut: 0.42,           // turn rate when steering out of the drift (wide)
-  rateMid: 1.14,           // turn rate with the stick in the middle
+  rateOut: 0.28,           // turn rate when steering out of the drift (wide)
+  rateMid: 0.68,           // turn rate with the stick in the middle
   rateIn: 1.52,            // turn rate when steering into the drift (tight)
   response: 9.5,           // 1/s, how quickly the drift radius follows the stick
   slip: 0.52,              // how far the tail hangs out
@@ -189,11 +189,11 @@ export const RIVALS: Record<Difficulty, {
   catchUp: number;         // biggest speed help when far behind the player
   holdBack: number;        // biggest speed reduction when far ahead of the player
   company: number[];       // metres ahead (+) or behind (-) of the player where the seven rivals like to be
-  settle: number;          // metres by which these places move back over the last third, so good driving is rewarded
+  settle: number;          // metres by which these places move back over the last third, so good driving is rewarded (0 on hard: nothing is given away)
 }> = {
-  easy:   { pace: 0.925, steerNoise: 1.0, driftSkill: 0.45, boostSkill: 0.3, itemDelay: [2.5, 7], aggression: 0.25, mistakes: 2.2, routeSkill: 0.25, catchUp: 0.07, holdBack: 0.10, company: [34, 22, 13, 5, -10, -24, -42], settle: 40 },
-  normal: { pace: 0.965, steerNoise: 0.6, driftSkill: 0.75, boostSkill: 0.6, itemDelay: [1.5, 5], aggression: 0.55, mistakes: 1.1, routeSkill: 0.5, catchUp: 0.08, holdBack: 0.09, company: [44, 32, 22, 13, 5, -12, -30], settle: 32 },
-  hard:   { pace: 1.0, steerNoise: 0.3, driftSkill: 0.97, boostSkill: 0.9, itemDelay: [0.7, 3], aggression: 0.85, mistakes: 0.4, routeSkill: 0.8, catchUp: 0.08, holdBack: 0.075, company: [58, 44, 32, 22, 12, 3, -16], settle: 12 },
+  easy:   { pace: 0.925, steerNoise: 1.0, driftSkill: 0.45, boostSkill: 0.3, itemDelay: [2.5, 7], aggression: 0.25, mistakes: 2.2, routeSkill: 0.25, catchUp: 0.07, holdBack: 0.10, company: [34, 22, 13, 5, -10, -24, -42], settle: 30 },
+  normal: { pace: 0.965, steerNoise: 0.6, driftSkill: 0.75, boostSkill: 0.6, itemDelay: [1.5, 5], aggression: 0.55, mistakes: 1.1, routeSkill: 0.5, catchUp: 0.08, holdBack: 0.09, company: [44, 32, 22, 13, 5, -12, -30], settle: 24 },
+  hard:   { pace: 1.0, steerNoise: 0.3, driftSkill: 0.97, boostSkill: 0.9, itemDelay: [0.7, 3], aggression: 0.85, mistakes: 0.4, routeSkill: 0.8, catchUp: 0.08, holdBack: 0.09, company: [58, 44, 32, 22, 12, 3, -16], settle: 0 },
 };
 /** Distance (m) from the wanted place at which this help is at its maximum. */
 export const CATCH_UP_DISTANCE = 50;

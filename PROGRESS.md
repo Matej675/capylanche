@@ -28,6 +28,7 @@ The account's 5-hour limit was hit at about 02:35 UTC with seven workers running
 | 6 (13:21) | 7.5 | 6.5 | 7.5 | 7.5 | 7 | 8.5 | 7.5 | 8 (unheard) | 7 | race goes quiet once you fall back; avalanche shows no threat from the driver's seat; course looks flat and empty |
 | 7 (14:05) | 7.3 | 6.8 | 7.6 | 7.6 | 7.0 | 8.4 | 7.8 | 7.8 (unheard) | 7.2 | avalanche is no threat and looks quilted; the course asks nothing of the driver; jagged trees, grey spray and puffs over the player up close |
 | 8 (15:10) | 7.6 | 7.0 | 7.6 | 7.8 | 6.7 | 8.5 | 8.1 | 8.0 (unheard) | 7.3 | avalanche looked like paper cut-outs; often alone on a white plain; world errors (ice lumps on walls, reflection edge in the half-pipe, mine braces without a beam) |
+| 9 (16:40) | 7.3 | 7.6 | 6.9 | 7.8 | 7.6 | 8.3 | 8.3 | 8.0 (unheard) | 7.5 | drift circle much tighter than the bends; ice paint and reflections with hard edges; sleds float without a visible contact shadow |
 
 *Loop 1: five effect pictures were taken with a stuck camera (fault of the picture tool), so effects were scored provisionally.
 

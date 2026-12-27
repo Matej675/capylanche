@@ -62,7 +62,7 @@ vec3 place(vec2 u) { vec4 c = uProjInv * vec4(u * 2.0 - 1.0, 0.0, 1.0); vec3 V =
 vec3 mirror(vec2 uv, vec3 col, float m) {
   vec4 c = uProjInv * vec4(uv * 2.0 - 1.0, 0.0, 1.0); vec3 V = normalize(c.xyz / c.w); float z = eye(uv); vec3 P = V * (z / -V.z), R = reflect(V, uGround);
   // the mirror is a flat one: where the ice really bends (the walls of a half-pipe) it fades out instead of cutting wedges
-  vec2 o = uTexel / uScale * 3.0; vec3 X = place(uv + vec2(o.x, 0.0)) - P, Y = place(uv + vec2(0.0, o.y)) - P; m *= smoothstep(0.94, 0.985, abs(dot(normalize(cross(X, Y)), uGround))); if (m < 0.02) return col;
+  vec2 o = uTexel / uScale * 3.0; vec3 X = place(uv + vec2(o.x, 0.0)) - P, Y = place(uv + vec2(0.0, o.y)) - P; m *= smoothstep(0.94, 0.985, abs(dot(normalize(cross(X, Y)), uGround))); m *= mix(1.0 - smoothstep(9.0, 17.0, z), 1.0, uFlat); if (m < 0.02) return col;
   float a = 0.0, b = 0.10 + 0.018 * z; bool hit = false; vec2 u = uv;
   for (int i = 0; i < MIRROR; i++) {
     vec3 q = P + R * b; if (q.z > -0.15) break; u = onScreen(q); if (u.x < 0.0 || u.x > 1.0 || u.y > 1.0 || u.y < 0.0) break;
@@ -77,7 +77,8 @@ vec3 mirror(vec2 uv, vec3 col, float m) {
   float l = dot(col, vec3(0.3333)); u.x += (l - 0.4) * 0.006; float s = 0.0015 + 0.012 * clamp(b * 0.12, 0.0, 1.0);
   vec4 h = texture2D(tColor, u * uScale) * 0.4 + texture2D(tColor, clamp(u + vec2(s * 0.3, s), 0.0, 1.0) * uScale) * 0.3 + texture2D(tColor, clamp(u - vec2(s * 0.3, s), 0.0, 1.0) * uScale) * 0.3;
   float f = 0.46 + 0.50 * pow(1.0 - clamp(dot(-V, uGround), 0.0, 1.0), 3.0), rim = smoothstep(0.0, 0.08, u.x) * smoothstep(0.0, 0.08, 1.0 - u.x) * smoothstep(0.0, 0.06, 1.0 - u.y);
-  m *= mix(1.0 - smoothstep(1.4, 2.8, b), 1.0, uFlat);
+  // things far above the ice melt into its own colour, so the picture never ends in a hard line where the screen has nothing more to show
+  m *= mix(1.0 - smoothstep(1.4, 2.8, b), 1.0 - smoothstep(5.0, 17.0, b), uFlat);
   return mix(col, min(h.rgb, vec3(2.5)), m * f * rim * (1.0 - miss) * smoothstep(0.4, 0.9, h.a));
 }
 #endif

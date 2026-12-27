@@ -96,6 +96,9 @@ export function groundMaterial(tx: GroundTextures, look: GroundLook, sunDir: THR
         // --- rock where it is steep or painted, snow keeps lying in the hollows
         float steep = 1.0 - smoothstep(0.60, 0.77, N.y + (macro - 0.5) * 0.24 + (h - 0.5) * 0.10);
         rockW = hang ? 0.0 : clamp(max(rockW, steep) , 0.0, 1.0);
+        #ifdef ROAD
+        if (vRoad.x < -0.001) rockW = 0.0;               // crevasses and their snow lips: no rock
+        #endif
         gGlow = vec3(0.0); vec3 nrm = bend(N, t); float snowy = 1.0;
         #if DETAIL > 0
         if (rockW > 0.02) {
@@ -137,6 +140,10 @@ export function groundMaterial(tx: GroundTextures, look: GroundLook, sunDir: THR
           alb = mix(alb, ic, k); nrm = normalize(mix(nrm, inr, k)); rough = mix(rough, mix(0.085, 0.55, fr), k); snowy *= 1.0 - k * (1.0 - fr); gIce = k * (1.0 - fr);
           gGlow += cIceL * vec3(0.10, 0.22, 0.30) * gIce * (0.35 + deep);
         }
+        #if defined(ROAD) && !defined(INSIDE)
+        // crevasses: light shines through the ice at the rim and is lost further down
+        float pit_ = max(0.0, -vRoad.x); if (pit_ > 0.01) { float q_ = smoothstep(-0.4, 4.6, pit_); alb = mix(alb * vec3(0.55, 0.85, 1.0), vec3(0.002, 0.012, 0.045), q_); gGlow = mix(gGlow + vec3(0.01, 0.20, 0.34) * exp(-pit_ * 1.1), vec3(0.0, 0.008, 0.03), q_); rough = mix(rough, 1.0, q_); snowy *= 1.0 - q_; }
+        #endif
         // light that enters the snow and comes out bluish around the terminator, and glitter in the sun
         float ndl = dot(nrm, uSunDir);
         gGlow += uSunCol * vec3(0.50, 0.70, 1.0) * uSss * snowy * smoothstep(-0.55, 0.25, ndl) * (1.0 - smoothstep(0.1, 0.8, ndl)) * alb;

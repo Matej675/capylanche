@@ -132,7 +132,7 @@ export function dress(track: Track, terrain: Terrain, lib: PropLibrary, density:
   }
   // --- piste poles
   for (const [side, edge] of [[-1, m.left], [1, m.right]] as const) for (let s = 14; s < m.length - 4; s += 13) {
-    const i = m.idx(s); if (edge[i] === 'street' || edge[i] === 'fence' || edge[i] === 'shed' || track.partner(m, s) || track.gapAt(m, s, side * m.hw[i]) || (edge[i] === 'rock')) continue;
+    const i = m.idx(s); if (edge[i] === 'street' || edge[i] === 'fence' || edge[i] === 'shed' || track.partner(m, s) || [-2.5, 0, 2.5].some(o => track.gapAt(m, s + o, side * m.hw[i])) || (edge[i] === 'rock')) continue;
     const p = P(m, s, side * (m.hw[i] + 0.75)); poles.push({ ...p, y: terrain.height(p.x, p.z), right: side > 0 });
   }
   // --- things close to the edge: they rush past and make the speed readable

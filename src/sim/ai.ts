@@ -277,8 +277,8 @@ export class Rival {
       k = Math.min(k, slots.length - 1);
       const late = clamp01((player.progress / this.race.track.def.finish - 0.68) / 0.24);
       const slot = slots[k] - this.cfg.settle * late + 9 * Math.sin(this.race.time * 0.13 + this.sled.index * 1.7 + this.shuffle);
-      // gentle while the player can see it, firmer once a rival is out of sight
-      const off = player.progress + slot - this.sled.progress, gap = clamp(off / CATCH_UP_DISTANCE, -1, 1) * (1 + 0.9 * clamp01((Math.abs(off) - CATCH_UP_DISTANCE) / 80));
+      // gentle while the player can see it, firmer once a rival is out of sight. Waiting for the player may be stronger than catching up: nobody minds a rival who dawdles
+      const off = player.progress + slot - this.sled.progress, gap = clamp(off / CATCH_UP_DISTANCE, -1, 1) * (1 + (off > 0 ? 0.4 : 1.0) * clamp01((Math.abs(off) - CATCH_UP_DISTANCE) / 70));
       p *= gap > 0 ? 1 + this.cfg.catchUp * gap : 1 + this.cfg.holdBack * gap;
     }
     return p;

@@ -135,6 +135,12 @@ export class Terrain {
     return h;
   }
 
+  /** after height(): is that place in or close to a crevasse of the road? The land has to open there as well. */
+  crevasse(margin: number, reach: number): boolean {
+    const q = this.near, m = this.track.main; if (q.route !== m || q.out > reach) return false;
+    for (const g of m.gaps) if (g.kind === 'crevasse' && q.s > g.s0 - margin && q.s < g.s1 + margin) return true; return false;
+  }
+
   // Smooth guide for the country between and beyond the roads: average height and distance to the nearest road.
   private readonly GC = 48; private readonly gw: number; private readonly gh: number; private readonly gBase: Float32Array; private readonly gOut: Float32Array;
   private guide(x: number, z: number, f: Float32Array): number {

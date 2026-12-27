@@ -115,15 +115,15 @@ export function terrainMeshes(terrain: Terrain, material: THREE.Material, holes:
   const x0 = Math.floor((terrain.minX - M) / SIZE), x1 = Math.ceil((terrain.maxX + M) / SIZE), z0 = Math.floor((terrain.minZ - M) / SIZE), z1 = Math.ceil((terrain.maxZ + M) / SIZE);
   const tile = (gx: number, gz: number, cells: number, away: number, into: Map<string, Buf>, group: number, sink: number): void => {
     const st = SIZE / cells, n = cells + 3;
-    const H = new Float32Array(n * n), O = new Float32Array(n * n);
-    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const x = gx * SIZE + (i - 1) * st, z = gz * SIZE + (j - 1) * st; H[i * n + j] = terrain.height(x, z); O[i * n + j] = terrain.near.out; }
+    const H = new Float32Array(n * n), O = new Float32Array(n * n), C = new Float32Array(n * n);
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const x = gx * SIZE + (i - 1) * st, z = gz * SIZE + (j - 1) * st; H[i * n + j] = terrain.height(x, z); O[i * n + j] = terrain.near.out; if (away < 200 || sink > 4) C[i * n + j] = terrain.crevasse(st * 1.5, Math.min(13, 1.5 + st * 1.5)) ? 12 : 0; }
     const v = cells + 1, key = `${Math.floor(gx / group)}:${Math.floor(gz / group)}`; let f = into.get(key); if (!f) { f = { pos: [], nor: [], w: [], idx: [] }; into.set(key, f); }
     const { pos, nor, w, idx } = f, b = pos.length / 3; let skirtAt = b + v * v;
     for (let i = 0; i < v; i++) for (let j = 0; j < v; j++) {
       const a = (i + 1) * n + j + 1, x = gx * SIZE + i * st, z = gz * SIZE + j * st; let y = H[a];
       const nx = H[a - n] - H[a + n], nz = H[a - 1] - H[a + 1], q = Math.hypot(nx, 2 * st, nz); nor.push(nx / q, 2 * st / q, nz / q);
       // the road mesh owns the ground near the road
-      const o = O[a], edge = OUTER - 1 + (sink > 4 ? st * 0.5 : 0); if (o < edge) y -= smoothstep(edge, edge - 6, o) * sink + 0.12;
+      const o = O[a], edge = OUTER - 1 + (sink > 4 ? st * 0.5 : 0); if (o < edge) y -= smoothstep(edge, edge - 6, o) * sink + 0.12; y -= C[a];
       pos.push(x, y, z); w.push(0, 0, 0.5 + 0.3 * noise2(x * 0.03, z * 0.03, 77), 0);
     }
     const Y = (k: number): number => pos[(b + k) * 3 + 1];
@@ -152,23 +152,42 @@ export function terrainMeshes(terrain: Terrain, material: THREE.Material, holes:
 }
 void clamp01;
 
+/** Cross-section of the snow lip around a crevasse: metres away from the hole, height. */
+const LIP = [[1.5, -0.04], [0.95, 0.10], [0.45, 0.21], [0.05, 0.24], [-0.28, 0.14], [-0.36, -0.06], [-0.2, -0.34]] as const;
+
 /** Ice walls of canyons and crevasses, plus the dark bottom of crevasses. */
 export function gapMeshes(r: Route, track: Track, material: THREE.Material): THREE.Mesh[] {
   const pos: number[] = [], nor: number[] = [], w: number[] = [], rd: number[] = [], idx: number[] = [];
   const P = (s: number, d: number): [number, number, number] => { const cx = r.at(r.x, s), cz = r.at(r.z, s), fx = r.at(r.fx, s), fz = r.at(r.fz, s); return [cx - fz * d, r.at(r.y, s) + track.profile(r, s, d), cz + fx * d]; };
-  const sheet = (rim: [number, number, number][], nx: number, nz: number, depth: number, lean: number, ice: number): void => {
+  const sheet = (rim: [number, number, number][], nx: number, nz: number, depth: number, lean: number, pit = 0): void => {
     const R = 9, b = pos.length / 3, n = rim.length;
-    for (let j = 0; j <= R; j++) for (let i = 0; i < n; i++) { const [x, y, z] = rim[i], t = j / R, dn = depth * Math.pow(t, 1.25), q = (noise2(x * 0.23 + z * 0.17, y * 0.11 - dn * 0.16, 31) * 1.5 + noise2(x * 0.7 + z * 0.5, dn * 0.35, 32) * 0.5) * smoothstep(0, 0.2, t) * Math.min(1.6, depth * 0.1) + lean * t - 0.1; pos.push(x - nx * q, y - dn + 0.02, z - nz * q); nor.push(nx, 0.15, nz); w.push(ice, 0, 0, 0); rd.push(0, 0, 0); }
+    for (let j = 0; j <= R; j++) for (let i = 0; i < n; i++) { const [x, y, z] = rim[i], t = j / R, dn = depth * Math.pow(t, 1.25), q = (noise2(x * 0.23 + z * 0.17, y * 0.11 - dn * 0.16, 31) * 1.5 + noise2(x * 0.7 + z * 0.5, dn * 0.35, 32) * 0.5) * smoothstep(0, 0.2, t) * Math.min(1.6, depth * 0.1) + lean * t - 0.1; pos.push(x - nx * q, y - dn + 0.02, z - nz * q); nor.push(nx, 0.15, nz); w.push(1, 0, 0, 0); rd.push(-pit * t, 0, 0); }
     for (let j = 0; j < R; j++) for (let i = 0; i < n - 1; i++) { const a = b + j * n + i; idx.push(a, a + 1, a + n, a + 1, a + n + 1, a + n); }
   };
   for (const g of r.gaps) {
     if (g.kind !== 'canyon' && g.kind !== 'crevasse') continue;
     const full = g.d0 === undefined, hw = r.at(r.hw, g.s0), a = Math.max(-hw - (full ? 26 : 1.5), g.d0 ?? -99), b = Math.min(hw + (full ? 26 : 1.5), g.d1 ?? 99), n = full ? 34 : 9, depth = full ? 40 : 9;
     const row = (s: number): [number, number, number][] => Array.from({ length: n + 1 }, (_, i) => P(s, a + (b - a) * i / n)), fx = r.at(r.fx, g.s0), fz = r.at(r.fz, g.s0);
-    sheet(row(g.s0), fx, fz, depth, full ? -3 : -0.6, 1); sheet(row(g.s1), -fx, -fz, depth, full ? -3 : -0.6, 1);
-    if (!full) for (const [d, sg] of [[a, 1], [b, -1]] as const) sheet(Array.from({ length: 5 }, (_, i) => P(g.s0 + (g.s1 - g.s0) * i / 4, d)), -fz * sg, fx * sg, depth, -0.6, 1);
+    sheet(row(g.s0), fx, fz, depth, full ? -3 : -0.6, full ? 0 : 9); sheet(row(g.s1), -fx, -fz, depth, full ? -3 : -0.6, full ? 0 : 9);
+    if (full) continue;
+    const side = (d: number): [number, number, number][] => Array.from({ length: 5 }, (_, i) => P(g.s0 + (g.s1 - g.s0) * i / 4, d));
+    for (const [d, sg] of [[a, 1], [b, -1]] as const) sheet(side(d), -fz * sg, fx * sg, depth, -0.6, 9);
+    // a dark floor, and a rounded lip of wind-blown snow all around so the hole is seen from far away
+    { const k = pos.length / 3, A = row(g.s0), B = row(g.s1); for (const q of [A, B]) for (const [x, y, z] of q) { pos.push(x, y - depth + 0.4, z); nor.push(0, 1, 0); w.push(1, 0, 0, 0); rd.push(-9, 0, 0); } for (let i = 0; i < n; i++) idx.push(k + i, k + i + 1, k + n + 1 + i, k + i + 1, k + n + 2 + i, k + n + 1 + i); }
+    const loop = [...row(g.s0), ...side(b).slice(1), ...row(g.s1).reverse().slice(1), ...side(a).reverse().slice(1, -1)], N = loop.length, k = pos.length / 3, M = 6, cx = loop.reduce((q, v) => q + v[0], 0) / N, cz = loop.reduce((q, v) => q + v[2], 0) / N;
+    for (let i = 0; i <= N; i++) {
+      const [x, y, z] = loop[i % N], p = loop[(i + N - 1) % N], q = loop[(i + 1) % N]; let ox = q[2] - p[2], oz = p[0] - q[0]; const l = Math.hypot(ox, oz) || 1; ox /= l; oz /= l; if ((x - cx) * ox + (z - cz) * oz < 0) { ox = -ox; oz = -oz; }
+      const r0 = 0.75 + 0.75 * noise2(x * 0.45, z * 0.45, 55);
+      for (let j = 0; j <= M; j++) { const [o, h] = LIP[j], c = o * r0; pos.push(x + ox * c, y + h * (0.7 + 0.5 * r0), z + oz * c); nor.push(ox * (j > 3 ? -1 : 0.2), j > 3 ? 0.1 : 1, oz * (j > 3 ? -1 : 0.2)); w.push(0, 0, 1, 0); rd.push(-0.005, 0, 0); }
+    }
+    for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) { const v = k + i * (M + 1) + j; idx.push(v, v + M + 1, v + 1, v + 1, v + M + 1, v + M + 2); }
   }
   if (!idx.length) return [];
+  // every triangle looks to the side it was meant for, otherwise it would not be drawn
+  for (let i = 0; i < idx.length; i += 3) {
+    const a = idx[i] * 3, b = idx[i + 1] * 3, c = idx[i + 2] * 3, ux = pos[b] - pos[a], uy = pos[b + 1] - pos[a + 1], uz = pos[b + 2] - pos[a + 2], vx = pos[c] - pos[a], vy = pos[c + 1] - pos[a + 1], vz = pos[c + 2] - pos[a + 2];
+    if ((uy * vz - uz * vy) * nor[a] + (uz * vx - ux * vz) * nor[a + 1] + (ux * vy - uy * vx) * nor[a + 2] < 0) { const t = idx[i + 1]; idx[i + 1] = idx[i + 2]; idx[i + 2] = t; }
+  }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aW', new THREE.Float32BufferAttribute(w, 4)); g.setAttribute('aRoad', new THREE.Float32BufferAttribute(rd, 3)); g.setIndex(idx); g.computeVertexNormals();
   const N = g.getAttribute('normal') as THREE.BufferAttribute; for (let i = 0; i < N.count; i++) if (N.getX(i) * nor[i * 3] + N.getZ(i) * nor[i * 3 + 2] < 0) N.setXYZ(i, -N.getX(i), -N.getY(i), -N.getZ(i));
   const m = new THREE.Mesh(g, material); m.name = 'road:gaps'; m.receiveShadow = true; m.matrixAutoUpdate = false; return [m];
