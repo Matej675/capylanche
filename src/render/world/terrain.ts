@@ -55,6 +55,9 @@ export class Terrain {
       }
     }
     this.minX = x0; this.maxX = x1; this.minZ = z0; this.maxZ = z1;
+    const G = this.GC; this.gw = Math.ceil((x1 - x0 + 2600) / G) + 1; this.gh = Math.ceil((z1 - z0 + 2600) / G) + 1; this.gBase = new Float32Array(this.gw * this.gh); this.gOut = new Float32Array(this.gw * this.gh);
+    const mr = track.main, sm: [number, number, number][] = []; for (let s = 0; s < mr.length; s += 18) sm.push([mr.at(mr.x, s), mr.at(mr.y, s), mr.at(mr.z, s)]);
+    for (let i = 0; i < this.gw; i++) for (let j = 0; j < this.gh; j++) { const x = x0 - 1300 + i * G, z = z0 - 1300 + j * G; let b = 0, w = 0, d = 1e18; for (const [px, py, pz] of sm) { const q = (x - px) ** 2 + (z - pz) ** 2, k = 1 / (q + 4900) ** 1.35; b += py * k; w += k; if (q < d) d = q; } this.gBase[i * this.gh + j] = b / w; this.gOut[i * this.gh + j] = Math.max(0, Math.sqrt(d) - 11); }
     const m = track.main, n = m.n, mk = (): [Float32Array, Float32Array] => [new Float32Array(n), new Float32Array(n)];
     this.side = { a: mk(), cap: mk(), far: mk(), rough: mk() };
     for (let i = 0; i < n; i++) { const l = LAND[track.sectionAt(i * STEP).id] ?? LAND.valley; for (const e of [0, 1] as const) { this.side.a[e][i] = l[e].a; this.side.cap[e][i] = l[e].cap; this.side.far[e][i] = l[e].far; this.side.rough[e][i] = l[e].rough; } }
@@ -93,7 +96,7 @@ export class Terrain {
   height(x: number, z: number): number {
     const list = this.grid.get(Math.floor(x / CELL) * 4096 + Math.floor(z / CELL) + 2048);
     const near = this.near; near.out = 1e9;
-    let sum = 0, wsum = 0, base = 0, bw = 0, roof = -1e9, roofK = 0, pit = 0, pitK = 0, mainOut = 1e9;
+    let sum = 0, wsum = 0, roof = -1e9, roofK = 0, pit = 0, pitK = 0, mainOut = 1e9;
     if (list) for (let q = 0; q < list.length; q++) {
       const p = this.pieces[list[q]], r = p.r;
       const ex = x < p.x0 ? p.x0 - x : x > p.x1 ? x - p.x1 : 0, ez = z < p.z0 ? p.z0 - z : z > p.z1 ? z - p.z1 : 0;
@@ -117,11 +120,10 @@ export class Terrain {
       if (out > 0) h += this.land(r, s, right, out, x, z);
       const u = Math.max(0, out) / 1.1, f = 1 / (1 + u * u), w = f * f;
       sum += h * w; wsum += w;
-      const w2 = 1 / Math.pow(best + 400, 1.6); base += y0 * w2; bw += w2;
       if (out < near.out) { near.out = out; near.route = r; near.s = s; near.d = right ? dd : -dd; }
       void dist;
     }
-    if (wsum === 0) return this.wild(x, z, bw ? base / bw : -40, 1e3);
+    if (wsum === 0) return this.wild(x, z);
     let h = sum / wsum;
     const o = near.out;
     if (roofK > 0 && h < roof) h = lerp(h, roof, roofK * smoothstep(1, 7, mainOut));
@@ -129,12 +131,20 @@ export class Terrain {
     // canyons across the road
     if (near.route === this.track.main) for (const g of this.track.main.gaps) if (g.kind === 'canyon' && near.s > g.s0 - 1 && near.s < g.s1 + 1) h -= 46 * smoothstep(g.s0 - 1, g.s0 + 6, near.s) * (1 - smoothstep(g.s1 - 6, g.s1 + 1, near.s)) * (1 - smoothstep(60, 150, Math.abs(near.d)));
     if (o > 14) h += (ridged(x * 0.019, z * 0.019, 4, this.seed + 71) - 0.42) * 17 * smoothstep(14, 75, o) * (1 - roofK);
-    if (o > 40) { const t = smoothstep(40, 170, o); h = lerp(h, this.wild(x, z, base / bw, o), t); }
+    if (o > 40) { const t = smoothstep(40, REACH - 12, o); h = lerp(h, this.wild(x, z), t); }
     return h;
   }
 
+  // Smooth guide for the country between and beyond the roads: average height and distance to the nearest road.
+  private readonly GC = 48; private readonly gw: number; private readonly gh: number; private readonly gBase: Float32Array; private readonly gOut: Float32Array;
+  private guide(x: number, z: number, f: Float32Array): number {
+    const u = clamp((x - this.minX + 1300) / this.GC, 0, this.gw - 1.001), v = clamp((z - this.minZ + 1300) / this.GC, 0, this.gh - 1.001), i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, k = i * this.gh + j;
+    return lerp(lerp(f[k], f[k + 1], b), lerp(f[k + this.gh], f[k + this.gh + 1], b), a);
+  }
+
   /** Mountain country far from any road. */
-  private wild(x: number, z: number, base: number, out: number): number {
+  private wild(x: number, z: number): number {
+    const base = this.guide(x, z, this.gBase), out = this.guide(x, z, this.gOut);
     const cx = clamp(x, this.minX, this.maxX) - x, cz = clamp(z, this.minZ, this.maxZ) - z, off = Math.hypot(cx, cz);
     const b = lerp(base, base * 0.5 - 60, smoothstep(150, 900, off));
     return b + (ridged(x * 0.0032, z * 0.0032, 5, this.seed + 40) - 0.42) * 170 * smoothstep(30, 420, out) + fbm(x * 0.012, z * 0.012, 4, this.seed + 41) * 22;

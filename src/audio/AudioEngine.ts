@@ -18,6 +18,9 @@ import {
 export type { LoopName, MusicId, SfxName, Space, StingerName, Surface, TrackMusic, VoiceMood } from './sounds';
 export { SFX, LOOPS, VOICE_MOODS } from './sounds';
 
+/** Overlap at both ends of every loop file, seconds (tools/audio/make_sfx.py). */
+const LOOP_PAD = 0.05;
+
 export interface PlayOpts { volume?: number; rate?: number; pan?: number; delay?: number }
 export interface PlayAtOpts { volume?: number; rate?: number; refDistance?: number; vx?: number; vy?: number; vz?: number; delay?: number }
 
@@ -162,9 +165,12 @@ class Layer {
       if (!buf) return;
       const s = this.ctx.createBufferSource();
       s.buffer = buf; s.loop = true; s.playbackRate.value = rate;
+      // The files carry 50 ms of overlap on both sides, so the codec's edges never reach the loop point.
+      const len = Math.max(0.1, buf.duration - 2 * LOOP_PAD);
+      s.loopStart = LOOP_PAD; s.loopEnd = LOOP_PAD + len;
       s.connect(this.g);
       // A random start keeps eight sleds on the same snow from sounding like one.
-      s.start(now, Math.random() * buf.duration);
+      s.start(now, LOOP_PAD + Math.random() * len);
       this.src = s; this.rt = rate; this.vol = 0; this.g.gain.cancelScheduledValues(0); this.g.gain.setValueAtTime(0, now);
       this.hz = hz; this.lp.frequency.cancelScheduledValues(0); this.lp.frequency.setValueAtTime(hz, now);
     }

@@ -322,7 +322,7 @@ def _(i): return fade(mono(mix([(nt('tubular', 'D5', .9, .9), 0, -4), (nt('chime
 @sfx('shieldThrow', 2)
 def _(i): return mono(mix([(whoosh(.45, 500, 2400, 900, .35, 1.5), 0, 0), (sparkle(['D6', 'A5', 'F#5'], .06, 'kalimba', .7), .02, -5)]))
 @sfx('mateSlurp', 3)
-def _(i): return fade(norm(eq((F(418858, .12, .76), F(166158, .08, .62), F(418858, .12, .76))[i], ('hp', 250), ('pk', 1500, 1, 3)), -2) if i < 2 else resamp(norm(eq(F(418858, .25, 1.1), ('hp', 250)), -2), 1.15), .01, .06)
+def _(i): return fade(norm(eq((F(418858, .12, .76), F(166158, .08, .62), F(418858, .12, .76))[i], ('hp', 250), ('pk', 1500, 1, 3)), -2) if i == 0 else comp(norm(resamp(eq(F(418858, .02, .7), ('hp', 250), ('pk', 1200, 1, 3)), .86), -2), -18, 3) if i == 1 else resamp(norm(eq(F(418858, .25, 1.1), ('hp', 250)), -2), 1.15), .01, .06)
 @sfx('mateSigh', 3, 'voice')
 def _(i): return fade(eq(resamp((F(334061, .1, 1.5), F(265249, .4, 1.2), F(215380, .08, 1.1))[i], 1.22), ('hp', 140), ('lp', 7500)), .02, .3)
 @sfx('yetiHorn', 1, 'big')
@@ -465,8 +465,9 @@ def build(name):
         elif kind == 'loop':
             x = x - x.mean(0); x = eqc(x); x = x * db(cls - lufs(np.concatenate([x, x])))
             if truepeak(x) > -1.6: x = circ(lambda y: limit(y, -1.8), x)
+            m = n_(.05); lv = lufs(np.concatenate([x, x])); x = np.concatenate([x[-m:], x, x[:m]])   # overlap for the player (LOOP_PAD)
         else:
-            t, c = CLS['voice' if name.startswith('vo_') else cls]; x = eq(x, ('hp', 25)); x = trim(x, -52, .001, .03); x = x * db(t - loudmax(x)); x = limit(x, c - .3); x = fade(x, .0005, .015)
+            t, c = CLS['voice' if name.startswith('vo_') else cls]; x = eq(x, ('hp', 25)); x = trim(x, -30 if name.startswith('vo_') else -52, .004 if name.startswith('vo_') else .001, .03); x = x * db(t - loudmax(x)); x = limit(x, c - .3); x = fade(x, .0005, .015)
         write_ogg(f'{OUT}{bank}/{name}.{i}.ogg', x, q); res.append((len(x) / SR, truepeak(x), lufs(x) if kind == 'loop' else loudmax(x)))
     return res
 def eqc(x): return circ(lambda y: eq(y, ('hp', 24)), x)

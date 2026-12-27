@@ -27,13 +27,14 @@ btn(M, 'final stretch', b => { st.final = !st.final; b.classList.toggle('on', st
 slider(M, 'avalanche', 0, 1, 0, v => { st.avalanche = v; a.music.setState(st); });
 for (const s of ['countdown', 'win', 'finish', 'record'] as StingerName[]) btn(M, `stinger ${s}`, () => a.music.stinger(s));
 
-const D = group('Sled'), sled = { x: 0, y: 0, z: -4, speed01: 0.6, surface: 'snow' as Surface, grounded: true, drift: 0, driftLevel: 0 as 0 | 1 | 2 | 3, boost: false, grind: false, boosters: false };
+const D = group('Sled'), sled = { x: 0, y: 0, z: -4, speed01: 0.6, surface: 'snow' as Surface, grounded: true, drift: 0, driftLevel: 0 as 0 | 1 | 2 | 3, boost: 0, grind: false, boosters: 0 };
 let snd: ReturnType<AudioEngine['sled']> | null = null;
 btn(D, 'player sled on/off', b => { if (snd) { snd.dispose(); snd = null; } else snd = a.sled(true, 'classic'); b.classList.toggle('on', !!snd); });
 for (const s of SLEDS) btn(D, s.id, () => snd?.setSled(s.id));
 for (const s of ['snow', 'powder', 'ice', 'rock', 'wood', 'rail'] as Surface[]) btn(D, `on ${s}`, () => { sled.surface = s; });
 slider(D, 'speed', 0, 1.2, 0.6, v => { sled.speed01 = v; }); slider(D, 'drift', -1, 1, 0, v => { sled.drift = v; }); slider(D, 'drift level', 0, 3, 0, v => { sled.driftLevel = Math.round(v) as 0 | 1 | 2 | 3; });
-for (const k of ['boost', 'grind', 'boosters', 'grounded'] as const) btn(D, k, b => { sled[k] = !sled[k]; b.classList.toggle('on', sled[k]); });
+slider(D, 'boost', 0, 1, 0, v => { sled.boost = v; }); slider(D, 'boosters', 0, 1, 0, v => { sled.boosters = v; });
+for (const k of ['grind', 'grounded'] as const) btn(D, k, b => { sled[k] = !sled[k]; b.classList.toggle('on', sled[k]); });
 
 const S = group('Effects (click = here, shift-click = flying past from the left)');
 let shift = false; addEventListener('keydown', e => { shift = e.shiftKey; }); addEventListener('keyup', e => { shift = e.shiftKey; });

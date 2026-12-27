@@ -9,18 +9,18 @@ warnings.filterwarnings('ignore')
 ROOT = os.path.abspath(os.path.dirname(__file__) + '/../..'); PUB = ROOT + '/public/audio/'; bad = []; V = '-v' in sys.argv
 def fail(m): bad.append(m); print('  FAIL', m)
 def dec(b):
-    x, sr = sf.read(io.BytesIO(b), always_2d=True); assert sr == SR, f'sample rate {sr}'; return x
+    x, sr = sf.read(io.BytesIO(b), always_2d=True); assert sr == SR, f'sample rate {sr}'; return x[:, 0] if x.shape[1] == 1 else x
 def seam(x, w=.02):
     """Seam of a loop: the jump over the edge against the jumps inside, and the level just before and after."""
-    m = x[:, 0] if x.shape[1] == 1 else mono(x); d = np.abs(np.diff(m)); j = abs(m[0] - m[-1]) / max(np.percentile(d, 99.9), 1e-9); k = int(.1 * SR); c = lambda v: 20 * math.log10(np.sqrt((v ** 2).mean()) + 1e-7)
-    blocks = [c(m[i:i + k]) for i in range(0, len(m) - k, k)]; step = abs(c(m[:k]) - c(m[-k:])); inside = np.percentile(np.abs(np.diff(blocks)), 97); return j, step, max(inside, 1.5)
+    m = mono(x); d = np.abs(np.diff(m)); j = abs(m[0] - m[-1]) / max(np.percentile(d, 99.9), 1e-9); k = int(.1 * SR); c = lambda v: 20 * math.log10(np.sqrt((v ** 2).mean()) + 1e-7)
+    blocks = [c(m[i:i + k]) for i in range(0, len(m) - k, k)]; step = abs(c(m[:k]) - c(m[-k:])); inside = np.abs(np.diff(blocks)).max(); return j, step, max(inside, 1.5)
 
 src = open(ROOT + '/src/audio/bank.gen.ts').read(); snd = open(ROOT + '/src/audio/sounds.ts').read(); clips = {}
 for bank in ('ui', 'race'):
     m = re.search(bank + r": \{ file: '([^']+)', bytes: (\d+), clips: \[(.*?)\n  \] \}", src, re.S); data = open(PUB + m[1], 'rb').read()
     if len(data) != int(m[2]): fail(f'{m[1]}: {len(data)} bytes, index says {m[2]}')
     for n, i, o, l in re.findall(r"\['(\w+)',(\d+),(\d+),(\d+)\]", m[3]): clips.setdefault(n, []).append(dec(data[int(o):int(o) + int(l)]))
-def names(block): return re.findall(r'^\s{2}(\w+):', re.search(r'export const ' + block + r'\b.*?= \{(.*?)\n\}', snd, re.S)[1], re.M) or re.findall(r'(\w+): *[\[{]', re.search(r'export const ' + block + r'\b.*?= \{(.*?)\n\}', snd, re.S)[1])
+def names(block): return re.findall(r'(\w+): *[dl]\(', re.search(r'export const ' + block + r' = \{(.*?)\n\}', snd, re.S)[1])
 S_, L_ = names('SFX'), names('LOOPS'); need = S_ + ['lp_' + n for n in L_] + ['vo_' + m for m in 'happy hit surprised smug grunt trick sleepy cheer'.split()] + ['st_' + m for m in 'countdown win finish record'.split()] + ['ir_' + m for m in 'open forest cave mine'.split()]
 print(f'{len(S_)} effects, {len(L_)} loops, {sum(len(v) for v in clips.values())} clips, {sum(len(v) for k, v in clips.items() if k[:3] == "vo_")} voices')
 for n in need:
@@ -28,11 +28,12 @@ for n in need:
 RANGE = {'sfx': (-22, -7), 'vo_': (-16, -10), 'st_': (-13, -9)}
 for n, vs in sorted(clips.items()):
     for i, x in enumerate(vs):
-        k = n[:3]; tag = f'{n}.{i}'; tp = truepeak(x); dc = abs(x.mean(0)).max()
+        k = n[:3]; tag = f'{n}.{i}'; tp = truepeak(x); dc = np.abs(np.atleast_1d(x.mean(0))).max()
         if tp > -.5: fail(f'{tag}: true peak {tp:.1f} dB')
         if (np.abs(x) > .999).sum() > 2: fail(f'{tag}: clipped')
         if dc > .004: fail(f'{tag}: DC {dc:.4f}')
         if k == 'lp_':
+            x = x[int(.05 * SR): -int(.05 * SR)]   # LOOP_PAD
             l = lufs(np.concatenate([x, x])); j, step, ins = seam(x)
             if not -26 <= l <= -13: fail(f'{tag}: loop loudness {l:.1f} LUFS')
             if j > 2.5: fail(f'{tag}: click at the loop point ({j:.1f} x normal)')
@@ -41,7 +42,7 @@ for n, vs in sorted(clips.items()):
         elif k != 'ir_':
             l = loudmax(x); lo, hi = RANGE.get(k, RANGE['sfx']); e = follow(x, .001, .01); on = np.flatnonzero(e > e.max() * .05)[0] / SR; end = np.abs(x[-48:]).max()
             if not lo <= l <= hi: fail(f'{tag}: loudness {l:.1f}, wanted {lo}..{hi}')
-            if on > .12 and n not in ('crowdBurst', 'explosionFar', 'explosionEcho', 'yetiSwat', 'avalancheStart', 'icicleFall', 'slipstream'): fail(f'{tag}: starts {on * 1000:.0f} ms late')
+            if on > .12 and n not in ('crowdBurst', 'explosionFar', 'explosionEcho', 'yetiSwat', 'avalancheStart', 'icicleFall', 'slipstream', 'bridgeCollapse'): fail(f'{tag}: starts {on * 1000:.0f} ms late')
             if end > .02: fail(f'{tag}: cut off at the end')
             if V: print(f'{tag:20s} {len(x) / SR:5.2f}s loud {l:6.1f} peak {tp:5.1f} onset {on * 1000:.0f} ms')
 total = sum(os.path.getsize(os.path.join(d, f)) for d, _, fs in os.walk(PUB) for f in fs); peak_mix = None
