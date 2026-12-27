@@ -19,11 +19,13 @@ function bake(assets: Assets, celebrate: number, CELL: number): Baked {
   for (let i = 0; i < 70; i++) { v.root.updateMatrixWorld(true); v.update(1 / 60, p); }
   v.root.updateMatrixWorld(true); let skin: THREE.SkinnedMesh | null = null; v.root.traverse(o => { const m = o as THREE.SkinnedMesh; if (m.isSkinnedMesh && !skin && !Array.isArray(m.material) && m.material.name === 'capySkin') skin = m; });
   const mesh = skin as unknown as THREE.SkinnedMesh; mesh.skeleton.update();
-  const at = mesh.geometry.getAttribute('position'), ix = mesh.geometry.index!, cells = new Map<string, number>(), sum: number[][] = [], map = new Int32Array(at.count), b = new THREE.Vector3(), w = new THREE.Vector3();
+  const at = mesh.geometry.getAttribute('position'), ix = mesh.geometry.index!, cells = new Map<string, number>(), sum: number[][] = [], map = new Int32Array(at.count), b = new THREE.Vector3(), w = new THREE.Vector3(), nn = mesh.geometry.getAttribute('normal'), n = new THREE.Vector3(), n0 = new THREE.Vector3();
   for (let i = 0; i < at.count; i++) {
     b.fromBufferAttribute(at, i); const head = b.y > 0.86 ? 0.8 : 1, k = [b.x, b.y, b.z].map(q => Math.round(q / (CELL * head))).join();
-    let c = cells.get(k); if (c === undefined) { c = sum.length; cells.set(k, c); sum.push([0, 0, 0, 0, 0, 0, 0, 0]); }
+    let c = cells.get(k); if (c === undefined) { c = sum.length; cells.set(k, c); sum.push([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]); }
     mesh.getVertexPosition(i, w).applyMatrix4(mesh.matrixWorld); const s = sum[c];
+    // the soft shading comes from the full model: normals of the coarse one show every fold
+    mesh.applyBoneTransform(i, n0.copy(b)); mesh.applyBoneTransform(i, n.fromBufferAttribute(nn, i).multiplyScalar(0.01).add(b)); n.sub(n0).transformDirection(mesh.matrixWorld); s[8] += n.x; s[9] += n.y; s[10] += n.z;
     // darker paws, lighter belly; the face is painted per pixel from the resting position
     const nose = b.y > 1.17 && b.z < 0 ? 0.6 : 1, belly = b.z > 0.12 && b.y < 0.75 && Math.abs(b.x) < 0.22 ? 1.28 : 1;
     s[0] += w.x; s[1] += w.y; s[2] += w.z; s[3] += nose * belly * (b.y < 0.06 ? 0.55 : 1); s[4]++; s[5] += b.x; s[6] += b.y; s[7] += b.z; map[i] = c;
@@ -31,7 +33,8 @@ function bake(assets: Assets, celebrate: number, CELL: number): Baked {
   const pos = new Float32Array(sum.length * 3), col = new Float32Array(sum.length * 3), rest = new Float32Array(sum.length * 3), idx: number[] = [], seen = new Set<string>();
   sum.forEach((s, i) => { pos.set([s[0] / s[4], s[1] / s[4], s[2] / s[4]], i * 3); const c = s[3] / s[4]; col.set([c, c, c], i * 3); rest.set([s[5] / s[4], s[6] / s[4], s[7] / s[4]], i * 3); });
   for (let i = 0; i < ix.count; i += 3) { const t = [map[ix.getX(i)], map[ix.getX(i + 1)], map[ix.getX(i + 2)]], k = [...t].sort((x, y) => x - y).join(); if (t[0] === t[1] || t[1] === t[2] || t[0] === t[2] || seen.has(k)) continue; seen.add(k); idx.push(...t); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('rest', new THREE.BufferAttribute(rest, 3)); g.setIndex(idx); g.computeVertexNormals();
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('rest', new THREE.BufferAttribute(rest, 3)); g.setIndex(idx);
+  const nor = new Float32Array(sum.length * 3); sum.forEach((s, i) => { const l = Math.hypot(s[8], s[9], s[10]) || 1; nor.set([s[8] / l, s[9] / l, s[10] / l], i * 3); }); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
   const top = v.headTop.getWorldPosition(new THREE.Vector3()), neck = v.root.getObjectByName('neck')!.getWorldPosition(new THREE.Vector3()); v.dispose();
   return { body: g, neck, top };
 }
@@ -40,7 +43,7 @@ export class Crowd {
   private readonly group = new THREE.Group(); private readonly time = { value: 0 }; private readonly meshes: THREE.InstancedMesh[] = []; private readonly mats: THREE.Material[] = []; private readonly own: THREE.BufferGeometry[] = [];
   private readonly sets: { body: THREE.InstancedMesh; wear: THREE.InstancedMesh; plain: THREE.InstancedMesh; m: Float32Array; c: Float32Array; w: Float32Array }[] = [];
   constructor(world: World, assets: Assets, share: number) {
-    baked ??= [bake(assets, 1, 0.062), bake(assets, 0.25, 0.062), bake(assets, 1, 0.115), bake(assets, 0.25, 0.115)];
+    baked ??= [bake(assets, 1, 0.052), bake(assets, 0.25, 0.052), bake(assets, 1, 0.115), bake(assets, 0.25, 0.115)];
     const t = world.track, m = t.main, rng = new Rng(77), at: { x: number; y: number; z: number; yaw: number }[] = [], rows = (assets.props.extra('grandstand').rows as number[][] | undefined) ?? [[0.48, 1.5]];
     for (const it of world.dressing.items) if (it.name === 'grandstand') for (const [y, z] of rows) for (let k = 0; k < 6; k++) {
       if (rng.next() > 0.92 * share) continue; const x = (k - 2.5) * 1.04 + rng.range(-0.12, 0.12), s = Math.sin(it.yaw), c = Math.cos(it.yaw);
@@ -61,7 +64,7 @@ export class Crowd {
         s.fragmentShader = `varying vec3 vRest; float cHash(vec3 p) { return fract(sin(dot(p, vec3(12.99, 78.23, 37.72))) * 43758.5); }
           float cNoise(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(cHash(i), cHash(i + vec3(1, 0, 0)), f.x), mix(cHash(i + vec3(0, 1, 0)), cHash(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(cHash(i + vec3(0, 0, 1)), cHash(i + vec3(1, 0, 1)), f.x), mix(cHash(i + vec3(0, 1, 1)), cHash(i + vec3(1, 1, 1)), f.x), f.y), f.z); }\n` + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
           { vec3 q = vec3(abs(vRest.x), vRest.yz); float head = smoothstep(0.84, 0.92, q.y);
-            diffuseColor.rgb *= 0.80 + 0.42 * cNoise(vRest * vec3(46.0, 17.0, 46.0));                                              // fur
+            diffuseColor.rgb *= 0.86 + 0.18 * cNoise(vRest * vec3(74.0, 38.0, 74.0)) + 0.12 * cNoise(vRest * 17.0);                                              // fur
             diffuseColor.rgb *= mix(vec3(1.0), vec3(0.60, 0.55, 0.52), head * smoothstep(0.17, 0.37, q.z));                       // muzzle
             diffuseColor.rgb *= 1.0 - 0.72 * smoothstep(0.075, 0.045, length((q - vec3(0.0, 1.10, 0.425)) * vec3(0.8, 1.0, 0.9)));  // nose
             diffuseColor.rgb *= 1.0 - 0.60 * head * smoothstep(0.012, 0.004, abs(q.y - 0.965 - 0.05 * q.x)) * smoothstep(0.2, 0.26, q.z); // mouth
@@ -98,7 +101,7 @@ export class Crowd {
       let a = 0, b = 0, w = 0; const n = s.m.length / 16;
       for (let i = 0; i < n; i++) {
         const dx = s.m[i * 16 + 12] - cx, dz = s.m[i * 16 + 14] - cz, z = dx * fx + dz * fz, x = Math.abs(dx * fz - dz * fx); if (z < -1.5 || x > Math.max(0, z) * wide + 3) continue;
-        const near = dx * dx + dz * dz < 13 * 13, q = near ? s.body : s.plain, at = near ? a++ : b++;
+        const near = dx * dx + dz * dz < 14 * 14, q = near ? s.body : s.plain, at = near ? a++ : b++;
         for (let k = 0; k < 16; k++) { const v = s.m[i * 16 + k]; q.instanceMatrix.array[at * 16 + k] = v; s.wear.instanceMatrix.array[w * 16 + k] = v; }
         for (let k = 0; k < 3; k++) { q.instanceColor!.array[at * 3 + k] = s.c[i * 3 + k]; s.wear.instanceColor!.array[w * 3 + k] = s.w[i * 3 + k]; } w++;
       }

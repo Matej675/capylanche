@@ -102,6 +102,8 @@ export function dress(track: Track, terrain: Terrain, lib: PropLibrary, density:
   for (const q of m.ramps) if (q.height > 3 && q.kind !== 'wood') for (const side of [-1, 1]) sign('sign_jump', q.s0 - 34, side);
   // --- a flag on each side of a jump, so the lip is seen from far away
   for (const q of m.ramps) for (const side of [-1, 1]) { const hw = m.at(m.hw, q.s1), e = side < 0 ? q.d0 ?? -99 : q.d1 ?? 99; if (Math.abs(e) < hw - 2.5) continue; const p = P(m, q.s1 - 0.5, side * (hw + 1.1)); if (!track.partner(m, q.s1)) put('flag_a', p.x, terrain.height(p.x, p.z), p.z, m.at(m.yaw, q.s1) + (side > 0 ? 0 : Math.PI), 0.85); }
+  // --- icicles along the edge of the frozen falls
+  for (const q of m.ramps) if (q.kind === 'ice' && q.height > 5) { const hw = m.at(m.hw, q.s1); for (let d = -hw + 1.2; d < hw - 0.8; d += rng.range(1.7, 2.9)) { const p = P(m, q.s1 - 0.1, d), y = track.ground(m, p.x, p.z, { s: q.s1 - 0.6, d }); if (y > -1e5) put(rng.next() < 0.5 ? 'icicles_a' : 'icicles_b', p.x, y - 0.15, p.z, m.at(m.yaw, q.s1) + rng.range(-0.2, 0.2), rng.range(0.7, 1.25)); } }
   // --- obstacles in the road
   for (const r of track.routes) for (const o of r.obstacles) {
     if (o.kind === 'groomer') continue;

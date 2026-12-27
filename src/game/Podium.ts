@@ -50,7 +50,9 @@ export class Podium {
     this.t += dt; const T = this.t, r = this.root, yaw = r.rotation.y;
     for (const q of this.people) {
       q.t += dt; const hop = q.place === 1 ? Math.abs(Math.sin(q.t * 4.2)) ** 1.5 * 0.05 * clamp01(T - 0.5) : 0; q.o.position.y = q.y + hop; q.p.bounce = q.place === 1 ? Math.max(0, 0.6 - hop * 18) * 0.6 : 0;
-      q.p.celebrate = q.place <= 3 ? 1 : 0.35 + 0.35 * Math.sin(q.t * 1.5); q.p.wave = q.place > 3 ? Math.max(0, Math.sin(q.t * 0.7)) : 0; q.p.lookYaw = q.place > 3 ? 0 : Math.sin(q.t * 0.5) * 0.3; q.p.lookPitch = q.place > 3 ? 0.2 : 0.1; q.p.sad = q.place === 8 ? 0.8 : 0; if (q.place === 8) { q.p.celebrate = 0; q.p.wave = 0; }
+      q.p.celebrate = q.place <= 3 ? 1 : 0.35 + 0.35 * Math.sin(q.t * 1.5); q.p.wave = q.place > 3 ? Math.max(0, Math.sin(q.t * 0.9 + q.place * 1.9)) : q.place === 3 ? clamp01(1.6 * Math.sin(q.t * 0.8 + 1.4)) : 0;
+      // heads half turned: the eyes of a capybara sit on the sides, straight from the front they are hardly seen
+      q.p.lookYaw = q.place > 3 ? 0.34 * Math.sin(q.t * 0.6 + q.place * 2.3) : [0.42 * Math.max(-1, Math.min(1, 1.8 * Math.sin(q.t * 0.55 + 0.9))), -0.46, 0.46][q.place - 1] + Math.sin(q.t * 0.5) * 0.1; q.p.lookPitch = q.place > 3 ? 0.2 : 0.1; q.p.sad = q.place === 8 ? 0.8 : 0; if (q.place === 8) { q.p.celebrate = 0; q.p.wave = 0; }
       // the cup goes up and down in front of the winner's chest, both paws on it
       if (q.place === 1) { const up = 0.5 + 0.5 * Math.sin(q.t * 3.6), w = 0.06 * Math.sin(q.t * 1.8), c = this.cup; c.position.set(w, 0.60 + 0.09 * up, 0.555); c.rotation.set(-0.12 + 0.1 * up, 0.25 * Math.sin(q.t * 0.9), -w * 2); this.hl.set(w + 0.235, 0.66 + 0.09 * up, 0.56); this.hr.set(w - 0.235, 0.66 + 0.09 * up, 0.56); q.v.setHands(this.hl, this.hr); }
       q.v.update(dt, q.p);
