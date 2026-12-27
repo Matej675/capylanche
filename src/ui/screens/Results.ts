@@ -52,7 +52,7 @@ export class ResultsScreen extends Screen {
     }
     for (const u of out.unlocked) {
       const art = u.id === 'tub' ? pic('icons/sleds/tub.webp', 'art', ICON.sled) : pic(`icons/wear/${u.id}.webp`, 'art', WEAR[u.id]);
-      side.append(h('div', 'unlock', art, h('div', '', h('small', '', 'Unlocked'), h('b', '', u.name))));
+      side.append(h('div', out.unlocked.length > 1 ? 'unlock many' : 'unlock', art, h('div', '', h('small', '', 'Unlocked'), h('b', '', u.name))));
     }
 
     // --- what next

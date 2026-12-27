@@ -12,7 +12,7 @@ const phone = (cls: string): string => `<svg class="ph ${cls}" viewBox="0 0 420 
 <g class="bitem"><circle cx="308" cy="50" r="25" fill="#8a552e"/><circle cx="308" cy="50" r="25" fill="none" stroke="#c98f55" stroke-width="6"/><path d="M297 46h22v14h-22zM297 46l5-8h12l5 8" fill="#9fd0e6" stroke="#fff3dc" stroke-width="3" stroke-linejoin="round"/></g></svg>`;
 
 export class TutorialCard {
-  readonly el = h('div', 'tutorial');
+  readonly el = h('div', 'lesson');
   constructor(private readonly ui: Ui) {}
   show(step: Step): void {
     if (!step) { this.el.classList.remove('on'); return; }

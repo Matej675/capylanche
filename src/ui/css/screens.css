@@ -142,7 +142,7 @@
 .myplace { font: 400 9rem/1 Capy; } .myplace b { font: inherit; } .myplace sup { font-size: .42em; vertical-align: 1em; } .mytime { font: 400 4rem/1.2 Capy; }
 .record { display: inline-flex; align-items: center; gap: 1rem; margin-top: .8rem; padding: .7rem 2rem .7rem 1.4rem; border-radius: 1.4rem; background: var(--lantern); color: #4a2606; animation: pop .5s .5s var(--spring) both; }
 .mybest { color: var(--cream2); font-size: 2.6rem; margin-top: .6rem; }
-.unlock { position: relative; display: flex; align-items: center; gap: 2.6rem; padding: 2rem 3rem; color: #1c3350; } .unlock .art { width: 12rem; height: 12rem; } .unlock b { display: block; font: 400 3.8rem/1.1 Capy; } .unlock small { font-size: 2.4rem; }
+.unlock { position: relative; display: flex; align-items: center; gap: 2.6rem; padding: 2rem 3rem; color: #1c3350; } .unlock .art { width: 12rem; height: 12rem; } .unlock b { display: block; font: 400 3.8rem/1.1 Capy; } .unlock small { font-size: 2.4rem; } .unlock.many { padding: 1rem 2.6rem; gap: 2rem; } .unlock.many .art { width: 7.6rem; height: 7.6rem; } .unlock.many b { font-size: 3rem; } .unlock.many small { font-size: 2rem; }
 .actions { position: absolute; right: var(--m); bottom: 3.2rem; left: var(--m); display: flex; flex-direction: row; justify-content: flex-end; align-items: center; gap: 2.4rem; }
 .results .hints { display: none; }
 .trialcard { position: absolute; left: 22rem; right: 22rem; top: 17rem; display: flex; align-items: center; gap: 5rem; padding: 6rem; } .trialcard .large { width: 26rem; height: 26rem; } .huge { font: 400 11rem/1.1 Capy; }

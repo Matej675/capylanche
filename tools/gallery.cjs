@@ -4,15 +4,19 @@ const T = (s, run = 1.6) => [`game.session.teleport(${s})`, run], R = (id, s, ru
 const SHOTS = [
   ['start', [0.4]], ['launch', [4.3]], ['forest', T(620, 3)], ['drift', [T(960)[0], 1.2, "steer(1, true)", 1.25]], ['glacier', T(1720, 1.4)], ['canyon', T(1770, 3.2)], ['lake', T(2420, 1.5)], ['split', T(2800, 1.2)],
   ['cave', R('cave', 120, 1)], ['mine', R('mine', 120, 1)], ['icewall', T(3560, 1.5)], ['halfpipe', T(3800, 2)], ['avrear', [T(4225)[0], 0.95]], ['avalanche', [2.6]], ['village', T(4800, 4)], ['finish', T(4985, 2.6)], ['spring', ["camAt(-14, 4, 2.4, 13, 14, 0.8)", 0.05]],
-  ['rpg', [T(700)[0], 0.6, "game.session.give('rpg')", 0.8, "game.session.press('item')", 0.25]], ['boom', [T(1200)[0], 0.5, "blast(16)", 0.22]], ['boom2', [0.55]], ['boosters', [T(560)[0], 0.4, "game.session.give('boosters')", 0.3, "game.session.press('item')", 0.9]], ['yeti', [T(1100)[0], 0.5, 'yeti()', 'steer(0, false)', "until(r => r.items.yeti?.phase === 'chase' && r.items.yeti.gap < 3.4)", 0.05]], ['swat', ['steer(0, false)', "until(r => r.items.yeti?.phase === 'swat')", 0.25]], ['podium', [T(5020)[0], 3, "until(() => ui.current && /podium/.test(ui.current.el.className))", 5, 'nap']], ['results', ['game.skip()', 1.5, 'nap']],
+  ['rpg', [T(700)[0], 0.6, "game.session.give('rpg')", 0.8, "game.session.press('item')", 0.25]], ['boom', [T(1200)[0], 0.5, "blast(16)", 0.22]], ['boom2', [0.55]], ['boosters', [T(560)[0], 0.4, "game.session.give('boosters')", 0.3, "game.session.press('item')", 0.9]], ['yeti', [T(1100)[0], 0.5, 'yeti()', 'steer(0, false)', "until(r => r.items.yeti?.phase === 'chase' && r.items.yeti.gap < 3.4)", 0.05]], ['swat', ['steer(0, false)', "until(r => r.items.yeti?.phase === 'swat')", 0.25]], ['tut1', [4.6, 'nap', 0.1]], ['tut2', ['game.session.lesson.go("drift")', 0.6, 'nap', 0.1]], ['tut3', ['game.session.lesson.go("item")', 0.8, 'nap', 0.1]], ['tut4', ['game.session.lesson.go("jump")', 0.6, 'nap', 0.1]], ['pause', ['game.session.press("pause")', 0.1, 'nap', 0.1]],
+  ['podium', [T(5020)[0], 3, "until(() => ui.current && /podium/.test(ui.current.el.className))", 5, 'nap']], ['results', ['game.skip()', 1.5, 'nap']],
+  // one uninterrupted race: x<second>
+  ...[5, 11, 18, 26, 34, 42, 50, 58, 66, 74, 82, 90, 98, 106, 114, 122, 130, 138].map((t, i, a) => ['x' + t, [t - (a[i - 1] ?? -4)]]),
 ];
 (async () => {
   const [dir, q = 'high', w = '960', h = '600', only] = process.argv.slice(2); fs.mkdirSync(dir, { recursive: true });
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: +w, height: +h } }), errs = new Set(); p.setDefaultTimeout(120000);
   p.on('pageerror', e => errs.add(e.stack.slice(0, 300))); p.on('console', m => { if (m.type() === 'error') errs.add(m.text().slice(0, 300)); });
   await p.goto(`http://127.0.0.1:5173/?debug=1&shot=1&clean=1&seed=7&auto=1&intro=0&q=${q}`); await p.waitForFunction(() => window.game && ui.current && /title/.test(ui.current.el.className));
+  await p.evaluate(m => { window.MODE = m; }, process.env.MODE || '');
   await p.evaluate(async () => {
-    game.manual = true; const c = quick(); c.player.outfit = { hat: 'bobble', scarf: 'long', color: 'cherry' }; c.difficulty = 'normal'; ui.root.classList.remove('noscene'); await ui.startRace(c);
+    game.manual = true; const c = quick(); c.player.outfit = { hat: 'bobble', scarf: 'long', color: 'cherry' }; c.difficulty = 'normal'; if (window.MODE) c.mode = MODE; ui.root.classList.remove('noscene'); await ui.startRace(c);
     const r = game.pipe.render; window.adv = s => { const n = Math.max(1, Math.round(s * 30)); for (let i = 0; i < n; i++) { game.pipe.render = i === n - 1 ? r : () => {}; if (window.hold) { const k = game.session.race.player.ctl; k.steer = hold[0]; k.drift = hold[1]; if (hold[2]) { k.driftPress = true; hold[2] = false; } } game.tick(1 / 30); } game.pipe.render = r; };
     window.camAt = (s, d, u, s2, d2, u2) => { const R = game.session.race, T = R.track, F = T.finish, a = T.pointOn(T.main, F + s, d, u), b = T.pointOn(T.main, F + s2, d2, u2), c = game.session.camera, f = c.update; window.camFree = () => { delete c.update; }; c.update = function (...q) { f.apply(c, q); c.cam.position.set(a.x, a.y, a.z); c.cam.lookAt(b.x, b.y, b.z); }; };
     window.until = f => { game.pipe.render = () => {}; for (let i = 0; i < 400 && !f(game.session.race); i++) { game.tick(1 / 30); const y = game.session.race.items.yeti; if (i % 15 === 0) (window.YL ??= []).push(y ? `${y.phase} ${y.gap.toFixed(1)} t${y.target} esc${y.escaped}` : 'none'); } game.pipe.render = r; };
@@ -21,7 +25,7 @@ const SHOTS = [
     window.blast = d => { const R = game.session.race, m = R.player, a = R.track.pointOn(m.route, m.p.s + d, 2.5, 0.4); R.items.explode(a.x, a.y, a.z, 9, 3, 12, m.index, true); };
     window.yeti = () => { const R = game.session.race, l = R.player; R.items.yeti = { target: l.index, owner: 3, phase: 'chase', t: 6.2, gap: 26, side: 1, x: l.x, y: l.y - 50, z: l.z, px: l.x, py: l.y - 50, pz: l.z, yaw: 0, escaped: false }; };
   });
-  for (const [name, steps] of SHOTS.filter(s => !only || only.split(',').includes(s[0]))) {
+  for (const [name, steps] of SHOTS.filter(s => only ? only.split(',').includes(s[0]) : !/^tut|^pause|^x\d/.test(s[0]))) {
     try { for (const s of steps) if (s === 'nap') await p.waitForTimeout(1600); else await p.evaluate(s => { typeof s === 'number' ? adv(s) : (0, eval)(s); }, s); await p.evaluate(() => { window.hold = null; window.camFree?.(); }); if (process.env.STATS) console.log(name, await p.evaluate(() => { const i = game.pipe.renderer.info; return JSON.stringify({ calls: game.pipe.stats?.calls ?? i.render.calls, tris: game.pipe.stats?.triangles ?? i.render.triangles, geo: i.memory.geometries, tex: i.memory.textures }); })); await p.screenshot({ path: `${dir}/${name}.jpg`, type: 'jpeg', quality: 88 }); } catch (e) { console.log(name, String(e).slice(0, 300)); }
   }
   if (process.env.YETI) console.log(await p.evaluate(() => (window.YL ?? []).join(' | '))); console.log([...errs].slice(0, 6).join('\n')); await b.close();
