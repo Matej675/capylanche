@@ -51,9 +51,9 @@ The build is fully static and uses relative paths, so it runs under any subpath.
 npx tsx tools/simulate.ts 60 peak normal     # fast races without graphics
 npx tsx tools/routes.ts peak hard            # what each side route gains
 npx tsx tools/open.ts                        # a way down is always open
-NODE_PATH=$(npm root -g) node tests/pairing.cjs     # also: controller, cosmetics, e2e, soak
+NODE_PATH=$(npm root -g) node tests/pairing.cjs     # also: controller, cosmetics, ghost, e2e, soak
 ```
-The browser checks need Playwright. `pairing`, `controller` and `e2e` start their own server on the built game; `cosmetics`, `soak` and the picture tools need `npm run dev` running.
+The browser checks need Playwright. `e2e` starts its own server and plays the built game from a subfolder, so run `npm run build` first. All others, and the picture tools, need `npm run dev` running.
 
 ## Notes
 [PROGRESS.md](PROGRESS.md) has the measurements and critique scores, [DECISIONS.md](DECISIONS.md) the choices and why, [CREDITS.md](CREDITS.md) every outside asset with its licence.

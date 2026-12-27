@@ -1,6 +1,6 @@
 // The camera behind the sled: springy, widens with speed, leans into drifts, shakes when things blow up.
 import * as THREE from 'three';
-import { SPEED } from '../tuning';
+import { CAMERA, SPEED } from '../tuning';
 import { clamp, clamp01, wrapPi } from '../sim/math';
 import type { Sled } from '../sim/sled';
 
@@ -32,11 +32,11 @@ export class ChaseCamera {
     const sp = s.speed / SPEED.base, move = s.speed > 4 ? Math.atan2(s.vx, s.vz) : sledYaw;
     // mostly look where the sled is going, a little where its nose points: drifts stay readable
     const want = move + wrapPi(sledYaw - move) * (s.driftDir ? 0.3 : s.busy ? 0 : 0.5);
-    this.yaw = this.fresh ? want : this.yaw + wrapPi(want - this.yaw) * k(s.busy ? 2.5 : 7.5);
+    this.yaw = this.fresh ? want : this.yaw + wrapPi(want - this.yaw) * k(s.busy ? 2.5 : CAMERA.follow);
     this.kick *= Math.exp(-2.2 * dt);
     const boost = clamp01(s.boostT / 0.4), wide = clamp01((sp - 0.35) / 1.15);
-    this.dist += (4.75 + wide * 0.85 + boost * 0.6 + (s.hit ? 1.6 : 0) + this.pull - this.dist) * k(this.pull > 0.5 ? 2.2 : 4);
-    this.fov += (61 + wide * 15 + boost * 7 + this.kick * 6 - this.fov) * k(6);
+    this.dist += (CAMERA.dist + wide * CAMERA.distSpeed + boost * CAMERA.distBoost + (s.hit ? 1.6 : 0) + this.pull - this.dist) * k(this.pull > 0.5 ? 2.2 : 4);
+    this.fov += (CAMERA.fov + wide * CAMERA.fovSpeed + boost * CAMERA.fovBoost + this.kick * 6 - this.fov) * k(6);
     this.slide += (s.driftDir * -0.75 - this.slide) * k(3.5);
     this.roll += ((s.busy ? 0 : s.steer * 0.022 + s.driftDir * 0.035) - this.roll) * k(5);
     const slope = s.grounded ? clamp(s.vy / Math.max(10, s.speed), -0.65, 0.35) : clamp(s.vy / Math.max(14, s.speed), -0.55, 0.25);
@@ -45,7 +45,7 @@ export class ChaseCamera {
     if (this.fresh) { this.y = pos.y; this.vy = 0; } else { const w = 17; this.vy += (w * w * (pos.y - this.y) - 2 * w * (this.vy - s.vy * 0.86)) * dt; this.y += this.vy * dt; if (Math.abs(this.y - pos.y) > 2.2) this.y = pos.y + Math.sign(this.y - pos.y) * 2.2; }
     this.dipV += (-90 * this.dip - 13 * this.dipV) * dt; this.dip += this.dipV * dt; this.dip = clamp(this.dip, -0.55, 0.3);
     const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw), rx = -fz, rz = fx;
-    const up = Math.min(2.2 + wide * 0.2 + this.pull * 0.32, ceiling), d = this.dist;
+    const up = Math.min(CAMERA.height + wide * 0.2 + this.pull * 0.32, ceiling), d = this.dist;
     let cx = pos.x - fx * d + rx * this.slide, cz = pos.z - fz * d + rz * this.slide, cy = this.y + up - this.slope * d * 0.86 + this.dip;
     const g = ground(cx, cz, cy); if (cy < g + 0.95) cy = g + 0.95;
     this.fwd.set(fx, this.slope, fz).normalize();

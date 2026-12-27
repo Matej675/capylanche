@@ -224,8 +224,10 @@ export const AVALANCHE = {
 export const RAIL = { centre: 9, leanGood: 1.07, leanBad: 0.84, jumpKeep: 1 };
 
 export const CAMERA = {
-  dist: 6.4, height: 2.75, lookAhead: 7.0, lookUp: 1.1,
-  fov: 62, fovSpeed: 15, fovBoost: 9,
-  yawLag: 7.5, posLag: 16, roll: 0.10, driftSwing: 0.17,
-  shake: 1.0,
+  dist: 4.75,              // metres behind the sled when slow
+  distSpeed: 0.85,         // extra metres at full speed
+  distBoost: 0.6,          // extra metres while boosting
+  height: 2.2,             // metres above the sled
+  fov: 61, fovSpeed: 15, fovBoost: 7,   // viewing angle in degrees, and how much speed and boosts widen it
+  follow: 7.5,             // 1/s, how fast the view turns with the sled. Lower = lazier, calmer
 };
