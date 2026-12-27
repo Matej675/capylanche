@@ -94,6 +94,8 @@ def groomer(lod):
     # sit in the snow a little: a low bow wave at the blade, crumbs at the tracks
     if hi:
         for i in range(16): k_ = r.uniform(.10, .24); g.add(mound(k_ * 2, k_ * 2, k_ * .9, 20 + i, 6, 2).move(r.uniform(-2.2, 2.2), 0, r.uniform(4.0, 4.6)))
+    # worn paint (flag 32): the shader wants the height above the ground, in 1/50 m
+    old = (g.D[:, 0] == LI['paint']) & (g.D[:, 1] == 0); g.D[old, 3] = 32; g.D[old, 2] = np.clip(g.P[old, 1] * 50, 0, 255)
     return finish(g, dist=1.3, floor=.3)
 
 if __name__ == '__main__':

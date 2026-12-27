@@ -46,7 +46,10 @@ export class Structures {
         }
         const up = (s: number, d: number): number => ceilingAt(r, s, d, a, b, look === 'cave');
         if (look === 'cave') {
-          for (let s = a + 4; s < b - 3; s += 9) { const sd = rng.sign(), hw = r.at(r.hw, s); put(rng.chance(0.5) ? 'cave_crystal_a' : 'cave_crystal_b', P(r, s, sd * (hw + 1.0), -0.15), rng.range(0, 6), rng.range(0.6, 1.25), 0); this.glows.push({ p: P(r, s, sd * hw, 1.2), r: 0.06, g: 0.62, b: 1.15 }); }
+          for (let s = a + 4; s < b - 3; s += 9) { const sd = rng.sign(), hw = r.at(r.hw, s); const d = hw + 1.0, sc = rng.range(0.6, 1.25), big = rng.chance(0.5), floor = (q: number, w: number): number => track.profile(r, q, sd * w); put(big ? 'cave_crystal_b' : 'cave_crystal_a', P(r, s, sd * d, floor(s, d) - 0.34 * sc), rng.range(0, 6), sc * 1.08, 0);
+            // broken ice frozen fast around the foot, so that they grow out of the ground
+            for (let k = 0, n = big ? 3 : 2; k < n; k++) { const q = s - 0.75 + 1.5 * k / (n - 1) + rng.range(-0.15, 0.15), w = d - (big ? 0.75 : 0.45) * sc + rng.range(-0.15, 0.2), z = rng.range(0.17, 0.30) * (big ? 1.25 : 1); put('ice_boulder', P(r, q, sd * w, floor(q, w) - 0.45 * z), rng.range(0, 6), z); }
+            this.glows.push({ p: P(r, s, sd * hw, 1.2), r: 0.06, g: 0.62, b: 1.15 }); }
           // icicles in groups, rooted in the ceiling
           for (let s = a + 6; s < b - 4; s += rng.range(4, 9)) for (let k = 1 + rng.int(3); k > 0; k--) { const hw = r.at(r.hw, s), q = s + rng.range(-1.2, 1.2), d = rng.range(-1, 1) * hw * 0.95, sc = rng.range(0.4, 0.95); put(rng.chance(0.5) ? 'icicles_a' : 'icicles_b', P(r, q, d, Math.min(up(q, d - 0.7), up(q, d), up(q, d + 0.7)) + 0.12 * sc), rng.range(0, 6), sc); }
           // a fringe of icicles hides the edge of both mouths

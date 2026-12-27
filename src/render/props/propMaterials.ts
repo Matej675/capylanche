@@ -134,6 +134,11 @@ if (!pIsSnow) {
 }
 pAo = 1.;
 vec3 pBase = pA.rgb * pTint * vPI.rgb;
+if ((pFlags & 32) != 0) {   // worn paint: grime low down and in patches, faded and scratched above, snow dust clinging to it
+  float g1 = texture(uSolidD, vec3(vPUv * .43 + .3, 2.)).a, g2 = texture(uSolidD, vec3(vPUv * 1.7, 2.)).a, low = 1. - smoothstep(.55, 1.9, vPD.z * .02);
+  float grime = smoothstep(.42, .78, g1 * .7 + low * .55) * .75; pBase = mix(pBase * mix(.82, 1.12, g2), vec3(.105, .092, .080), grime);
+  pSnow = max(pSnow, smoothstep(.60, .86, g2 * .55 + low * .62) * .72);
+}
 diffuseColor.rgb = pIsSnow ? uSnowTint * (pA.rgb / .80) * mix(pTint, sqrt(max(pTint, 0.)), .35) : mix(pBase, uSnowTint * mix(vec3(1.), pTint, .3), pSnow);
 `;
 const SOLID_NORMAL = /* glsl */`

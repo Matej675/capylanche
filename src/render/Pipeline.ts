@@ -71,9 +71,11 @@ vec3 mirror(vec2 uv, vec3 col, float m) {
   vec4 c = uProjInv * vec4(uv * 2.0 - 1.0, 0.0, 1.0); vec3 V = normalize(c.xyz / c.w); float z = eye(uv); vec3 P = V * (z / -V.z), R = reflect(V, uGround);
   // the mirror is a flat one: where the ice really bends (the walls of a half-pipe) it fades out instead of cutting wedges
   vec2 o = uTexel / uScale * 3.0; vec3 X = place(uv + vec2(o.x, 0.0)) - P, Y = place(uv + vec2(0.0, o.y)) - P; m *= smoothstep(0.94, 0.985, abs(dot(normalize(cross(X, Y)), uGround))); m *= mix(1.0 - smoothstep(9.0, 17.0, z), 1.0, uFlat); if (m < 0.02) return col;
-  float a = 0.0, b = 0.10 + 0.018 * z; bool hit = false; vec2 u = uv;
-  for (int i = 0; i < MIRROR; i++) {
-    vec3 q = P + R * b; if (q.z > -0.15) break; u = onScreen(q); if (u.x < 0.0 || u.x > 1.0 || u.y > 1.0 || u.y < 0.0) break;
+  float a = 0.0, b = 0.10 + 0.018 * z; bool hit = false; vec2 u = uv; int back = 3;
+  for (int i = 0; i < MIRROR + 2; i++) {
+    vec3 q = P + R * b; u = onScreen(q);
+    // a long step that left the picture: go half of it back, there may have been something just inside the edge
+    if (q.z > -0.15 || u.x < 0.0 || u.x > 1.0 || u.y > 1.0 || u.y < 0.0) { if (back-- == 0) break; b = (a + b) * 0.5; continue; }
     float dz = -q.z - eye(u); if (dz > 0.0 && dz < 0.7 + b * 0.55) { hit = true; break; }
     a = b; b *= 1.5;
   }

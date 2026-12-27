@@ -430,10 +430,14 @@ export class Effects {
   }
   /** The piste machine at work: snow rolling off the blade, powder behind the tiller, exhaust, the turning beacon. */
   groomer(x: number, y: number, z: number, yaw: number, work: number, dt: number): void {
-    const P = this.particles, fx = Math.sin(yaw), fz = Math.cos(yaw), v = 5.5 * work, a = this.now * 5.2, on = Math.max(0, Math.cos(a)); P.plane(x, z, y);
+    const P = this.particles, fx = Math.sin(yaw), fz = Math.cos(yaw), v = 5.5 * work, a = this.now * 5.2, on = Math.max(0, Math.cos(a)); this.planeFrom(x, y, z);
     if (work > 0.05) {
-      P.tint(1, 1, 1, 0.9, 1.3 * this.big); for (let n = this.count(34 * work, dt); n > 0; n--) { const d = rs(2.3); P.spawn(PRE.burst, x + fx * 4.1 - fz * d, y + rr(0.1, 0.6), z + fz * 4.1 + fx * d, fx * rr(1, 1.7) * v - fz * d * 0.5, rr(0.6, 2.2), fz * rr(1, 1.7) * v + fx * d * 0.5); }
-      P.tint(1, 1, 1, 0.5, 1.5 * this.big); for (let n = this.count(16 * work, dt); n > 0; n--) { const d = rs(2.3); P.spawn(PRE.powder, x - fx * 4.2 - fz * d, y + 0.25, z - fz * 4.2 + fx * d, rs(0.7), rr(0.3, 1.3), rs(0.7)); }
+      P.tint(1, 1, 1, 0.5, 0.62 * this.big); for (let n = this.count(30 * work, dt); n > 0; n--) { const d = rs(2.4), e = 0.5 + 0.5 * Math.abs(d) / 2.4; P.spawn(n % 3 ? PRE.plume : PRE.burst, x + fx * 4.3 - fz * d, y + rr(0.15, 0.5), z + fz * 4.3 + fx * d, fx * rr(0.9, 1.5) * v - fz * d * e, rr(0.3, 1.5), fz * rr(0.9, 1.5) * v + fx * d * e); }
+      P.tint(1, 1, 1, 0.5, 1.5 * this.big); for (let n = this.count(16 * work, dt); n > 0; n--) { const d = rs(2.3); P.spawn(PRE.mist, x - fx * 4.2 - fz * d, y + 0.25, z - fz * 4.2 + fx * d, rs(0.7), rr(0.3, 1.3), rs(0.7)); }
+    }
+    if (work > 0.05) {   // crumbs roll off the blade, the tracks throw snow up behind them
+      P.tint(1, 1, 1, 1, 1.5); for (let n = this.count(46 * work, dt); n > 0; n--) { const d = rs(2.3); P.spawn(PRE.lump, x + fx * 4.2 - fz * d, y + rr(0.2, 0.7), z + fz * 4.2 + fx * d, fx * rr(1.1, 2) * v - fz * d * 0.7, rr(0.8, 2.6), fz * rr(1.1, 2) * v + fx * d * 0.7); }
+      for (const k of [-1.52, 1.52]) { P.tint(1, 1, 1, 0.8, 1.2 * this.big); for (let n = this.count(26 * work, dt); n > 0; n--) P.spawn(n % 2 ? PRE.grains : PRE.spray, x - fx * 2.6 - fz * (k + rs(0.4)), y + rr(0.1, 0.8), z - fz * 2.6 + fx * (k + rs(0.4)), -fx * rr(1, 4) + rs(0.6), rr(1, 3), -fz * rr(1, 4) + rs(0.6)); }
     }
     P.tint(1.2, 1.2, 1.3, 0.5, 0.9); for (let n = this.count(20, dt); n > 0; n--) P.spawn(PRE.smokeThin, x - fx * 0.7 - fz * 0.85, y + 2.95, z - fz * 0.7 + fx * 0.85, -fx * 0.6 + rs(0.3), rr(1.6, 2.6), -fz * 0.6 + rs(0.3));
     P.tint(); const bx = x + fx * 0.35 + fz * 0.55, bz = z + fz * 0.35 - fx * 0.55; this.fireGlow(bx, y + 3.2, bz, 1.0 + 1.6 * on, 0.35 + 1.3 * on * on, 1, 0.55, 0.06);
