@@ -96,7 +96,7 @@ def main():
     sc = 1 / np.sqrt(np.maximum((gu * gu).sum(1), (gv * gv).sum(1)))[:, None]; Tm = np.stack([gu * sc, gv * sc, NI], 2)       # columns
     tn = np.linalg.solve(Tm + np.eye(3) * 1e-7, nw[..., None])[..., 0]; tn[:, 2] = np.maximum(tn[:, 2], .15); tn /= np.linalg.norm(tn, axis=1, keepdims=True); log('normals')
     rg, gl = Rg.masks(Q, NS, G, parts, ao); mk = Rg.marks(Q, NS, G, parts)
-    rg[kd == 1] = (0, .55, .55); rg[kd == 2] = 0; gl[kd > 0] = .5; mk[kd > 0] = 0
+    rg[kd == 1] = (0, .55, .30); rg[kd == 2] = 0; gl[kd > 0] = .5; mk[kd > 0] = 0
     os.makedirs(OUT, exist_ok=True)
     def save(name, arr, sz, q, lossless=False):
         im = np.zeros((size, size, 3), np.float32); im[m] = arr; im = im[ii[0], ii[1]]

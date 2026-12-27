@@ -65,7 +65,7 @@ def weights(p, G, parts):
         rest -= m
         A, K, Fo, To = [M(J[k]) for k in ('thighL', 'shinL', 'footL', 'toeL')]
         dl = G.sample(parts['leg' + sd], p)
-        m = ss(-.45, 1.0, (dt - dl) / .075) * (sg * x > 0) * ss(-.02, .10, z)
+        m = ss(-.45, 1.0, (dt - dl) / .075) * (sg * x > 0) * ss(-.02, .10, z) * (1 - hd) * ss(.60, .45, y)
         m = np.maximum(m, ss(.0, .08, dt) * (dl < .02) * (dl < da))
         m = np.minimum(m, np.maximum(rest, 0))
         u = (K - A) / np.linalg.norm(K - A); f = (Fo - K) / np.linalg.norm(Fo - K); g = (To - Fo) / np.linalg.norm(To - Fo)
@@ -197,7 +197,7 @@ def masks(p, nrm, G, parts, ao):
         dark = np.maximum(dark, m['arm' + s] * ss(-.17, .02, (p - M(J['handL'])) @ f + .02 * n1) * .9)
         f = (M(J['footL']) - M(J['shinL'])); f /= np.linalg.norm(f); g = (M(J['toeL']) - M(J['footL'])); g /= np.linalg.norm(g)
         dark = np.maximum(dark, m['leg' + s] * np.maximum(ss(-.10, .01, (p - M(J['footL'])) @ f + .02 * n1), ss(-.03, .03, (p - M(J['footL'])) @ g)) * .9)
-    e = eye_dist(h); dark = np.maximum(dark, .95 * ss(EYE_R * 1.55, EYE_R * 1.02, e))
+    e = eye_dist(h); dark = np.maximum(dark, .90 * ss(EYE_R * 1.22, EYE_R * .92, e))
     # nostrils and the bare strip around them, mouth line
     q = np.stack([ax, hy, hz], 1); no = np.linalg.norm((q - np.array([.078, .064, .455])) / np.array([.040, .030, .05]), axis=1)
     dark = np.maximum(dark, m['head'] * ss(1.25, .75, no)); 

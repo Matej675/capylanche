@@ -1,0 +1,178 @@
+// Tunnels, bridge, ski lift, rails, lake holes, the cracked ice wall and falling slabs: everything built along the side routes.
+import * as THREE from 'three';
+import { Rng, clamp, clamp01, noise2, smooth, smoothstep } from '../../sim/math';
+import type { Race } from '../../sim/race';
+import type { Route, Track } from '../../sim/track';
+import { propMaterial, type PropField, type PropItem, type PropLibrary } from '../props/PropLibrary';
+import { covered, type Terrain } from './terrain';
+import { tunnelMesh } from './meshes';
+
+const P = (r: Route, s: number, d: number, dy = 0): THREE.Vector3 => { const cx = r.at(r.x, s), cz = r.at(r.z, s), fx = r.at(r.fx, s), fz = r.at(r.fz, s); return new THREE.Vector3(cx - fz * d, r.at(r.y, s) + dy, cz + fx * d); };
+
+interface Fall { o: THREE.Object3D; delay: number; y: number; rx: number; rz: number; vy: number; base: THREE.Vector3; rot: THREE.Euler }
+export interface StructureMaterials { land: THREE.Material; cave: THREE.Material; mine: THREE.Material }
+
+/** Metres of tunnel around a point, for light and sound. */
+export interface InsideInfo { kind: 'cave' | 'mine' | null; amount: number }
+
+export class Structures {
+  readonly group = new THREE.Group();
+  readonly items: PropItem[] = [];
+  /** glowing things that may deserve a light: position + colour */
+  readonly glows: { p: THREE.Vector3; mine: boolean }[] = [];
+  private falls: Fall[] = []; private walls: THREE.Mesh[] = []; private bridgeT = -1;
+  private holes: { m: THREE.Mesh; t: number }[] = []; private slabs: { o: THREE.Object3D; x: number; y: number; z: number; r: number }[] = []; private icicles: THREE.Object3D[] = [];
+  private readonly own: THREE.BufferGeometry[] = []; private readonly ownMat: THREE.Material[] = [];
+  readonly tunnels: { r: Route; a: number; b: number; kind: 'cave' | 'mine' }[] = [];
+
+  constructor(readonly track: Track, private readonly terrain: Terrain, private readonly lib: PropLibrary, mats: StructureMaterials) {
+    const g = this.group, rng = new Rng(track.def.seed * 31 + 9); g.name = 'structures';
+    const put = (name: string, p: THREE.Vector3, yaw: number, scale = 1, tilt = 0): void => { if (lib.has(name)) this.items.push({ name, x: p.x, y: p.y, z: p.z, yaw, scale, tilt }); };
+    for (const r of track.routes) {
+      const look = r.side?.look, c = covered(r); if (!look) continue;
+      if ((look === 'cave' || look === 'mine') && c) {
+        const [a, b] = c; this.tunnels.push({ r, a, b, kind: look });
+        const m = tunnelMesh(r, a, b, look === 'cave' ? mats.cave : mats.mine, look); this.own.push(m.geometry); g.add(m);
+        for (const [s, dir] of [[a, -1], [b, 1]] as const) {
+          const yaw = r.at(r.yaw, s) + (dir < 0 ? Math.PI : 0);
+          if (look === 'mine') put('mine_entrance', P(r, s + dir * 0.5, 0, 0), yaw, 1.12);
+          else {
+            const arch = this.portal(r, s, dir, mats.land); g.add(arch);
+            for (const sd of [-1, 1]) { put('ice_spire_a', P(r, s + dir * 2, sd * (r.at(r.hw, s) + 4.2), -0.6), rng.range(0, 6), 1.15); put('ice_boulder', P(r, s + dir * 4, sd * (r.at(r.hw, s) + 2.9), -0.4), rng.range(0, 6), 0.8); put('cave_crystal_a', P(r, s + dir * 3.2, sd * (r.at(r.hw, s) + 1.9), -0.2), rng.range(0, 6), 1.1); }
+          }
+        }
+        if (look === 'cave') for (let s = a + 4; s < b - 3; s += 7) {
+          const sd = rng.sign(), hw = r.at(r.hw, s); put(rng.chance(0.5) ? 'cave_crystal_a' : 'cave_crystal_b', P(r, s, sd * (hw + 0.9), -0.15), rng.range(0, 6), rng.range(0.7, 1.5), 0); this.glows.push({ p: P(r, s, sd * hw, 1.4), mine: false });
+          put(rng.chance(0.5) ? 'icicles_a' : 'icicles_b', P(r, s + 3, rng.range(-1, 1) * hw * 0.8, 5.6), rng.range(0, 6), rng.range(0.6, 1.0));
+        } else {
+          for (let s = a + 5; s < b - 2; s += 8) { put('mine_frame', P(r, s, 0, 0), r.at(r.yaw, s), Math.max(1, (r.at(r.hw, s) * 2 + 0.6) / 7)); }
+          for (let s = a + 9, k = 0; s < b - 3; s += 16, k++) { const p = P(r, s, k % 2 ? 1.6 : -1.6, 5.2); put('mine_lamp', p, 0, 1); this.glows.push({ p: p.clone().setY(p.y - 0.9), mine: true }); }
+          for (let s = a + 12; s < b; s += 31) { const sd = rng.sign(); put(rng.chance(0.5) ? 'barrel' : 'crate_wood', P(r, s, sd * (r.at(r.hw, s) + 0.1), 0), rng.range(0, 6), 0.9); }
+        }
+      }
+      if (r.side?.rail) {
+        const [a, b] = r.side.rail, gap = r.gaps.find(q => q.kind === 'mine');
+        for (let s = a + 1; s < b; s += 2.94) { if (gap && s > gap.s0 - 1.5 && s < gap.s1 + 1.5) continue; const p = P(r, s, 0), ramp = r.ramps.find(q => s > q.s0 && s < q.s1); let dy = 0.02, tilt = -Math.atan(r.at(r.grade, s)); if (ramp) { const t = (s - ramp.s0) / (ramp.s1 - ramp.s0); dy += ramp.height * (0.35 * t + 0.65 * t * t); tilt -= Math.atan(ramp.height * (0.35 + 1.3 * t) / (ramp.s1 - ramp.s0)); } p.y += dy; put('rail_segment', p, r.at(r.yaw, s), 1, tilt); }
+        put('minecart', P(r, a - 8, r.at(r.hw, a) * 0.95, 0), r.at(r.yaw, a) + 0.5, 1);
+      }
+      if (look === 'bridge' && c) {
+        const gap = r.gaps[0], place = (s: number, falls: number): void => {
+          const p = P(r, s, 0, 0.03), yaw = r.at(r.yaw, s), tilt = -Math.atan(r.at(r.grade, s)); const rp = r.ramps[0]; let t2 = tilt; if (rp && s > rp.s0 && s < rp.s1) { const t = (s - rp.s0) / (rp.s1 - rp.s0); p.y += rp.height * (0.35 * t + 0.65 * t * t); t2 -= Math.atan(rp.height * (0.35 + 1.3 * t) / (rp.s1 - rp.s0)); }
+          if (falls < 0) { put('bridge_plank_section', p, yaw, 1, t2); return; }
+          if (!lib.has('bridge_plank_section')) return; const o = lib.make('bridge_plank_section', 1); o.position.copy(p); o.rotation.set(t2, yaw, 0, 'YXZ'); g.add(o); this.falls.push({ o, delay: falls, y: p.y, rx: rng.range(-1, 1), rz: rng.range(-1, 1), vy: 0, base: p, rot: o.rotation.clone() });
+        };
+        for (let s = c[0] - 1.5; s < gap.s0 - 1.4; s += 3) place(s, s > gap.s0 - 17 ? (gap.s0 - s) * 0.02 : -1);
+        for (let s = gap.s1 + 1.6; s < c[1] + 2; s += 3) place(s, s < gap.s1 + 13 ? (s - gap.s1) * 0.02 : -1);
+        put('bridge_broken_end', P(r, gap.s1 + 0.6, 0, 0.03), r.at(r.yaw, gap.s1) + Math.PI, 1);
+        // posts under the deck so that it does not float
+        for (let s = c[0] + 6; s < c[1]; s += 12) if (s < gap.s0 - 18 || s > gap.s1 + 14) for (const sd of [-3.2, 3.2]) { const p = P(r, s, sd), y = terrain.height(p.x, p.z), h = p.y - y; if (h > 1) this.posts.push({ x: p.x, y: y - 1, z: p.z, h: h + 0.6 }); }
+      }
+      if (look === 'cable') this.lift(r, rng, put);
+      if (look === 'icewall') for (const s of [r.sepS * 0.8, r.joinS + (r.length - r.joinS) * 0.25]) { const w = this.iceWall(r, s, mats.land); this.walls.push(w); g.add(w); }
+      if (look === 'lake') for (const q of r.gaps) { const m = this.lakeHole(r, (q.s0 + q.s1) / 2, ((q.d0 ?? -3) + (q.d1 ?? 3)) / 2, (q.s1 - q.s0) / 2 + 1, ((q.d1 ?? 3) - (q.d0 ?? -3)) / 2 + 0.8); m.visible = false; g.add(m); this.holes.push({ m, t: -1 }); }
+    }
+    if (this.posts.length) {
+      const geo = new THREE.CylinderGeometry(0.2, 0.26, 1, 9, 1); geo.translate(0, 0.5, 0); this.own.push(geo); const mat = new THREE.MeshStandardMaterial({ color: 0x4a3322, roughness: 0.92 }); this.ownMat.push(mat);
+      const im = new THREE.InstancedMesh(geo, mat, this.posts.length), M = new THREE.Matrix4(); this.posts.forEach((q, i) => im.setMatrixAt(i, M.makeScale(1, q.h, 1).setPosition(q.x, q.y, q.z))); im.castShadow = true; im.computeBoundingSphere(); g.add(im);
+    }
+    // falling slabs and icicles of the event list
+    for (const e of track.def.events) {
+      const r = track.route(e.route), p = P(r, e.s, e.d ?? 0), y = track.ground(r, p.x, p.z, { s: e.s, d: e.d ?? 0 }); if (y !== -Infinity) p.y = y;
+      if (e.kind === 'slab') { const o = this.slab(e.r ?? 3, mats.land, e.s); o.position.copy(p); o.visible = false; g.add(o); this.slabs.push({ o, x: p.x, y: p.y, z: p.z, r: e.r ?? 3 }); }
+      if (e.kind === 'icicles') { const o = lib.has('icicles_b') ? lib.make('icicles_b', 1) : new THREE.Group(); o.position.set(p.x, p.y + 5.4, p.z); o.scale.setScalar(0.95); g.add(o); this.icicles.push(o); }
+    }
+  }
+  private readonly posts: { x: number; y: number; z: number; h: number }[] = [];
+  private geo(pos: number[], w: number[] | null, idx: number[]): THREE.BufferGeometry { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); if (w) g.setAttribute('aW', new THREE.Float32BufferAttribute(w, 4)); g.setIndex(idx); g.computeVertexNormals(); g.computeBoundingSphere(); this.own.push(g); return g; }
+
+  /** Thick icy rim around a cave mouth. */
+  private portal(r: Route, s: number, dir: number, mat: THREE.Material): THREE.Mesh {
+    const N = 26, M = 7, pos: number[] = [], w: number[] = [], idx: number[] = [], hw = r.at(r.hw, s), o = P(r, s, 0), fx = r.at(r.fx, s) * dir, fz = r.at(r.fz, s) * dir, rx = -r.at(r.fz, s), rz = r.at(r.fx, s);
+    for (let i = 0; i <= N; i++) for (let j = 0; j <= M; j++) {
+      const t = i / N * Math.PI, c = -Math.sign(Math.cos(t)) * Math.pow(Math.abs(Math.cos(t)), 0.72), sn = Math.pow(Math.sin(t), 0.8), k = j / M;
+      const grow = 1.0 + k * (4.6 + noise2(i * 0.5, s, 3) * 1.6), W = hw + 0.7 + grow, H = 5.7 + grow * 1.05, out = Math.sin(Math.min(1, k * 1.25) * Math.PI) * 2.1 + 0.4 - k * 2.4 + noise2(i * 0.6 + s, j * 0.7, 4) * 0.5;
+      const d = c * W, h = sn * H - 0.8; pos.push(o.x + rx * d + fx * out, o.y + h, o.z + rz * d + fz * out); w.push(0.92 * (1 - k * 0.5), 0, 0.3, 0);
+    }
+    const n = M + 1; for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) { const q = i * n + j; if (dir < 0) idx.push(q, q + 1, q + n, q + 1, q + n + 1, q + n); else idx.push(q, q + n, q + 1, q + 1, q + n, q + n + 1); }
+    let g = this.geo(pos, w, idx); const N2 = g.getAttribute('normal'); let f = 0; for (let i = 0; i < N2.count; i++) f += N2.getX(i) * fx + N2.getZ(i) * fz; if (f < 0) { for (let i = 0; i < idx.length; i += 3) { const q = idx[i + 1]; idx[i + 1] = idx[i + 2]; idx[i + 2] = q; } g = this.geo(pos, w, idx); }
+    const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; m.name = 'portal'; return m;
+  }
+
+  private lift(r: Route, rng: Rng, put: (n: string, p: THREE.Vector3, yaw: number, scale?: number, tilt?: number) => void): void {
+    // ropes: the one you grind and the one coming back
+    const at = (s: number, side: number): THREE.Vector3 => { const t = clamp(s, 0, r.length), over = s - t, p = P(r, t, side, 0.0); if (over) { p.x += r.at(r.fx, t) * over; p.z += r.at(r.fz, t) * over; p.y += over * (over < 0 ? 0.02 : -0.04); } p.y += side ? 0.35 : -0.06; return p; };
+    const mat = new THREE.MeshStandardMaterial({ color: 0x3c4148, roughness: 0.38, metalness: 0.85 }); this.ownMat.push(mat);
+    for (const [side, rad] of [[0, 0.085], [4.8, 0.06]] as const) { const pts: THREE.Vector3[] = []; for (let s = -46; s <= r.length + 52; s += 6) pts.push(at(s, side)); const g = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), pts.length * 2, rad, 6); this.own.push(g); const m = new THREE.Mesh(g, mat); m.castShadow = true; m.matrixAutoUpdate = false; this.group.add(m); }
+    const tower = this.lib.has('lift_tower') ? this.lib.extra('lift_tower').cable as number[][] : null, H = tower ? tower[0][1] : 11;
+    for (let s = 40; s < r.length - 20; s += 58) { const p = P(r, s, 2.4), y = r.at(r.y, s) - H - 0.15, gy = this.terrain.height(p.x, p.z); p.y = y; put('lift_tower', p, r.at(r.yaw, s), 1); if (gy < y - 0.4) this.posts.push({ x: p.x, y: gy - 1, z: p.z, h: y - gy + 1.4 }); }
+    for (let s = 14, k = 0; s < r.length; s += 23, k++) put('lift_chair', at(s, 4.8), r.at(r.yaw, s) + Math.PI, 1);
+    for (const [s, dir] of [[-50, 1], [r.length + 54, -1]] as const) { const p = at(s, 2.4); const gy = this.terrain.height(p.x, p.z); p.y = Math.min(p.y - 4.6, gy + 6); if (gy < p.y - 0.3) p.y = gy - 0.1; put('lift_station', p, r.at(r.yaw, s < 0 ? 0 : r.length) + (dir > 0 ? 0 : Math.PI), 1); }
+    void rng;
+  }
+
+  private iceWall(r: Route, s: number, mat: THREE.Material): THREE.Mesh {
+    const o = P(r, s, 0), W = r.at(r.hw, s) + 6, H = 10, A = 26, B = 14, pos: number[] = [], w: number[] = [], idx: number[] = [], fx = r.at(r.fx, s), fz = r.at(r.fz, s), rx = -fz, rz = fx;
+    const face = (dir: number): void => { const b = pos.length / 3; for (let j = 0; j <= B; j++) for (let i = 0; i <= A; i++) { const u = i / A * 2 - 1, v = j / B, top = H * (1 - 0.35 * u * u) * (0.88 + 0.12 * noise2(i * 0.35, 1, 3)), d = u * W, h = v * top - 1.4, th = (1.9 * (1 - v * v * 0.8) + noise2(i * 0.42, j * 0.5 + dir * 9, 12) * 0.9 + noise2(i * 1.1, j * 1.2 + dir * 5, 13) * 0.3) * Math.sqrt(Math.max(0.02, 1 - Math.pow(Math.abs(u), 6))) * (v > 0.98 ? 0.1 : 1); pos.push(o.x + rx * d + fx * th * dir, o.y + h, o.z + rz * d + fz * th * dir); w.push(1, 0, v > 0.92 ? 0.8 : 0, 0); }
+      const n = A + 1; for (let j = 0; j < B; j++) for (let i = 0; i < A; i++) { const q = b + j * n + i; if (dir < 0) idx.push(q, q + n, q + 1, q + 1, q + n, q + n + 1); else idx.push(q, q + 1, q + n, q + 1, q + n + 1, q + n); } };
+    face(-1); face(1);
+    const g = this.geo(pos, w, idx), N = g.getAttribute('normal') as THREE.BufferAttribute, half = N.count / 2; let f = 0; for (let i = 0; i < half; i++) f += N.getX(i) * fx + N.getZ(i) * fz;
+    if (f > 0) { for (let i = 0; i < idx.length; i += 3) { const q = idx[i + 1]; idx[i + 1] = idx[i + 2]; idx[i + 2] = q; } g.setIndex(idx); g.computeVertexNormals(); }
+    const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; m.name = 'icewall'; return m;
+  }
+
+  /** Dark water with a broken white rim and drifting floes. */
+  private lakeHole(r: Route, s: number, d: number, rs: number, rd: number): THREE.Mesh {
+    const o = P(r, s, d, 0.05), fx = r.at(r.fx, s), fz = r.at(r.fz, s), pos: number[] = [0, 0, 0], col: number[] = [0.004, 0.03, 0.05], idx: number[] = [], N = 40, RI = 5;
+    for (let j = 1; j <= RI; j++) for (let i = 0; i < N; i++) { const a = i / N * Math.PI * 2, jag = j >= RI - 1 ? 1 + 0.16 * noise2(Math.cos(a) * 2.2 + s, Math.sin(a) * 2.2, 5) + 0.08 * noise2(Math.cos(a) * 6, Math.sin(a) * 6 + s, 6) : 1, k = [0, 0.4, 0.75, 0.9, 1.0, 1.13][j] * jag, u = Math.sin(a) * rs * k, v = Math.cos(a) * rd * k; pos.push(fx * u - fz * v, j === 4 ? 0.05 : j === 5 ? 0.0 : -0.01, fz * u + fx * v); const q = j < 3 ? [0.004, 0.035, 0.06] : j === 3 ? [0.02, 0.12, 0.18] : [0.8, 0.9, 0.95]; col.push(q[0], q[1], q[2]); }
+    for (let i = 0; i < N; i++) { idx.push(0, 1 + i, 1 + (i + 1) % N); for (let j = 0; j < RI - 1; j++) { const a = 1 + j * N + i, b = 1 + j * N + (i + 1) % N; idx.push(a, a + N, b, b, a + N, b + N); } }
+    const g = this.geo(pos, null, idx); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); const N2 = g.getAttribute('normal') as THREE.BufferAttribute; if (N2.getY(0) < 0) { for (let i = 0; i < idx.length; i += 3) { const q = idx[i + 1]; idx[i + 1] = idx[i + 2]; idx[i + 2] = q; } g.setIndex(idx); g.computeVertexNormals(); }
+    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.12, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); this.ownMat.push(mat);
+    const m = new THREE.Mesh(g, mat); m.position.copy(o); m.receiveShadow = true; m.name = 'hole'; return m;
+  }
+
+  /** A heap of broken snow blocks. */
+  private slab(r: number, mat: THREE.Material, seed: number): THREE.Object3D {
+    const g = new THREE.Group(), A = 28, B = 9, pos: number[] = [], w: number[] = [], idx: number[] = [];
+    for (let j = 0; j <= B; j++) for (let i = 0; i <= A; i++) { const a = i / A * Math.PI * 2, k = j / B, rr = r * 1.15 * k * (1 + 0.22 * noise2(Math.cos(a) * 1.7 + seed, Math.sin(a) * 1.7, 4)), h = 2.5 * Math.pow(1 - k * k, 0.8) * (0.8 + 0.5 * noise2(Math.cos(a) * k * 2.6 + seed, Math.sin(a) * k * 2.6, 5)) + 0.35 * noise2(Math.cos(a) * k * 7, Math.sin(a) * k * 7 + seed, 6) * (1 - k); pos.push(Math.cos(a) * rr, Math.max(-0.3, h) - 0.25, Math.sin(a) * rr); w.push(0, 0, 0.8, 0); }
+    const n = A + 1; for (let j = 0; j < B; j++) for (let i = 0; i < A; i++) { const q = j * n + i; idx.push(q, q + 1, q + n, q + 1, q + n + 1, q + n); }
+    const geo = this.geo(pos, w, idx), N = geo.getAttribute('normal') as THREE.BufferAttribute; if (N.getY(n * 4) < 0) { for (let i = 0; i < idx.length; i += 3) { const q = idx[i + 1]; idx[i + 1] = idx[i + 2]; idx[i + 2] = q; } geo.setIndex(idx); geo.computeVertexNormals(); }
+    const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; g.add(m);
+    if (this.lib.has('ice_boulder')) for (let i = 0; i < 5; i++) { const q = this.lib.make('ice_boulder', 1), a = i * 1.26 + seed, k = this.lib.bounds('ice_boulder').radius; q.position.set(Math.cos(a) * r * 0.6, i === 0 ? 1.2 : 0.1, Math.sin(a) * r * 0.6); q.scale.setScalar(r * (0.2 + 0.09 * (i % 3)) / k); q.rotation.set(a, a * 2, 0); g.add(q); }
+    return g;
+  }
+
+  /** Cells of the land mesh that would block a tunnel mouth. */
+  readonly holeAt = (x: number, z: number): boolean => {
+    for (const t of this.tunnels) for (const [s0, dir] of [[t.a, 1], [t.b, -1]] as const) {
+      const r = t.r, cx = r.at(r.x, s0), cz = r.at(r.z, s0), fx = r.at(r.fx, s0) * dir, fz = r.at(r.fz, s0) * dir, dx = x - cx, dz = z - cz, s = dx * fx + dz * fz, d = -dx * fz + dz * fx;
+      if (s > -5.5 && s < 7.5 && Math.abs(d) < r.at(r.hw, s0) + 3.6) return true;
+    }
+    return false;
+  };
+
+  inside(r: Route, s: number, out: InsideInfo): InsideInfo {
+    out.kind = null; out.amount = 0;
+    for (const t of this.tunnels) if (t.r === r) { const k = smoothstep(-4, 12, Math.min(s - t.a, t.b - s)); if (k > 0) { out.kind = t.kind; out.amount = k; } }
+    return out;
+  }
+
+  /** Mirrors the state of the simulation. */
+  update(dt: number, time: number, race: Race | null): void {
+    if (!race) return; const m = race.mountain;
+    for (const w of this.walls) w.visible = !m.wallOpen;
+    if (m.bridgeDown && this.bridgeT < 0) this.bridgeT = 0;
+    if (this.bridgeT >= 0) { this.bridgeT += dt; for (const f of this.falls) if (this.bridgeT > f.delay && f.o.visible) { f.vy -= 16 * dt; f.o.position.y += f.vy * dt; f.o.rotation.x += f.rx * dt; f.o.rotation.z += f.rz * dt; if (f.o.position.y < f.y - 34) f.o.visible = false; } }
+    if (m.lakeBroken) for (const h of this.holes) { if (h.t < 0) { h.t = 0; h.m.visible = true; } h.t = Math.min(1, h.t + dt * 2.2); h.m.scale.set(smooth(h.t), 1, smooth(h.t)); h.m.position.y += Math.sin(time * 2) * 0.0002; }
+    for (let i = 0; i < this.slabs.length && i < m.slabs.length; i++) {
+      const s = this.slabs[i], q = m.slabs[i]; s.o.visible = q.state !== 'wait';
+      if (q.state === 'falling') { const t = clamp01(q.t / 1.25); s.o.position.set(s.x, s.y + 30 * (1 - t * t), s.z); s.o.rotation.set((1 - t) * 1.2, 0, (1 - t) * 0.8); } else if (q.state === 'down') { s.o.position.set(s.x, s.y, s.z); s.o.rotation.set(0, 0, 0); }
+    }
+    for (let i = 0; i < this.icicles.length && i < m.icicles.length; i++) {
+      const o = this.icicles[i], q = m.icicles[i], y = q.y + 5.4; o.visible = q.state !== 'broken' || q.t > 5;
+      o.position.set(q.x + (q.state === 'shake' ? Math.sin(time * 70) * 0.05 : 0), q.state === 'fall' ? y - 5.4 * Math.pow(q.t / 0.42, 2) : q.state === 'broken' && q.t > 5 ? y + (7 - q.t) * 0.7 : y, q.z);
+    }
+  }
+  reset(): void { this.bridgeT = -1; for (const f of this.falls) { f.o.visible = true; f.vy = 0; f.o.position.copy(f.base); f.o.rotation.copy(f.rot); } for (const h of this.holes) { h.t = -1; h.m.visible = false; } for (const s of this.slabs) s.o.visible = false; for (const w of this.walls) w.visible = true; }
+  dispose(): void { for (const g of this.own) g.dispose(); for (const m of this.ownMat) m.dispose(); this.group.clear(); }
+}
+void propMaterial; export type { PropField };

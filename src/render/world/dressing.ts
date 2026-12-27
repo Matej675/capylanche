@@ -11,10 +11,10 @@ const ROCKS: Mix = [['rock_a', 1], ['rock_b', 1], ['rock_c', 0.7], ['rock_d', 0.
 /** trees/rocks = share of 5.5 m cells that get one, edge = metres outside the road where they start */
 const ZONES: Record<string, Zone> = {
   summit: { trees: 0.012, mix: [['pine_dead', 1], ['pine_small', 1]], edge: 9, rocks: 0.035, rockMix: ROCKS },
-  forest: { trees: 0.50, mix: PINES, edge: 2.6, rocks: 0.02, rockMix: ROCKS },
+  forest: { trees: 0.86, mix: PINES, edge: 2.6, rocks: 0.02, rockMix: ROCKS },
   glacier: { trees: 0.03, mix: PINES, edge: 26, rocks: 0.018, rockMix: ROCKS, extra: [['ice_spire_a', 1], ['ice_spire_b', 1], ['ice_boulder', 1.2]], extras: 0.055 },
-  lake: { trees: 0.24, mix: PINES, edge: 5, rocks: 0.02, rockMix: ROCKS },
-  split: { trees: 0.22, mix: PINES, edge: 11, rocks: 0.05, rockMix: ROCKS },
+  lake: { trees: 0.42, mix: PINES, edge: 5, rocks: 0.02, rockMix: ROCKS },
+  split: { trees: 0.42, mix: PINES, edge: 11, rocks: 0.05, rockMix: ROCKS },
   waterfall: { trees: 0.10, mix: PINES, edge: 14, rocks: 0.03, rockMix: ROCKS, extra: [['ice_spire_a', 1], ['ice_spire_b', 1], ['ice_boulder', 1]], extras: 0.045 },
   avalanche: { trees: 0.055, mix: [['pine_dead', 1], ['pine_small', 0.8], ['pine_b', 0.8]], edge: 7, rocks: 0.05, rockMix: ROCKS },
   village: { trees: 0.17, mix: PINES, edge: 24, rocks: 0.008, rockMix: ROCKS },
@@ -63,7 +63,7 @@ export function dress(track: Track, terrain: Terrain, lib: PropLibrary, density:
     for (let s = v0 + 40; s < track.finish - 30; s += 47) for (const side of [-1, 1]) beside(rng.next() < 0.5 ? 'hay_bale' : 'barrel', s, side * (m.at(m.hw, s) + 2.2), rng.range(0, 6));
   }
   // --- start and finish gates
-  for (const [n, s] of [['banner_arch_start', track.start + 3], ['banner_arch_finish', track.finish]] as const) { const p = P(m, s, 0); if (lib.has(n)) put(n, p.x, m.at(m.y, s) - 0.1, p.z, m.at(m.yaw, s) + Math.PI, clamp(m.at(m.hw, s) * 2.35 / 24, 0.85, 1.35)); }
+  for (const [n, s] of [['banner_arch_start', track.start + 3], ['banner_arch_finish', track.finish]] as const) { const p = P(m, s, 0); if (lib.has(n)) put(n, p.x, m.at(m.y, s) - 0.1, p.z, m.at(m.yaw, s) + Math.PI, clamp((m.at(m.hw, s) * 2 + 3) / 21, 0.9, 1.6)); }
   for (const [s0, s1, step] of [[2, track.start + 40, 9], [track.finish - 60, track.finish + 60, 11]] as const) for (let s = s0; s < s1; s += step) for (const side of [-1, 1]) beside('flag_a', s, side * (m.at(m.hw, s) + 2.6), rng.range(-0.4, 0.4), rng.range(0.9, 1.15));
   // --- finish: hot spring for the crowd, stands
   { const s = track.finish + 34, p = P(m, s, m.at(m.hw, s) + 15); put('hot_spring_pool', p.x, m.at(m.y, s) - 0.1, p.z, m.at(m.yaw, s) + Math.PI / 2, 1.15); keep.push({ x: p.x, z: p.z, r: 16 }); for (const k of [-26, 8, 26]) beside('grandstand', s + k, -(m.at(m.hw, s) + 6.5), Math.PI / 2, 1, 0.1); }
@@ -111,7 +111,7 @@ export function dress(track: Track, terrain: Terrain, lib: PropLibrary, density:
     const p = P(m, s, side * (m.hw[i] + 0.75)); poles.push({ ...p, y: terrain.height(p.x, p.z), right: side > 0 });
   }
   // --- woods and rocks everywhere else
-  const CELL = 5.5, done = new Set<number>(), R = 170;
+  const CELL = 5.2, done = new Set<number>(), R = 170;
   for (let i = 0; i < m.n; i += 2) {
     const zone = ZONES[track.sectionAt(i * STEP).id] ?? ZONES.valley; void zone;
     for (let d = -R; d <= R; d += CELL * 0.9) {

@@ -25,7 +25,11 @@ const LAND: Record<string, [Side, Side]> = {
 };
 
 const SEG = 48;                    // samples per piece
-interface Piece { r: Route; i0: number; i1: number; x0: number; x1: number; z0: number; z1: number }
+interface Piece { r: Route; i0: number; i1: number; x0: number; x1: number; z0: number; z1: number; kind: 0 | 1 | 2 }   // 0 road, 1 tunnel, 2 gorge
+/** Part of a side route that is not an open road: tunnel, bridge deck or cable. */
+export function covered(r: Route): [number, number] | null {
+  switch (r.side?.look) { case 'cave': case 'mine': return [r.sepS + (r.side.look === 'mine' ? 26 : 18), r.joinS - 22]; case 'bridge': return [118, 262]; case 'cable': return [0, r.length]; default: return null; }
+}
 
 export interface Near { route: Route; s: number; d: number; out: number }
 
@@ -39,9 +43,11 @@ export class Terrain {
   constructor(readonly track: Track, readonly seed: number) {
     let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
     for (const r of track.routes) {
-      if (!this.open(r)) continue;
-      for (let i = 0; i < r.n - 1; i += SEG) {
-        const p: Piece = { r, i0: i, i1: Math.min(r.n - 1, i + SEG), x0: 1e9, x1: -1e9, z0: 1e9, z1: -1e9 };
+      const c = covered(r), parts: [number, number, 0 | 1 | 2][] = [];
+      if (!c) parts.push([0, r.n - 1, 0]);
+      else if (r.side!.look !== 'cable') { const a = Math.round(c[0] / STEP), b = Math.round(c[1] / STEP); parts.push([0, a, 0], [a, b, r.side!.look === 'bridge' ? 2 : 1], [b, r.n - 1, 0]); }
+      for (const [pa, pb, kind] of parts) for (let i = pa; i < pb; i += SEG) {
+        const p: Piece = { r, i0: i, i1: Math.min(pb, i + SEG), x0: 1e9, x1: -1e9, z0: 1e9, z1: -1e9, kind };
         for (let j = p.i0; j <= p.i1; j++) { p.x0 = Math.min(p.x0, r.x[j]); p.x1 = Math.max(p.x1, r.x[j]); p.z0 = Math.min(p.z0, r.z[j]); p.z1 = Math.max(p.z1, r.z[j]); }
         const k = this.pieces.push(p) - 1, R = REACH;
         for (let gx = Math.floor((p.x0 - R) / CELL); gx <= Math.floor((p.x1 + R) / CELL); gx++) for (let gz = Math.floor((p.z0 - R) / CELL); gz <= Math.floor((p.z1 + R) / CELL); gz++) { const key = gx * 4096 + gz + 2048; const l = this.grid.get(key); if (l) l.push(k); else this.grid.set(key, [k]); }
@@ -87,7 +93,7 @@ export class Terrain {
   height(x: number, z: number): number {
     const list = this.grid.get(Math.floor(x / CELL) * 4096 + Math.floor(z / CELL) + 2048);
     const near = this.near; near.out = 1e9;
-    let sum = 0, wsum = 0, base = 0, bw = 0;
+    let sum = 0, wsum = 0, base = 0, bw = 0, roof = -1e9, roofK = 0, pit = 0, pitK = 0, mainOut = 1e9;
     if (list) for (let q = 0; q < list.length; q++) {
       const p = this.pieces[list[q]], r = p.r;
       const ex = x < p.x0 ? p.x0 - x : x > p.x1 ? x - p.x1 : 0, ez = z < p.z0 ? p.z0 - z : z > p.z1 ? z - p.z1 : 0;
@@ -100,6 +106,13 @@ export class Terrain {
       const dist = Math.sqrt(best), dd = Math.abs(along) < STEP * 0.99 ? Math.abs(lat) : Math.sqrt(Math.max(lat * lat, best));
       const hw = r.hw[bi], out = dd - hw, right = lat > 0;
       const y0 = r.at(r.y, s);
+      if (p.kind) {
+        const [ca, cb] = covered(r)!, end = Math.min(s - ca, cb - s);
+        if (p.kind === 1) { const k = smoothstep(0, 4, end) * (1 - smoothstep(hw + 5, hw + 26, dd)); if (k > roofK) { roofK = k; roof = y0 + 9.5 + noise2(x * 0.08, z * 0.08, 7) * 1.4; } }
+        else { const k = smoothstep(-2, 9, end) * (1 - smoothstep(26, 74, dd)); if (k > pitK) { pitK = k; pit = y0 - 27 + noise2(x * 0.05, z * 0.05, 8) * 5 + dd * 0.12; } }
+        continue;
+      }
+      if (r === this.track.main && out < mainOut) mainOut = out;
       let h = y0 + this.track.profile(r, s, clamp(right ? dd : -dd, -hw - 5.5, hw + 5.5));
       if (out > 0) h += this.land(r, s, right, out, x, z);
       const u = Math.max(0, out) / 1.1, f = 1 / (1 + u * u), w = f * f;
@@ -108,9 +121,14 @@ export class Terrain {
       if (out < near.out) { near.out = out; near.route = r; near.s = s; near.d = right ? dd : -dd; }
       void dist;
     }
-    if (wsum === 0) return this.wild(x, z, -40, 1e3);
+    if (wsum === 0) return this.wild(x, z, bw ? base / bw : -40, 1e3);
     let h = sum / wsum;
     const o = near.out;
+    if (roofK > 0 && h < roof) h = lerp(h, roof, roofK * smoothstep(1, 7, mainOut));
+    if (pitK > 0) h = lerp(h, pit, pitK * smoothstep(5, 24, mainOut));
+    // canyons across the road
+    if (near.route === this.track.main) for (const g of this.track.main.gaps) if (g.kind === 'canyon' && near.s > g.s0 - 1 && near.s < g.s1 + 1) h -= 46 * smoothstep(g.s0 - 1, g.s0 + 6, near.s) * (1 - smoothstep(g.s1 - 6, g.s1 + 1, near.s)) * (1 - smoothstep(60, 150, Math.abs(near.d)));
+    if (o > 14) h += (ridged(x * 0.019, z * 0.019, 4, this.seed + 71) - 0.42) * 17 * smoothstep(14, 75, o) * (1 - roofK);
     if (o > 40) { const t = smoothstep(40, 170, o); h = lerp(h, this.wild(x, z, base / bw, o), t); }
     return h;
   }

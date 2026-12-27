@@ -18,6 +18,7 @@ J = {k: np.array(v, float) for k, v in J.items()}
 EYE = np.array([.1520, .112, .128])            # head space
 EYE_R = .0345
 EYE_DIR = np.array([.86, .10, .50]); EYE_DIR = EYE_DIR / np.linalg.norm(EYE_DIR)
+EYE = EYE - EYE_DIR * .0205                     # sunk so that only the front of the ball shows
 EAR = np.array([.136, .180, -.090])            # base of the ear, head space
 EAR_UP = np.array([.42, .89, -.18]); EAR_UP /= np.linalg.norm(EAR_UP)
 EAR_OUT = np.array([.72, -.10, .68]); EAR_OUT -= EAR_UP * EAR_OUT.dot(EAR_UP); EAR_OUT /= np.linalg.norm(EAR_OUT)
@@ -84,9 +85,9 @@ PROFILE = np.array([
     [.040, .213, -.212, .196, .17, 2.5],
     [.130, .201, -.198, .175, .12, 2.6],
     [.220, .183, -.184, .150, .06, 2.8],
-    [.310, .163, -.174, .134, .02, 3.0],
-    [.400, .142, -.168, .128, .00, 3.2],
-    [.480, .120, -.162, .126, .00, 3.3],
+    [.310, .163, -.174, .134, .02, 2.75],
+    [.400, .142, -.168, .129, .00, 2.8],
+    [.480, .122, -.162, .128, .00, 2.8],
 ])
 Z_FRONT, Z_BACK = .468, -.235
 
@@ -99,8 +100,8 @@ def head_loft(p):
     top, bot, w, tap, n = f(1), f(2), f(3), f(4), f(5)
     # blunt front: the section shrinks quickly over the last centimetres; the lip slopes back a little
     zf = Z_FRONT - .040 * np.clip((.02 - y) / .19, 0, 1.3)**1.5 - .030 * np.clip((y - .04) / .09, 0, 1.3)**2
-    e = np.clip((z - (zf - .100)) / .100, 0, 1.6)
-    fr = np.maximum(1 - e**2.4, 0)**(1 / 2.4)
+    e = np.clip((z - (zf - .125)) / .125, 0, 1.6)
+    fr = np.maximum(1 - e**2.15, 0)**(1 / 2.15)
     e2 = np.clip(((Z_BACK + .16) - z) / .16, 0, 1.6)
     bk = np.maximum(1 - e2**2.0, 0)**(1 / 2.0)
     s = np.maximum(fr * bk, .05)
@@ -126,14 +127,14 @@ def head_sdf(p):
     # zygomatic ridge under the eye
     d = smin(d, ell(q, (.138, .048, .125), (.034, .030, .085), frame((-.30, -.12, 1))), .05)
     # two big upper-lip pads, flat in front
-    d = smin(d, ell(q, (.058, -.066, .392), (.068, .092, .060)), .035)
+    d = smin(d, ell(q, (.058, -.066, .392), (.068, .092, .060)), .055)
     # nostril wings
     d = smin(d, ell(q, (.074, .062, .416), (.044, .046, .044)), .032)
     # lower jaw, set back
     d = smin(d, ell(q, (.0, -.152, .305), (.088, .052, .095)), .035)
     # eye socket, shallow and almond shaped
     R = frame(EYE_DIR)
-    d = smax(d, -ell(q, EYE + EYE_DIR * .030, (.043, .026, .040), R), .016)
+    d = smax(d, -ell(q, EYE + EYE_DIR * .030, (.0365, .0205, .026), R), .011)
     # philtrum: from between the nostrils down to the mouth
     d = smax(d, -cap(q, (0, .060, .484), (0, -.030, .482), .010, .013), .018)
     d = smax(d, -cap(q, (0, -.030, .480), (0, -.185, .440), .013, .015), .024)
@@ -287,7 +288,7 @@ def build(h=.004):
     armL = G.eval(arm_sdf, (.03, .30, -.20), (.52, .92, .70))
     legL = G.eval(leg_sdf, (-.06, -.07, -.22), (.54, .46, .92))
     armR, legR = armL[::-1], legL[::-1]
-    d = smin(torso, head, .090)
+    d = smin(torso, head, .120)
     for a in (armL, armR):
         d = smin(d, a, .055)
     for l in (legL, legR):

@@ -52,7 +52,7 @@ class Part:
 class Fit:
     def __init__(self, cache):
         vox, d, parts = pickle.load(open(os.path.join(cache, 'field.pkl'), 'rb')); self.G = S.Grid(vox); self.parts = parts
-        self.f = S.smin(parts['torso'], parts['head'], .09)                    # head and neck without ears and limbs
+        f = S.smin(parts['torso'], parts['head'], .12); lo = self.G.ax[1] < 1.10; f[:, lo] = d[:, lo]; self.f = f      # the real skin, but without the ears
         self.full = d
     def ray(self, o, dirs, off=0.0, far=.6, inner=.02):
         """Distance along each direction where the field first reaches `off` (going outwards)."""
@@ -135,7 +135,7 @@ def crown(fit, na, nt, off, height, top_r, th0, slouch=0.0, puff=1.0):
 def hat_bobble(fit, g, lod):
     q = 1 if lod == 0 else .62; na = int(44 * q); M = Part(); W = Part()
     P, uv, n = band(fit, -.040, .030, na, round_prof(.021, 5 if lod == 0 else 3), 0, .007); M.add(P, uv, RIB, 0, ao=ss(-.1, .35, np.linspace(0, 1, len(P)))[:, None] * np.ones(P.shape[1]) * .35 + .65, closed_u=True)
-    C, A, Th = crown(fit, na, int(13 * q), .013, .215, 0, .08, slouch=.012, puff=1.015); L = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(C[:, na // 4], axis=0), axis=1))])
+    C, A, Th = crown(fit, na, int(13 * q), .010, .180, 0, .08, slouch=.014, puff=.985); L = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(C[:, na // 4], axis=0), axis=1))])
     cu = np.stack(np.broadcast_arrays((np.linspace(0, 1, na + 1) * n / 8)[None], (L / (STITCH * .82) / 8)[:, None]), -1); ao = ss(0, .05, L)[:, None] * .4 + .6; M.add(C, cu, KNIT, 1, ao=ao * np.ones(C.shape[1]), closed_u=True)
     # crocheted rims where the ears come through
     for sd in (1, -1):
@@ -172,18 +172,18 @@ def hat_earmuffs(fit, g, lod):
 
 def hat_goggles(fit, g, lod):
     q = 1 if lod == 0 else .62; M = Part(); P, uv, n = band(fit, -.018, .020, int(48 * q), round_prof(.0085, 4 if lod == 0 else 3), 0, .005); M.add(P, uv * [1, 1], STRAP, 4, closed_u=True)
-    up = Nrm([0, .80, .60]); fw = Nrm(np.cross(ex, up)); fw = fw if fw[2] > 0 else -fw                    # lens looks up and forward, lying on the forehead
-    c = H + np.array([0, .10, .050]); nu, nr = int(36 * q), 9
+    up = Nrm([0, .70, .71]); fw = Nrm(np.cross(ex, up)); fw = fw if fw[2] > 0 else -fw                    # lens looks up and forward, lying on the forehead
+    c = H + np.array([0, .135, .066]); nu, nr = int(36 * q), 9
     def outline(a, k):
-        x = np.cos(a); y = np.sin(a); s = (np.abs(x)**3.2 + np.abs(y)**3.2)**(-1 / 3.2); X = x * s * .128 * k; Y = y * s * .056 * k
+        x = np.cos(a); y = np.sin(a); s = (np.abs(x)**3.2 + np.abs(y)**3.2)**(-1 / 3.2); X = x * s * .128 * k; Y = y * s * .052 * k
         return X, Y - .012 * np.exp(-(X / .030)**2) * (Y < 0) * k * -1.0                                   # little nose notch at the lower edge
     a = np.linspace(0, 2 * np.pi, nu + 1)
     def surf(X, Y, off, bow=0.0):
         o = c + X[..., None] * ex + Y[..., None] * fw - up * .06; t = fit.ray(o, np.broadcast_to(up, o.shape), .004, far=.4); return o + up * (t + off)[..., None]
-    X, Y = outline(a, 1.0); rim = surf(X, Y, 0); lift = .5 * (rim @ up).max() + .5 * (rim @ up)                 # rim is nearly flat but follows the skull at the sides
+    X, Y = outline(a, 1.0); rim = surf(X, Y, 0); lift = .45 * (rim @ up).max() + .55 * (rim @ up)                 # rim is nearly flat but follows the skull at the sides
     rim = rim + up * (lift - rim @ up)[:, None]
     # soft padding down to the skin, frame, lens
-    X2, Y2 = outline(a, .93); base = surf(X2, Y2, -.004); X3, Y3 = outline(a, 1.03); mid = rim + up * .012 + (X3 - X)[:, None] * ex + (Y3 - Y)[:, None] * fw; top = rim + up * .034; X4, Y4 = outline(a, .90); inn = rim + up * .037 + (X4 - X)[:, None] * ex + (Y4 - Y)[:, None] * fw
+    X2, Y2 = outline(a, .93); base = surf(X2, Y2, -.004); X3, Y3 = outline(a, 1.03); mid = rim + up * .012 + (X3 - X)[:, None] * ex + (Y3 - Y)[:, None] * fw; top = rim + up * .024; X4, Y4 = outline(a, .90); inn = rim + up * .027 + (X4 - X)[:, None] * ex + (Y4 - Y)[:, None] * fw
     fr = np.stack([base, base * .4 + (rim + up * .004) * .6, rim + up * .006, mid + up * .004, mid + up * .012, top + up * .002, inn, inn - up * .004]); M.add(fr[:3], np.stack(np.broadcast_arrays((a * 1.5)[None], np.linspace(0, .5, 3)[:, None]), -1), SUEDE, 2, closed_u=True, ao=np.full(fr[:3].shape[:2], .6)); M.add(fr[2:], np.zeros(fr[2:].shape[:2] + (2,)), PLASTIC, 0, closed_u=True)
     ks = np.linspace(1, 0, nr); ce = inn.mean(0); L = np.stack([ce + (inn - up * .003 - ce) * k + up * (.021 * (1 - k**2.2)) for k in ks]); L += up * 0; M.add(L, np.stack(np.broadcast_arrays((ks[:, None] * np.cos(a) * .5 + .5), (ks[:, None] * np.sin(a) * .5 + .5)), -1), LENS, 0, closed_u=True)
     # strap clips left and right, slider at the back
@@ -235,18 +235,18 @@ def hat_ushanka(fit, g, lod):
 
 
 # ------------------------------------------------------------------ scarves
-SC = np.array([0, .820, -.015]); SF = Nrm([0, -.285, .958]); SN = Nrm(np.cross(SF, ex)); SN = SN if SN[1] > 0 else -SN       # ring under the chin, higher at the nape
+SC = np.array([0, .842, -.015]); SF = Nrm([0, -.285, .958]); SN = Nrm(np.cross(SF, ex)); SN = SN if SN[1] > 0 else -SN       # ring under the chin, higher at the nape
 KN = Rg.KNOT
 
 def wrap(fit, M, na, nb, half, thick, lift, twist, phase, mat, pat, stitch, wob=.006, r0=.008):
     """One turn of cloth round the neck: a flattened tube with soft folds, resting on the coat."""
     a = np.linspace(0, 2 * np.pi, na + 1) + np.pi; d = np.cos(a)[:, None] * SF + np.sin(a)[:, None] * ex; o = SC + SN * (lift + twist * np.sin(a + phase))[:, None]
-    rs = np.stack([fit.ray(o + SN * h, d, r0) for h in np.linspace(-half * .8, half * .8, 5)]); t = np.convolve(np.concatenate([rs.max(0)[-7:-1], rs.max(0), rs.max(0)[1:7]]), np.ones(7) / 7, 'same')[6:-6]; t = np.maximum(t, rs.mean(0))
+    rs = np.stack([fit.ray(o + SN * h, d, r0) for h in np.linspace(-half * .8, half * .8, 5)]); t = np.convolve(np.concatenate([rs.max(0)[-7:-1], rs.max(0), rs.max(0)[1:7]]), np.ones(7) / 7, 'same')[6:-6]; t = .22 * t + .78 * rs.min(0)
     b = np.linspace(0, 2 * np.pi, nb + 1); P = np.empty((nb + 1, na + 1, 3)); 
     for i, x in enumerate(b):
         h, w = np.sin(x), -np.cos(x); h2 = np.sign(h) * abs(h)**.8 * half * (1 + .07 * np.sin(3 * a + phase)); w2 = (w * .5 + .5) * thick * (1 + .16 * np.sin(2 * a + 1.3 + phase))
         fold = wob * np.sin(x * 3 + 2.0 * np.sin(a * 2 + phase)) * (w > -.2); s = o + SN * h2[:, None] if np.ndim(h2) else o + SN * h2
-        tr = fit.ray(s, d, .004); P[i] = s + d * np.maximum(t + w2 + fold, tr + (w * .5 + .5) * thick * .6)[:, None]
+        tr = fit.ray(s, d, .004); P[i] = s + d * np.maximum(t + w2 + fold, tr + .010 + (w * .5 + .5) * thick * .75)[:, None]
     L = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(P[nb // 2], axis=0), axis=1))]); cr = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=2).mean(1))]); n = round(cr[-1] / stitch); uv = np.empty((nb + 1, na + 1, 2)); uv[..., 0] = (cr / cr[-1] * n / 8)[:, None]; uv[..., 1] = L / (stitch * .82) / 8
     ao = .60 + .40 * (np.sin(b) * .35 + .65 - .35 * np.cos(b) * 0)[:, None] * np.ones(na + 1); ao = np.where((-np.cos(b) < -.3)[:, None], .4, ao); M.add(P, uv, mat, pat, w=fit.neckw(P), closed_u=True, ao=ao); return P
 

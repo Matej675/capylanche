@@ -3,6 +3,7 @@ import os, glob, re
 import numpy as np, soundfile as sf
 from dsp import *
 from instruments import *
+from instruments import _pitch
 
 VS, VC, FP, KIT, FS = 'vsco/', 'vcsl/', 'fp/', 'virt/Samples/', '../fs/'
 N = r'(?P<n>[A-G]#?-?\d)'
@@ -60,7 +61,7 @@ SPEC = {
     'tbn_st': lambda: pitched(VS + 'Brass/Tenor Trombone/stac/*', N + r'_v(?P<v>\d)', rel=.12),
     'tuba': lambda: pitched(VS + 'Brass/Tuba/sus/*', N + r'_v(?P<v>\d)', rel=.15, att=.01, sustain=True, width=.4),
     'tuba_st': lambda: pitched(VS + 'Brass/Tuba/stac/*', N + r'_v(?P<v>\d)', rel=.12, width=.4),
-    'alphorn': lambda: pitched(FS + '507468.ogg', r'(?P<n>507468)', rel=.5, att=.02, sustain=True, width=.5) if False else alphorn(),
+    'alphorn': lambda: alphorn(),
     # winds
     'flute': lambda: pitched(VS + 'Woodwinds/Flute/susvib/*', N, rel=.15, att=.02, sustain=True, width=.6),
     'flute_st': lambda: pitched(VS + 'Woodwinds/Flute/stac/*', N + r'_v(?P<v>\d)', rel=.15, width=.6),
@@ -78,10 +79,10 @@ SPEC = {
     'uke': lambda: pitched(FP + 'x_Ukulele/*/samples/*.flac', r'^' + N + r'\.flac', rel=.18, width=.8),
     'strumstick': lambda: pitched(VC + 'Chordophones/Composite Chordophones/Strumstick/Finger/*', N + r'_vl(?P<v>\d)', rel=.2, width=.7),
     'harp': lambda: pitched(VC + 'Chordophones/Composite Chordophones/Folk Harp/*', r'Normal_' + N + r'_v(?P<v>\d)', rel=.8),
-    'bass_pick': lambda: pitched(FP + 'x_PickedBassYR/*/samples/*', N, rel=.05, width=.2),
-    'bass_fing': lambda: pitched(FP + 'x_FingerBassYR/*/samples/*', N, rel=.06, width=.2),
-    'gtr_dist': lambda: pitched(FP + 'x_EGuitarFSBS-dist1/*/samples/*', N, rel=.05, sustain=False, width=1),
-    'gtr_clean': lambda: pitched(FP + 'x_EGuitarFSBS-direct/*/samples/*', N, rel=.08, sustain=False, width=1),
+    'bass_pick': lambda: bass('Picked', 'pick'),
+    'bass_fing': lambda: bass('Finger', 'finger'),
+    'gtr_dist': lambda: pitched(FP + 'x_EGuitarFSBS-dist1/*/samples/bridge/*', N + r'_s\d_0', rel=.05, sustain=False, width=1),
+    'gtr_clean': lambda: pitched(FP + 'x_EGuitarFSBS-direct/*/samples/bridge/*', N + r'_s\d_0', rel=.08, sustain=False, width=1),
     'marimba': lambda: pitched(SI + 'Marimba/*', N + r'_(?P<v>soft|med|loud)', {'soft': 0, 'med': 1, 'loud': 2}, rel=.35),
     'xylo': lambda: pitched(SI + 'Xylophone/Medium Mallets/*', N + r'_(?P<v>pp|ff)', {'pp': 0, 'ff': 1}, rel=.35),
     'glock': lambda: pitched(SI + 'Glockenspiel/*', r'(?P<v>medium|loud)_' + N, {'medium': 0, 'loud': 1}, rel=.8),
@@ -92,7 +93,7 @@ SPEC = {
     'glass': lambda: pitched(VC + 'Idiophones/Friction Idiophones/Wine Glasses/Sustains/Slow/*', N, rel=.8, att=.2, sustain=True),
     'psaltery': lambda: pitched(VC + 'Chordophones/Zithers/Psaltery, Bowed and Plucked/LongBow/*', N, rel=.5, att=.05, sustain=True),
     # timpani and big drums
-    'timp': lambda: pitched(SM + 'Timpani 2/Hit/*main*', r'Timpani(?P<x>\d[A-Z])_hit_v(?P<v>\d)', rel=.5) if False else timp(),
+    'timp': lambda: timp(),
     'taiko': lambda: hits(VS + 'VSCO 1 Percussion/drums/other/ethnic/giant/mallet/*', r'_(?P<x>mf|f|ff)_', gain=2, rel=.3),
     'taiko_stk': lambda: hits(VS + 'VSCO 1 Percussion/drums/other/ethnic/giant/sticks/*', r'_(?P<x>mf|f|ff|fff)_', rel=.2),
     'gran': lambda: hits(SM + 'Bass Drum 1/*', r'_v(?P<v>\d)', rel=.3),
@@ -138,11 +139,25 @@ def alphorn():
         zs.append(Zone(p, rootof(p, None), 0))
     save_pitch(); return Inst(zs, rel=.35, att=.02, sustain=True, width=.4)
 
+def bass(kind, d):
+    """Yamaha bass, one sample per semitone from E1."""
+    zs = []
+    for p in sorted(glob.glob(f'{DL}{FP}x_{kind}BassYR/*/samples/{d}/*.flac')):
+        n = os.path.basename(p)[:-5]; k = 40 if n == 'E2' else 28 + (NOTE[n[0]] + ('#' in n) - 4) % 12
+        zs.append(Zone(p, float(k), 0))
+    return Inst(zs, rel=.05, width=.2)
+
 def timp():
+    """Timpani: the strongest partial between 55 and 190 Hz is the note."""
     zs = []
     for p in sorted(glob.glob(DL + SM + 'Timpani 2/Hit/*main*')):
         m = re.search(r'Timpani(\d[A-Z])_hit_v(\d)', os.path.basename(p))
-        if m and int(m[2]) >= 3: zs.append(Zone(p, rootof(p, None), int(m[2])))
+        if not m or int(m[2]) < 3: continue
+        k = 'timp:' + os.path.basename(p)
+        if k not in _pitch:
+            x = read(p, 0, 1.6); y = x[n_(.15):n_(1.2)]; F_ = np.abs(np.fft.rfft(y * np.hanning(len(y)), 1 << 18)); f = np.fft.rfftfreq(1 << 18, 1 / SR); w = (f > 55) & (f < 190)
+            _pitch[k] = 69 + 12 * float(np.log2(f[w][F_[w].argmax()] / 440))
+        zs.append(Zone(p, _pitch[k], int(m[2])))
     save_pitch(); return Inst(zs, rel=.5)
 
 _c = {}

@@ -14,12 +14,12 @@ const RING: [number, number, number] = [0, .811, -.5851], RING_D = .9431;
 const none: HatFit = { top: 0, ear: 1, earFree: 1, earTilt: 0, plane: [0, 1, 0, 99], half: .05, keep: 1, cap: 0, minY: .9, ball: [0, 0, 0, 0], ball2x: 0 };
 const HAT_FIT: Record<HatId, HatFit> = {
   none,
-  bobble: { ...none, top: .20, ear: .98, earFree: .15, plane: [...RING, RING_D - .034], keep: .06, cap: 1 },
+  bobble: { ...none, top: .18, ear: 1.16, earFree: .15, plane: [...RING, RING_D - .034], keep: .06, cap: 1 },
   headband: { ...none, earFree: .8, plane: [...RING, RING_D - .014], half: .046, keep: .06 },
   earmuffs: { ...none, top: .03, ear: .50, earFree: 0, earTilt: .15, plane: [0, 0, 1, -.060], half: .022, keep: .05, minY: 1.17, ball: [.170, 1.180, -.072, .092], ball2x: 1 },
-  goggles: { ...none, top: .05, earFree: .9, plane: [...RING, RING_D + .001], half: .030, keep: .06, ball: [0, 1.205, .075, .135] },
+  goggles: { ...none, top: .05, earFree: .9, plane: [...RING, RING_D + .001], half: .030, keep: .06, ball: [0, 1.200, .080, .125] },
   ushanka: { ...none, top: .07, ear: .30, earFree: 0, earTilt: .3, plane: [...RING, RING_D - .034], keep: .06, cap: 1, ball: [.20, .985, -.055, .135], ball2x: 1 },
-  yuzu: { ...none, top: .16, ball: [0, 1.215, -.020, .060] },
+  yuzu: { ...none, top: .16, ball: [0, 1.215, -.020, .044] },
 };
 const SCARF: Record<ScarfId, { n: [number, number]; seg: number; drag: number; heavy: number }> = {
   none: { n: [0, 0], seg: .09, drag: 1, heavy: 1 }, short: { n: [5, 5], seg: .078, drag: 1, heavy: 1 }, long: { n: [8, 8], seg: .118, drag: 1.15, heavy: .9 }, chunky: { n: [6, 5], seg: .100, drag: .62, heavy: 1.5 },
@@ -127,6 +127,8 @@ export class OutfitView {
     // friction against the coat
     this.old[k] += (P[k] - this.old[k]) * .25; this.old[k + 1] += (P[k + 1] - this.old[k + 1]) * .25; this.old[k + 2] += (P[k + 2] - this.old[k + 2]) * .25;
   }
+
+  get fluffLayers(): number { return this.layers; }
 
   dispose(): void { this.cloth.dispose(); this.fluff.dispose(); }
 }

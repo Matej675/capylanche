@@ -16,19 +16,19 @@ export async function loadGroundTextures(base: string, aniso: number, load: (url
   return { snow, groomed, rockD, rockN, ice, iceN, glint };
 }
 
-export interface GroundMaterial extends THREE.MeshStandardMaterial { ground: { uTime: THREE.IUniform<number>; uSunDir: THREE.IUniform<THREE.Vector3>; uSunCol: THREE.IUniform<THREE.Color>; uCrack: THREE.IUniform<number>; uFresh: THREE.IUniform<number> } }
+export interface GroundMaterial extends THREE.MeshStandardMaterial { ground: { uTime: THREE.IUniform<number>; uSunDir: THREE.IUniform<THREE.Vector3>; uSunCol: THREE.IUniform<THREE.Color>; uCrack: THREE.IUniform<number>; uFresh: THREE.IUniform<number>; uInside: THREE.IUniform<THREE.Vector4> } }
 
 /** `road` = mesh has the aRoad attribute (metres along/right) for piste grooves. */
-export function groundMaterial(tx: GroundTextures, look: GroundLook, sunDir: THREE.Vector3, sunCol: THREE.Color, road: boolean, detail: 0 | 1 | 2): GroundMaterial {
+export function groundMaterial(tx: GroundTextures, look: GroundLook, sunDir: THREE.Vector3, sunCol: THREE.Color, road: boolean, detail: 0 | 1 | 2, inside: THREE.Vector4 | null = null): GroundMaterial {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, metalness: 0 }) as GroundMaterial;
   const lin = (c: THREE.ColorRepresentation): THREE.Color => new THREE.Color(c);
   const u = {
-    uTime: { value: 0 }, uSunDir: { value: sunDir }, uSunCol: { value: sunCol }, uCrack: { value: 0 }, uFresh: { value: 0 },
+    uTime: { value: 0 }, uSunDir: { value: sunDir }, uSunCol: { value: sunCol }, uCrack: { value: 0 }, uFresh: { value: 0 }, uInside: { value: inside ?? new THREE.Vector4(0, 0, 0, 1) },
     tSnow: { value: tx.snow }, tGroomed: { value: tx.groomed }, tRockD: { value: tx.rockD }, tRockN: { value: tx.rockN }, tIce: { value: tx.ice }, tIceN: { value: tx.iceN }, tGlint: { value: tx.glint },
     cSnow: { value: lin(look.snow) }, cShade: { value: lin(look.snowShade) }, cRock: { value: lin(look.rock) }, cIceD: { value: lin(look.iceDeep) }, cIceL: { value: lin(look.iceLight) }, uSparkle: { value: look.sparkle }, uSss: { value: look.sss },
   };
   m.ground = u;
-  m.defines = { ...m.defines, ...(road ? { ROAD: '' } : {}), DETAIL: detail };
+  m.defines = { ...m.defines, ...(road ? { ROAD: '' } : {}), ...(inside ? { INSIDE: '' } : {}), DETAIL: detail };
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, u);
     s.vertexShader = s.vertexShader.replace('#include <common>', /* glsl */`#include <common>
@@ -47,7 +47,7 @@ export function groundMaterial(tx: GroundTextures, look: GroundLook, sunDir: THR
       varying vec3 vRoad;
       #endif
       uniform sampler2D tSnow, tGroomed, tRockD, tRockN, tIce, tIceN, tGlint;
-      uniform vec3 cSnow, cShade, cRock, cIceD, cIceL, uSunDir, uSunCol; uniform float uSparkle, uSss, uCrack, uTime, uFresh;
+      uniform vec3 cSnow, cShade, cRock, cIceD, cIceL, uSunDir, uSunCol; uniform float uSparkle, uSss, uCrack, uTime, uFresh; uniform vec4 uInside; float gAo;
       vec3 gN; float gRough; vec3 gGlow; float gIce; float gSnowW;
       vec3 bend(vec3 n, vec2 t) { vec3 T = normalize(vec3(1.0, 0.0, 0.0) - n * n.x); vec3 B = cross(T, n); return normalize(n + T * t.x - B * t.y); }`)
       .replace('#include <color_fragment>', /* glsl */`#include <color_fragment>
@@ -89,6 +89,9 @@ export function groundMaterial(tx: GroundTextures, look: GroundLook, sunDir: THR
           vec3 n1 = texture2D(tRockN, vWp.zy * sc).xyz, n2 = texture2D(tRockN, vWp.xy * sc).xyz;
           vec3 big = texture2D(tRockN, (abs(N.x) > abs(N.z) ? vWp.zy : vWp.xy) * 0.021).xyz;
           vec3 rn = normalize(N + (vec3(0.0, n1.y - 0.5, n1.x - 0.5) * b.x + vec3(n2.x - 0.5, n2.y - 0.5, 0.0) * b.z) * 2.6 + vec3(big.x - 0.5, big.y - 0.5, big.x - 0.5) * 1.1);
+          #ifdef INSIDE
+          { vec3 n3 = texture2D(tRockN, p * sc).xyz; float up = smoothstep(0.5, 0.8, abs(N.y)); rn = normalize(mix(rn, N + vec3(n3.x - 0.5, 0.0, n3.y - 0.5) * 2.0, up)); }
+          #endif
           float rh = mix(n2.z, n1.z, b.x) * 0.6 + big.z * 0.5;
           float ledge = smoothstep(0.32, 0.62, rn.y + (sA.z - 0.5) * 0.35 - rh * 0.12);           // snow on every ledge
           float k = smoothstep(0.25, 0.75, rockW + (rh - 0.5) * 0.7) * (1.0 - ledge * 0.92);
@@ -101,13 +104,17 @@ export function groundMaterial(tx: GroundTextures, look: GroundLook, sunDir: THR
         // --- blue ice: cracks on top, a second pattern below that moves with the view
         gIce = 0.0;
         if (iceW > 0.01) {
-          vec2 q = p * 0.115; vec3 i1 = texture2D(tIce, q).xyz; vec2 par = V.xz / max(V.y, 0.22);
+          vec2 q = p * 0.115; vec3 i1 = texture2D(tIce, q).xyz; vec3 fine = texture2D(tIce, mat2(0.8, 0.6, -0.6, 0.8) * p * 0.31).xyz; vec2 par = V.xz / max(V.y, 0.22);
           float deep = texture2D(tIce, (p - par * 0.55) * 0.062 + 0.31).y, deep2 = texture2D(tIce, (p - par * 1.5) * 0.027 + 0.7).x;
           vec3 in1 = texture2D(tIceN, q).xyz; float frost = smoothstep(0.52, 0.82, macro * 0.65 + sA.z * 0.45);
           float edge = smoothstep(0.12, 0.62, iceW + (h - 0.5) * 0.55); frost = max(frost, 1.0 - edge) ;
           vec3 ic = mix(cIceD, cIceL, clamp(pow(deep, 1.7) * 0.75 + pow(i1.x, 2.2) * 0.5 + deep2 * 0.18, 0.0, 1.0));
-          ic += vec3(0.55, 0.75, 0.85) * pow(i1.x, 6.0) * 0.5;
-          float fr = clamp(frost * 0.75, 0.0, 1.0);
+          ic += vec3(0.55, 0.75, 0.85) * (pow(i1.x, 6.0) * 0.5 + pow(fine.x, 5.0) * 0.45 * mid);
+          #ifdef ROAD
+          { // skate scratches and wind-blown snow lie along the road
+            vec3 st = texture2D(tGroomed, vRoad.yx * vec2(0.21, 0.018) + 0.13).xyz; frost = clamp(frost * 0.55 + smoothstep(0.50, 0.80, st.z * 0.75 + sA.z * 0.35) * 0.75 + smoothstep(0.75, 1.02, abs(vRoad.z)) * 0.5, 0.0, 1.0); }
+          #endif
+          float fr = clamp(frost * 0.62, 0.0, 1.0);
           ic = mix(ic, cSnow * 0.9, fr);
           vec3 inr = bend(N, (in1.xy - 0.5) * 0.9 + (sC.xy - 0.5) * 0.35 + (sA.xy - 0.5) * 0.9 * fr);
           float k = iceW * mix(1.0, edge, 0.7);
@@ -120,15 +127,23 @@ export function groundMaterial(tx: GroundTextures, look: GroundLook, sunDir: THR
         #if DETAIL > 0
         if (near > 0.01 && ndl > 0.0) {
           vec3 rv = texture2D(tGlint, p * 1.9 + V.xz * 0.02).xyz * 2.0 - 1.0; vec3 H = normalize(uSunDir + V);
-          float g = smoothstep(0.985, 0.999, dot(normalize(rv + nrm * 0.6), H)); gGlow += uSunCol * g * uSparkle * near * snowy;
+          float g = smoothstep(0.990, 0.9995, dot(normalize(rv + nrm * 0.6), H)); gGlow += uSunCol * g * uSparkle * near * snowy;
         }
+        #endif
+        #ifdef INSIDE
+        // tunnels: hardly any sky light, the ice glows from within, hollows are darker than ridges
+        gAo = uInside.w * (0.55 + 0.9 * h); gGlow = uInside.rgb * mix(0.25, 1.0, gIce) * (0.35 + 1.3 * h * h) + gGlow * 0.4;
         #endif
         diffuseColor.rgb = alb; gN = nrm; gRough = rough; gSnowW = snowy;
       }`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRough;')
       .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(gN, 0.0)).xyz);')
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+      #ifdef INSIDE
+      reflectedLight.indirectDiffuse *= gAo; reflectedLight.indirectSpecular *= gAo * 1.5;
+      #endif`)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += gGlow;');
   };
-  m.customProgramCacheKey = () => `ground${road ? 'R' : ''}${detail}`;
+  m.customProgramCacheKey = () => `ground${road ? 'R' : ''}${detail}${inside ? 'I' : ''}`;
   return m;
 }

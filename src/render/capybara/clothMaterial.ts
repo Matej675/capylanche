@@ -9,7 +9,7 @@ const CHARTS: Record<number, string[]> = {
   // hat crown: nordic band, then little ticks
   1: [
     '........................', '#.#.#.#.#.#.#.#.#.#.#.#.', '........................', '...#.....#.....#.....#..', '..###...###...###...###.', '.#####.#####.#####.#####', '..###...###...###...###.', '...#.....#.....#.....#..', '........................', '#.#.#.#.#.#.#.#.#.#.#.#.', '........................',
-    '........................', '........................', '#.....#.....#.....#.....', '........................', '........................', '...#.....#.....#.....#..', '........................', '........................', '#.....#.....#.....#.....', '........................', '........................', '...#.....#.....#.....#..', '........................', '........................', '#.....#.....#.....#.....', '........................', '........................', '...#.....#.....#.....#..', '........................', '........................', '........................',
+    '........................', '#.....#.....#.....#.....', '........................', '........................', '...#.....#.....#.....#..',
   ],
   // headband, centred on row 16: snowflakes between zigzags
   2: [
@@ -45,9 +45,9 @@ const FRAG_COLOR = /* glsl */`
     vec3 k = texture2D(tKnit, vUvF).rgb; clN = texture2D(tKnitN, vUvF).xyz * 2. - 1.;
     // a stitch is a V, so colour changes follow the V and not a square grid
     vec2 cell = vec2(st.x, st.y + .22 - max(abs(fract(st.x) - .5) - .125, 0.) * 4.6 + .5);
-    float p = 0.; if (pat > .5) { if (pat > 1.5 && pat < 2.5) cell.y += 16.; else if (pat > 5.5) cell.y = -cell.y; if (pat > 2.5 && pat < 3.5) p = 1.; else p = chart(pat, cell); }
+    float p = 0.; if (pat > .5) { if (pat > 1.5 && pat < 2.5) cell.y += 16.; else if (pat > 5.5) cell.y = -cell.y; else if (pat < 1.5) cell.y = min(cell.y, 31.); if (pat > 2.5 && pat < 3.5) p = 1.; else p = chart(pat, cell); }
     // far away the chart melts into its average instead of flickering
-    float px = max(length(dFdx(st)), length(dFdy(st))); p = mix(p, pat < 1.5 ? .16 : pat < 2.5 ? .42 : pat < 3.5 ? 1. : .38, smoothstep(.55, 1.5, px) * step(.5, pat) * step(pat, 2.5));
+    float px = max(length(dFdx(st)), length(dFdy(st))); p = mix(p, pat < 1.5 ? .16 : pat < 2.5 ? .42 : pat < 3.5 ? 1. : .38, smoothstep(.40, .95, px) * step(.5, pat) * step(pat, 2.5));
     c = mix(uMain, uLight, p); float near = 1. - smoothstep(.35, 1.1, px);
     c *= mix(.86, (.46 + .62 * k.b) * (.80 + .40 * k.g), near); clAO *= mix(.92, .35 + .65 * k.b, near); clN.xy *= mix(.15, 1., near);
     if (id > .5) { float r = cos(st.x * 1.5707963); clN.x += sin(st.x * 1.5707963) * .75; clAO *= .55 + .45 * smoothstep(-1., .4, r); c *= .62 + .38 * smoothstep(-1., .3, r); }
@@ -60,7 +60,7 @@ const FRAG_COLOR = /* glsl */`
   } else if (id < 5.5) {                                 // woven strap
     float g = texture2D(tDetail, vUvF * vec2(2.2, 2.2)).g, m = abs(fract(st.y * .125 * 1.0) - .5); c = mix(uMain, uLight, step(.0, sin(st.x * .7853982)) * step(abs(vPart.z - .5), 2.) * .0 + smoothstep(.30, .34, abs(sin(st.x * .392699)) * .5)); c = mix(uMain * .85, c, .55); c *= .45 + .75 * g; clBump = .0022; clRough = .72; clFuzz = .35;
   } else if (id < 6.5) {                                 // yuzu peel
-    float g = texture2D(tDetail, vUvF * vec2(1.5, 1.35)).b; float y = vUvF.y / 1.5; c = mix(vec3(.90, .56, .035), vec3(.93, .66, .07), g); c = mix(c, vec3(.42, .50, .06), smoothstep(.10, .02, y) * .75); c *= .80 + .25 * g; clBump = .0042; clRough = .40; clFuzz = .08;
+    float g = texture2D(tDetail, vUvF * vec2(1.5, 1.35)).b; float y = vUvF.y / 1.5; c = mix(vec3(.74, .33, .008), vec3(.84, .45, .015), g); c = mix(c, vec3(.42, .50, .06), smoothstep(.10, .02, y) * .75); c *= .80 + .25 * g; clBump = .0042; clRough = .40; clFuzz = .08;
   } else if (id < 7.5) {                                 // leaf and stem
     float m = abs(vUvF.y - .5); c = pat < .5 ? mix(vec3(.10, .26, .045), vec3(.045, .15, .03), smoothstep(.0, .5, m)) : vec3(.16, .17, .05); if (pat < .5) { c = mix(vec3(.30, .42, .13), c, smoothstep(.012, .045, m)); c *= .9 + .12 * sin((vUvF.x * 9. - m * 6.) * 6.28); } clRough = .34; clFuzz = .05;
   } else if (id < 8.5) { c = pat < .5 ? vec3(.022, .024, .028) : uMain * .9; clRough = pat < .5 ? .42 : .34; clFuzz = 0.; }
@@ -93,7 +93,7 @@ const FRAG_LIGHT = /* glsl */`
 {
   float nv = saturate(dot(geometryNormal, geometryViewDir)); reflectedLight.indirectDiffuse *= clAO; reflectedLight.directDiffuse *= mix(1., clAO, .5); reflectedLight.indirectSpecular *= mix(clAO, 1., clMetal);
   // halo of loose wool fibres
-  reflectedLight.directDiffuse += (reflectedLight.directDiffuse + reflectedLight.indirectDiffuse) * pow(1. - nv, 2.2) * .75 * clFuzz;
+  reflectedLight.directDiffuse += (reflectedLight.directDiffuse + reflectedLight.indirectDiffuse) * pow(1. - nv, 2.6) * .42 * clFuzz;
 }
 `;
 
@@ -120,7 +120,7 @@ export function makeFluffMaterial(strand: THREE.Texture, u: ClothUniforms): THRE
         #ifdef USE_SKINNING
           fl = (skinMatrix * vec4(fl, 0.)).xyz;
         #endif
-        float L = aFlow.w * .06; transformed += normalize(objectNormal) * L * vH + fl * L * vH * vH * .7 + uWind * vH * vH * L * 14.; }`);
+        float L = aFlow.w * .06; transformed += normalize(objectNormal) * L * vH + fl * L * vH * vH * .7 + uWind * vH * vH * L * 1.2; }`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vUvF; varying vec4 vPart; varying float vH; uniform sampler2D tStrand; uniform vec3 uMain, uLight; uniform float uSnow, uSinge; float flAO;')
       .replace('#include <map_fragment>', /* glsl */`{ vec4 st = texture2D(tStrand, vUvF); if (st.r < vH * .92 + .015 && vH > .001) discard; float pat = floor(vPart.y * 255. + .5);
         vec3 c = pat < .5 ? mix(uMain, uLight, step(.52, st.b)) : mix(uLight, vec3(.80, .66, .50), .22 + .30 * st.b); c *= (pat < .5 ? .50 : .42) + (pat < .5 ? .62 : .70) * vH + .22 * (st.g - .5); flAO = vPart.z * mix(.35, 1.05, vH);

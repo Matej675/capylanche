@@ -13,7 +13,7 @@ function weights(surf: SurfaceId): [number, number, number, number] {
 
 /** The road and its shoulders, following the line exactly. One mesh per ~64 m. */
 export function roadMeshes(track: Track, terrain: Terrain, r: Route, material: THREE.Material, from = 0, to = r.length, outer = OUTER): THREE.Mesh[] {
-  const out: THREE.Mesh[] = [], CH = 32;
+  const out: THREE.Mesh[] = [], CH = 56;
   // rows: every sample, plus doubled rows at ramp lips and gap edges for crisp corners
   const rows: number[] = []; const cuts: number[] = [];
   for (const q of r.ramps) if (q.s1 > from && q.s1 < to) cuts.push(q.s1);
@@ -24,7 +24,7 @@ export function roadMeshes(track: Track, terrain: Terrain, r: Route, material: T
   // columns: dense at the edges, u in -1..1 = road, beyond = shoulder metres
   const road = [-1, -0.86, -0.66, -0.44, -0.22, 0, 0.22, 0.44, 0.66, 0.86, 1], sh = [0.7, 1.5, 2.6, 4, 6, 9, outer];
   const cols = sh.length * 2 + road.length, half = sh.length;
-  const p = { s: 0, d: 0 };
+  const p = { s: 0, d: 0 }, q2 = { s: 0, d: 0 };
   const hide = r !== track.main;
   const rowY: Float32Array[] = [], rowP: Float32Array[] = [], rowW: Float32Array[] = [], rowR: Float32Array[] = [];
   for (const s of rows) {
@@ -32,9 +32,11 @@ export function roadMeshes(track: Track, terrain: Terrain, r: Route, material: T
     const P = new Float32Array(cols * 3), W = new Float32Array(cols * 4), R = new Float32Array(cols * 3), Y = new Float32Array(cols);
     // do not let the mesh fold over itself inside tight bends
     const inner = Math.abs(k) > 1e-4 ? 0.82 / Math.abs(k) : 1e9;
+    const rd = road.map(u => u * hw);
+    for (const g of r.gaps) if (g.kind !== 'lake' && s > g.s0 && s < g.s1) for (const e of [g.d0, g.d1]) if (e !== undefined && Math.abs(e) < hw) { let b = 1; for (let q = 1; q < rd.length - 1; q++) if (Math.abs(rd[q] - e) < Math.abs(rd[b] - e)) b = q; rd[b] = e; }
     for (let c = 0; c < cols; c++) {
       let d: number;
-      if (c < half) d = -hw - sh[half - 1 - c]; else if (c >= half + road.length) d = hw + sh[c - half - road.length]; else d = road[c - half] * hw;
+      if (c < half) d = -hw - sh[half - 1 - c]; else if (c >= half + road.length) d = hw + sh[c - half - road.length]; else d = rd[c - half];
       if (d * k > 0 && Math.abs(d) > inner) d = Math.sign(d) * inner;
       const x = cx - fz * d, z = cz + fx * d, x0 = Math.abs(d) - hw;
       let y: number;
@@ -42,17 +44,22 @@ export function roadMeshes(track: Track, terrain: Terrain, r: Route, material: T
         p.s = s; p.d = d;
         const o = track.partner(r, s); y = r.at(r.y, s) + track.profile(r, s, d);
         if (o) { const g = track.ground(r, x, z, p); if (g !== -Infinity) y = g; }
-      } else { y = terrain.height(x, z); const q = track.partner(r, s); if (!q && x0 < 5) { const e = r.at(r.y, s) + track.profile(r, s, d) + terrain.land(r, s, d > 0, x0, x, z); y = e; } }
+      } else { y = terrain.height(x, z); const q = track.partner(r, s); if (!q && x0 < 5) { const e = r.at(r.y, s) + track.profile(r, s, d) + terrain.land(r, s, d > 0, x0, x, z); y = e; }
+        // where another road runs through this shoulder, that road's own mesh is the one to see
+        if (terrain.near.route !== r && terrain.near.out < 3) y -= 0.7 * (1 - smoothstep(-0.5, 3, terrain.near.out)); }
       if (x0 >= outer - 0.1) y -= 1.6;                         // tuck the rim under the terrain
       if (hide && x0 > 3) y -= 0.5 + (x0 - 3) * 0.15;
       P[c * 3] = x; P[c * 3 + 1] = y; P[c * 3 + 2] = z; Y[c] = y;
       const surf = r.surf[i], w = weights(surf);
       let sw = track.surface(r, s, clamp(d, -hw, hw)); if (sw === 'rail' || sw === 'wood' || sw === 'water') sw = 'snow';
       const v = sw !== surf ? weights(sw) : w;
+      if (r.side?.look === 'mine') { v[1] = 1; v[3] = 0; }
       const fade = 1 - smoothstep(0, 2.2, x0), e = d < 0 ? r.left[i] : r.right[i];
       let ice = v[0] * fade, rock = v[1] * fade, pow = v[2] * fade + (1 - fade) * 0.6;
       if (e === 'ice') ice = Math.max(ice, smoothstep(0.4, 1.6, x0) * 0.9 * (1 - smoothstep(9, 15, x0)));
       if (e === 'rock') { rock = Math.max(rock, smoothstep(0.6, 2, x0) * 0.6 * (1 - smoothstep(8, 15, x0))); pow *= 0.5; }
+      // side roads grow out of the main road's snow instead of starting at a hard line
+      if (hide && track.partner(r, s)) { q2.s = track.partnerS(r, track.main, s); track.project(track.main, x, z, q2); const o = Math.abs(q2.d) - track.main.at(track.main.hw, q2.s), k = smoothstep(-0.5, 6, o); ice *= k; rock *= k; if (o < 0) P[c * 3 + 1] -= 0.25; }
       W[c * 4] = ice; W[c * 4 + 1] = rock; W[c * 4 + 2] = pow; W[c * 4 + 3] = v[3] * fade;
       R[c * 3] = s; R[c * 3 + 1] = d; R[c * 3 + 2] = d / hw;
     }
@@ -67,7 +74,7 @@ export function roadMeshes(track: Track, terrain: Terrain, r: Route, material: T
       const s = (rows[a + i] + rows[a + i + 1]) / 2;
       for (let c = 0; c < cols - 1; c++) {
         const d = (rowR[a + i][c * 3 + 1] + rowR[a + i][c * 3 + 4]) / 2;
-        let hole = false; for (const g of r.gaps) if (g.kind !== 'lake' && s > g.s0 && s < g.s1 && d > (g.d0 ?? -999) && d < (g.d1 ?? 999)) hole = true;
+        let hole = false; for (const g of r.gaps) if (g.kind !== 'lake' && s > g.s0 && s < g.s1 && d > (g.d0 ?? -999) && d < (g.d1 ?? 999) && (g.d0 === undefined || Math.abs(d) < r.at(r.hw, s) + 1.4)) hole = true;
         if (hole) continue;
         const q = i * cols + c; idx.push(q, q + 1, q + cols, q + 1, q + cols + 1, q + cols);
       }
@@ -100,12 +107,12 @@ function rowNormals(rows: Float32Array[], cols: number): Float32Array[] {
 
 /** Everything beside the road: fine squares close to it, coarse ones far away, with skirts against cracks. */
 export function terrainMeshes(terrain: Terrain, material: THREE.Material, holes: (x: number, z: number) => boolean): THREE.Mesh[] {
-  const out: THREE.Mesh[] = [], SIZE = 192, M = 760;
+  const out: THREE.Mesh[] = [], SIZE = 192, M = 760; const far = new Map<string, { pos: number[]; nor: number[]; w: number[]; idx: number[] }>();
   const x0 = Math.floor((terrain.minX - M) / SIZE), x1 = Math.ceil((terrain.maxX + M) / SIZE), z0 = Math.floor((terrain.minZ - M) / SIZE), z1 = Math.ceil((terrain.maxZ + M) / SIZE);
   for (let gx = x0; gx < x1; gx++) for (let gz = z0; gz < z1; gz++) {
     const cx = (gx + 0.5) * SIZE, cz = (gz + 0.5) * SIZE;
-    terrain.height(cx, cz); const far = terrain.near.out;
-    const cells = far < 140 ? 36 : far < 330 ? 18 : 8, st = SIZE / cells, n = cells + 3;
+    terrain.height(cx, cz); const away = terrain.near.out;
+    const cells = away < 130 ? 36 : away < 300 ? 18 : 8, st = SIZE / cells, n = cells + 3;
     const H = new Float32Array(n * n), O = new Float32Array(n * n);
     for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const x = gx * SIZE + (i - 1) * st, z = gz * SIZE + (j - 1) * st; H[i * n + j] = terrain.height(x, z); O[i * n + j] = terrain.near.out; }
     const v = cells + 1, skirt = v * 4, count = v * v + skirt, pos = new Float32Array(count * 3), nor = new Float32Array(count * 3), w = new Float32Array(count * 4); const idx: number[] = [];
@@ -120,7 +127,7 @@ export function terrainMeshes(terrain: Terrain, material: THREE.Material, holes:
     }
     for (let i = 0; i < cells; i++) for (let j = 0; j < cells; j++) {
       const k = i * v + j, x = gx * SIZE + (i + 0.5) * st, z = gz * SIZE + (j + 0.5) * st;
-      if (far < 200 && holes(x, z)) continue;
+      if (away < 200 && holes(x, z)) continue;
       // cut along the shorter height difference for smoother ridges
       const h00 = pos[k * 3 + 1], h11 = pos[(k + v + 1) * 3 + 1], h01 = pos[(k + 1) * 3 + 1], h10 = pos[(k + v) * 3 + 1];
       if (Math.abs(h00 - h11) < Math.abs(h01 - h10)) idx.push(k, k + 1, k + v + 1, k, k + v + 1, k + v); else idx.push(k, k + 1, k + v, k + 1, k + v + 1, k + v);
@@ -130,9 +137,52 @@ export function terrainMeshes(terrain: Terrain, material: THREE.Material, holes:
     const edge = (f: (i: number) => number, flip: boolean): void => { for (let i = 0; i < v; i++) { const k = f(i); pos.set([pos[k * 3], pos[k * 3 + 1] - drop, pos[k * 3 + 2]], s * 3); nor.set([nor[k * 3], nor[k * 3 + 1], nor[k * 3 + 2]], s * 3); w.set([0, 0, w[k * 4 + 2], 0], s * 4); if (i > 0) { const a = f(i - 1), b = k, c = s - 1, d = s; void flip; idx.push(a, b, c, b, d, c, a, c, b, b, c, d); } s++; } };
     edge(i => i, true); edge(i => cells * v + i, false); edge(i => i * v, false); edge(i => i * v + cells, true);
     if (!idx.length) continue;
+    if (cells < 36) { const k = `${Math.floor(gx / 4)}:${Math.floor(gz / 4)}`; let f = far.get(k); if (!f) { f = { pos: [], nor: [], w: [], idx: [] }; far.set(k, f); } const b = f.pos.length / 3; for (const v of pos) f.pos.push(v); for (const v of nor) f.nor.push(v); for (const v of w) f.w.push(v); for (const v of idx) f.idx.push(v + b); continue; }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('aW', new THREE.BufferAttribute(w, 4)); g.setIndex(idx); g.computeBoundingSphere();
     const m = new THREE.Mesh(g, material); m.receiveShadow = true; m.matrixAutoUpdate = false; m.name = `terrain:${gx}:${gz}`; m.renderOrder = 2; out.push(m);
   }
+  for (const [k, f] of far) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(f.pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(f.nor, 3)); g.setAttribute('aW', new THREE.Float32BufferAttribute(f.w, 4)); g.setIndex(f.idx); g.computeBoundingSphere(); const m = new THREE.Mesh(g, material); m.receiveShadow = true; m.matrixAutoUpdate = false; m.name = `terrainFar:${k}`; m.renderOrder = 2; out.push(m); }
   return out;
 }
 void clamp01;
+
+/** Ice walls of canyons and crevasses, plus the dark bottom of crevasses. */
+export function gapMeshes(r: Route, track: Track, material: THREE.Material): THREE.Mesh[] {
+  const pos: number[] = [], nor: number[] = [], w: number[] = [], rd: number[] = [], idx: number[] = [];
+  const P = (s: number, d: number): [number, number, number] => { const cx = r.at(r.x, s), cz = r.at(r.z, s), fx = r.at(r.fx, s), fz = r.at(r.fz, s); return [cx - fz * d, r.at(r.y, s) + track.profile(r, s, d), cz + fx * d]; };
+  const sheet = (rim: [number, number, number][], nx: number, nz: number, depth: number, lean: number, ice: number): void => {
+    const R = 9, b = pos.length / 3, n = rim.length;
+    for (let j = 0; j <= R; j++) for (let i = 0; i < n; i++) { const [x, y, z] = rim[i], t = j / R, dn = depth * Math.pow(t, 1.25), q = (noise2(x * 0.23 + z * 0.17, y * 0.11 - dn * 0.16, 31) * 1.5 + noise2(x * 0.7 + z * 0.5, dn * 0.35, 32) * 0.5) * smoothstep(0, 0.2, t) * Math.min(1.6, depth * 0.1) + lean * t - 0.1; pos.push(x - nx * q, y - dn + 0.02, z - nz * q); nor.push(nx, 0.15, nz); w.push(ice, 0, 0, 0); rd.push(0, 0, 0); }
+    for (let j = 0; j < R; j++) for (let i = 0; i < n - 1; i++) { const a = b + j * n + i; idx.push(a, a + 1, a + n, a + 1, a + n + 1, a + n); }
+  };
+  for (const g of r.gaps) {
+    if (g.kind !== 'canyon' && g.kind !== 'crevasse') continue;
+    const full = g.d0 === undefined, hw = r.at(r.hw, g.s0), a = Math.max(-hw - (full ? 26 : 1.5), g.d0 ?? -99), b = Math.min(hw + (full ? 26 : 1.5), g.d1 ?? 99), n = full ? 34 : 9, depth = full ? 40 : 9;
+    const row = (s: number): [number, number, number][] => Array.from({ length: n + 1 }, (_, i) => P(s, a + (b - a) * i / n)), fx = r.at(r.fx, g.s0), fz = r.at(r.fz, g.s0);
+    sheet(row(g.s0), fx, fz, depth, full ? -3 : -0.6, 1); sheet(row(g.s1), -fx, -fz, depth, full ? -3 : -0.6, 1);
+    if (!full) for (const [d, sg] of [[a, 1], [b, -1]] as const) sheet(Array.from({ length: 5 }, (_, i) => P(g.s0 + (g.s1 - g.s0) * i / 4, d)), -fz * sg, fx * sg, depth, -0.6, 1);
+  }
+  if (!idx.length) return [];
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aW', new THREE.Float32BufferAttribute(w, 4)); g.setAttribute('aRoad', new THREE.Float32BufferAttribute(rd, 3)); g.setIndex(idx); g.computeVertexNormals();
+  const N = g.getAttribute('normal') as THREE.BufferAttribute; for (let i = 0; i < N.count; i++) if (N.getX(i) * nor[i * 3] + N.getZ(i) * nor[i * 3 + 2] < 0) N.setXYZ(i, -N.getX(i), -N.getY(i), -N.getZ(i));
+  const m = new THREE.Mesh(g, material); m.name = 'road:gaps'; m.receiveShadow = true; m.matrixAutoUpdate = false; return [m];
+}
+
+/** The inside of a tunnel: an uneven arch swept along the route. */
+export function tunnelMesh(r: Route, a: number, b: number, material: THREE.Material, kind: 'cave' | 'mine'): THREE.Mesh {
+  const cave = kind === 'cave', N = 22, pos: number[] = [], w: number[] = [], idx: number[] = []; let rows = 0;
+  for (let s = a - 1; s <= b + 1.01; s += 2, rows++) {
+    const cx = r.at(r.x, s), cz = r.at(r.z, s), fx = r.at(r.fx, s), fz = r.at(r.fz, s), y = r.at(r.y, s), hw = r.at(r.hw, s), mouth = Math.min(s - a, b - s);
+    const swell = cave ? 1 + 0.35 * noise2(s * 0.031, 3.3, 5) + 0.15 * Math.sin(s * 0.05) : 1 + 0.12 * noise2(s * 0.06, 1.7, 6), W = hw + (cave ? 1.5 + 1.8 * Math.max(0, swell - 1) * 3 : 0.95), H = (cave ? 6.6 : 5.5) * (0.85 + 0.15 * smoothstep(0, 14, mouth)) * swell;
+    for (let i = 0; i <= N; i++) {
+      const t = i / N * Math.PI, c = Math.cos(t), sn = Math.sin(t), p = cave ? 0.72 : 0.42; let d = -Math.sign(c) * Math.pow(Math.abs(c), p) * W, h = Math.pow(sn, cave ? 0.8 : 0.45) * H - 0.5;
+      const q = noise2(d * 0.35 + s * 0.02, s * 0.21 + h * 0.3, 9) * (cave ? 0.75 : 0.45) + noise2(d * 0.9, s * 0.6 + h, 10) * (cave ? 0.3 : 0.28); const k = smoothstep(0, 1.2, h + 0.4);
+      d += (-c) * q * k; h += sn * q * k;
+      if (h > 0.2 && Math.abs(d) < hw + 0.5 && h < 3) d = Math.sign(d || 1) * (hw + 0.5);
+      pos.push(cx - fz * d, y + h, cz + fx * d); w.push(cave ? 0.96 : 0, cave ? 0 : 1, cave ? 0.2 : 0, 0);
+    }
+  }
+  const n = N + 1; for (let j = 0; j < rows - 1; j++) for (let i = 0; i < N; i++) { const q = j * n + i; idx.push(q, q + n, q + 1, q + 1, q + n, q + n + 1); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aW', new THREE.Float32BufferAttribute(w, 4)); g.setIndex(idx); g.computeVertexNormals(); g.computeBoundingSphere();
+  const m = new THREE.Mesh(g, material); m.name = 'road:tunnel'; m.matrixAutoUpdate = false; m.receiveShadow = true; m.castShadow = true; return m;
+}

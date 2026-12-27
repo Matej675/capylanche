@@ -84,8 +84,8 @@ def eye_parts(sg, seg=1.0):
             rr = rr if abs(u * 2 - 1) < .99 else 1.02
             return np.array([np.sin(la) * 1.03, cl * np.sin(ph), cl * np.cos(ph)]) * r * rr
         return f, len(prof) - 1
-    f, n = lid(40, 150, 4, 1, 1.13); add(f, int(12 * seg), n, 'lidU', 1)
-    f, n = lid(-40, -140, 3, -1, 1.10); add(f, int(10 * seg), n, 'lidD', 1)
+    f, n = lid(40, 150, 4, 1, 1.085); add(f, int(12 * seg), n, 'lidU', 1)
+    f, n = lid(-40, -140, 3, -1, 1.075); add(f, int(10 * seg), n, 'lidD', 1)
     return out
 
 
@@ -153,7 +153,7 @@ def main():
     import xatlas
     at = xatlas.Atlas(); at.add_mesh(uv_scale_warp(V).astype(np.float32), F.astype(np.uint32), N.astype(np.float32))
     co = xatlas.ChartOptions(); co.max_cost = 6.0; co.normal_deviation_weight = 1.2; co.roundness_weight = .02; co.straightness_weight = 3.0; co.normal_seam_weight = 1.0; co.max_iterations = 3
-    po = xatlas.PackOptions(); po.resolution = 2048; po.padding = 7; po.bilinear = True; po.bruteForce = True; po.create_image = False
+    po = xatlas.PackOptions(); po.resolution = 2048; po.padding = 7; po.bilinear = True; po.bruteForce = False; po.create_image = False
     at.generate(co, po); vm, F2, uv = at[0]; log('uv charts', at.chart_count, 'fill', round(at.utilization, 3), at.width, at.height)
     V, N, kind, fixed, rad = V[vm], N[vm], kind[vm], fixed[vm], rad[vm]; F = F2.astype(np.int64)
     w, j = finish(V, N, F, kind, fixed, G, parts); fl, mi = attributes(V, N, G, parts, kind, rad)

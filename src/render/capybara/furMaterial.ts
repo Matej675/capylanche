@@ -45,7 +45,7 @@ float furLen = aFlow.w * .06 * uFurLen;
   vec3 bp = position; if (uHat2.y > .5) bp.x = abs(bp.x); cover = max(cover, 1. - smoothstep(uHatBall.w - .02, uHatBall.w + .006, distance(bp, uHatBall.xyz)));
   furLen *= mix(1., uHat.y, cover);
   // the scarf ring presses the coat down
-  float sc = position.y + .30 * position.z - .815; furLen *= mix(1., uHat.w, 1. - smoothstep(.05, .10, abs(sc)));
+  float sc = position.y + .30 * position.z - .838; furLen *= mix(1., uHat.w, 1. - smoothstep(.05, .10, abs(sc)));
 }
 vLen = furLen;
 #ifdef FUR_SHELL
@@ -56,7 +56,7 @@ vLen = furLen;
   #endif
   float bend = vH * vH;
   // coarse guard hair: rises first, then lies down along the coat; wind and inertia bend the tips
-  transformed += normalize(objectNormal) * furLen * vH * (.80 - .22 * vH) + fl * furLen * bend * .95 + uWind * bend * (furLen * 22.);
+  transformed += normalize(objectNormal) * furLen * vH * (.80 - .22 * vH) + fl * furLen * bend * .95 + uWind * bend * (furLen * 1.5);
 #endif
 `;
 
@@ -79,7 +79,7 @@ const FRAG_COLOR = /* glsl */`
     vec4 st = texture2D(tStrand, vUvF * STRAND_TILE);
     float tip = st.r;
     if (tip < vH * .96 + .02 || vLen < .0012) discard;
-    lum = mix(lum, (.52 + .72 * vH) * (.74 + .52 * st.g), .70); hue = mix(hue, st.b, .55);
+    lum = mix(lum, 1., .35) * (.58 + .60 * vH) * (.84 + .32 * st.g); hue = mix(hue, st.b, .30);
     furAO *= mix(.55, 1.06, vH);
   #else
     furAO *= mix(1., .80, smoothstep(.004, .02, vLen));
@@ -93,11 +93,11 @@ const FRAG_COLOR = /* glsl */`
   c = mix(c, uDark * .55, clamp(mk.g * uMarks.y * (1. + (hue - .5) * .5), 0., .96));
   c = mix(c, uDark * .8, mk.b * uMarks.z * .85);
   // agouti: every hair is banded, some run red, some run grey-yellow
-  c *= mix(vec3(1.20, 1.0, .76), vec3(.86, 1.0, 1.14), smoothstep(.15, .85, hue)) * (.86 + .30 * smoothstep(.62, .95, hue));
-  c *= mix(lum, .85 + .3 * (lum - .75), furBare * .6);
+  c *= mix(vec3(1.07, .97, .84), vec3(.94, 1.02, 1.12), smoothstep(.15, .85, hue)) * (.92 + .20 * smoothstep(.62, .95, hue));
+  c *= mix(lum, .60 + .3 * (lum - .75), furBare * .8);
   furRough = mix(.86, mix(.62, .30, sk.r), max(furBare * .7, sk.r));
   if (furEye > .5) {
-    float r = vMisc.y; vec3 iris = mix(vec3(.050, .020, .009), vec3(.115, .050, .020), smoothstep(.10, .42, r));
+    float r = vMisc.y; vec3 iris = mix(vec3(.030, .012, .006), vec3(.070, .028, .011), smoothstep(.10, .42, r));
     c = mix(vec3(.004), iris, smoothstep(.17, .21, r)); c = mix(c, vec3(.012, .007, .005), smoothstep(.42, .56, r));
     furRough = .045; furAO = 1.;
   }
@@ -106,7 +106,7 @@ const FRAG_COLOR = /* glsl */`
   // soot: uneven, darkest on the tips
   float s = uSinge * smoothstep(.95, .25, hue * .55 + .45 * fur.r - uSinge * .55 + .10) * (1. - furEye);
   c = mix(c, vec3(.010, .009, .009) + c * .06, clamp(s, 0., .97)); furRough = mix(furRough, .97, s);
-  diffuseColor.rgb = c;
+  diffuseColor.rgb = mix(vec3(dot(c, vec3(.30, .55, .15))), c, .90);
 }
 `;
 
@@ -127,7 +127,7 @@ const FRAG_SNOW = /* glsl */`
 const FRAG_LIGHT = /* glsl */`
 {
   float nv = saturate(dot(geometryNormal, geometryViewDir));
-  reflectedLight.indirectDiffuse *= furAO; reflectedLight.directDiffuse *= mix(1., furAO, .45); reflectedLight.indirectSpecular *= furAO * mix(.45, 1., furEye);
+  reflectedLight.indirectDiffuse *= furAO; reflectedLight.directDiffuse *= mix(1., furAO, .45); reflectedLight.indirectSpecular *= furAO * mix(.45, .38, furEye);
   float rim = pow(1. - nv, 2.6) * (1. - furEye) * (1. - .75 * furBare) * (1. - uSinge * .8);
   vec3 lit = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse;
   reflectedLight.directDiffuse += lit * rim * .85 + rim * .06 * reflectedLight.indirectDiffuse;

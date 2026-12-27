@@ -73,7 +73,7 @@ export class CapybaraView {
     const d = capyDef(id); this.id = id; this.idn = IDENTITY[id]; this.eyeOpen = d.eyeOpen; this.scale = d.scale; this.inner.scale.setScalar(d.scale);
     const f = this.fur; f.uBase.value.set(d.fur.base); f.uBelly.value.set(d.fur.belly); f.uSnout.value.set(d.fur.snout); f.uDark.value.set(d.fur.dark); f.uMarks.value.set(this.idn.grey, this.idn.mask, this.idn.freckles, this.idn.darkEars); f.uFurLen.value = this.idn.furLen;
     this.rig.setBind(this.assets.bind(id)); for (const l of [this.armL, this.armR, this.legL, this.legR]) l.init();
-    this.rig.b.head.scale.setScalar(this.idn.head); for (const n of ['eyeL', 'eyeR', 'lidUL', 'lidUR', 'lidDL', 'lidDR'] as const) this.rig.b[n].scale.setScalar(this.idn.eye);
+    this.rig.b.head.scale.setScalar(this.idn.head); for (const n of ['eyeL', 'eyeR', 'lidUL', 'lidUR', 'lidDL', 'lidDR'] as const) this.rig.b[n].scale.setScalar(this.idn.eye * 1.08);
     this.setGeometry(); this.wear.setCapy(id, this.lod); this.placeHeadTop();
   }
 
@@ -275,19 +275,19 @@ export class CapybaraView {
     B.earR.rotation.set(-.55 * Math.max(0, -ear) * ek + (.15 * Math.max(0, ear)) * ek + ((this.flickSide < 0 ? .5 * fk : 0) + er * .6) * ek, 0, this.idn.earOut * ek + .28 * Math.max(0, -ear) * ek - (flap + er) * ek + this.wear.earTilt, 'XYZ'); B.earR.scale.setScalar(k);
     // ---- attachment points
     const sm = this.shoulderMount; v1.set(-.315, .155, -.02); v1.applyQuaternion(chestQ).add(chestP); sm.position.copy(v1); e.set(clamp(-p.lookPitch * .5, -.3, .3), clamp(p.lookYaw * .35, -.35, .35), 0); sm.quaternion.setFromEuler(e); q1.copy(chestQ); sm.quaternion.slerp(q1, 1 - Math.max(.75, p.aim));
-    this.rightPaw.position.set(.004, -.030, .052);
+    this.rightPaw.position.set(.004, -.080, .050);
   }
 
   private shoulder(b: THREE.Bone, s: 1 | -1, y: number, chestP: THREE.Vector3): void { const k = ss(.05, .55, y - chestP.y); b.rotation.set(0, 0, s * .42 * k); b.position.y = this.rig.rest[this.rig.bones.indexOf(b) * 3 + 1] + .02 * k; }
 
   /** open 0..1 -> both lids turn about the line through the eye corners. */
   private lids(s: 1 | -1, open: number): void {
-    const up = -9 + 43 * open, lo = -11 - 22 * open, ax = s > 0 ? EYE_AXIS_L : EYE_AXIS_R, B = this.rig.b;
+    const up = -12 + 32 * open, lo = -11 - 20 * open, ax = s > 0 ? EYE_AXIS_L : EYE_AXIS_R, B = this.rig.b;
     (s > 0 ? B.lidUL : B.lidUR).quaternion.setFromAxisAngle(ax, (40 - up) * DEG); (s > 0 ? B.lidDL : B.lidDR).quaternion.setFromAxisAngle(ax, (-40 - lo) * DEG);
   }
 
   /** Numbers for budgets. */
-  stats(): { triangles: number; draws: number } { let tri = 0, draws = 0; this.root.traverseVisible(o => { const m = o as THREE.Mesh; if (!m.isMesh) return; draws++; const g = m.geometry as THREE.InstancedBufferGeometry; tri += (g.index ? g.index.count : g.attributes.position.count) / 3 * (m === this.shell ? this.shells : g.isInstancedBufferGeometry ? g.instanceCount : 1); }); return { triangles: Math.round(tri), draws }; }
+  stats(): { triangles: number; draws: number } { let tri = 0, draws = 0; this.root.traverseVisible(o => { const m = o as THREE.Mesh; if (!m.isMesh) return; draws++; const g = m.geometry as THREE.InstancedBufferGeometry; tri += (g.index ? g.index.count : g.attributes.position.count) / 3 * (m === this.shell ? this.shells : g.isInstancedBufferGeometry ? this.wear.fluffLayers : 1); }); return { triangles: Math.round(tri), draws }; }
 
   dispose(): void { this.root.removeFromParent(); this.wear.dispose(); for (const m of this.mats) m.dispose(); this.rig.dispose(); }
 }
