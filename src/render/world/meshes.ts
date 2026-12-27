@@ -55,7 +55,7 @@ export function roadMeshes(track: Track, terrain: Terrain, r: Route, material: T
       const surf = r.surf[i], w = weights(surf);
       let sw = track.surface(r, s, clamp(d, -hw, hw)); if (sw === 'rail' || sw === 'wood' || sw === 'water') sw = 'snow';
       const v = sw !== surf ? weights(sw) : w;
-      if (r.side?.look === 'mine') { v[1] = 1; v[3] = 0; }
+      if (r.side?.look === 'mine' && tunnel) { const e = smoothstep(0.50, 0.92, Math.abs(d) / hw + 0.22 * noise2(s * 0.11, d > 0 ? 3 : 8, 22) + 0.10 * noise2(s * 0.6, d * 0.7, 23)); const bed = smoothstep(1.7, 0.9, Math.abs(d)) * smoothstep(-0.35, 0.5, noise2(s * 0.35, d * 0.8, 24)); v[1] = Math.max(0.10 + 0.90 * e, 0.8 * bed); v[2] = 0.25 * (1 - e); }   // packed snow, dirt along the walls
       if (tunnel && r.side?.look === 'cave') { const e = smoothstep(0.52, 0.86, Math.abs(d) / hw + 0.16 * noise2(s * 0.09, d > 0 ? 3 : 8, 21)); v[0] *= 1 - 0.95 * e; v[2] = Math.max(v[2], 0.8 * e); }
       const fade = tunnel ? 1 : 1 - smoothstep(0, 2.2, x0), e = d < 0 ? r.left[i] : r.right[i];
       let ice = v[0] * fade, rock = v[1] * fade, pow = v[2] * fade + (1 - fade) * 0.6;
@@ -269,12 +269,13 @@ export function ceilingAt(r: Route, s: number, d: number, a: number, b: number, 
   for (let i = 0; i < RIB; i++) { const x0 = q[i * 2], x1 = q[i * 2 + 2], lo = Math.min(x0, x1), hi = Math.max(x0, x1); if (d < lo || d > hi || hi - lo < 1e-4) continue; const t = (d - x0) / (x1 - x0); best = Math.max(best, q[i * 2 + 1] + (q[i * 2 + 3] - q[i * 2 + 1]) * t); }
   return best;
 }
-export interface Glow { p: THREE.Vector3; r: number; g: number; b: number }
+/** tight: 0 = light carries far, larger = a small pool with darkness around it */
+export interface Glow { p: THREE.Vector3; r: number; g: number; b: number; tight?: number }
 /** Light pools of the lamps, baked into the walls and the floor of a tunnel. */
 export function bakeGlows(g: THREE.BufferGeometry, glows: Glow[]): void {
   const pos = g.getAttribute('position'), nor = g.getAttribute('normal'), out = new Float32Array(pos.count * 3), bs = g.boundingSphere ?? (g.computeBoundingSphere(), g.boundingSphere!); const near = glows.filter(q => q.p.distanceTo(bs.center) < bs.radius + 24);
   for (let i = 0; i < pos.count; i++) { const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
-    for (const q of near) { const dx = q.p.x - x, dy = q.p.y - y, dz = q.p.z - z, d2 = dx * dx + dy * dy + dz * dz; if (d2 > 576) continue; const d = Math.sqrt(d2) || 1, f = Math.abs(nor.getX(i) * dx + nor.getY(i) * dy + nor.getZ(i) * dz) / d, k = (0.3 + 0.7 * f) / (1 + d2 / 7) * smoothstep(24, 12, d); out[i * 3] += q.r * k; out[i * 3 + 1] += q.g * k; out[i * 3 + 2] += q.b * k; } }
+    for (const q of near) { const dx = q.p.x - x, dy = q.p.y - y, dz = q.p.z - z, d2 = dx * dx + dy * dy + dz * dz; if (d2 > 576) continue; const d = Math.sqrt(d2) || 1, f = Math.abs(nor.getX(i) * dx + nor.getY(i) * dy + nor.getZ(i) * dz) / d, k = (0.3 + 0.7 * f) / (1 + d2 / 7) * smoothstep(24, 12, d) / (1 + d2 * (q.tight ?? 0)); out[i * 3] += q.r * k; out[i * 3 + 1] += q.g * k; out[i * 3 + 2] += q.b * k; } }
   g.setAttribute('aLit', new THREE.BufferAttribute(out, 3));
 }
 

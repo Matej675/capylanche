@@ -6,6 +6,7 @@ import type { Route, Track } from '../../sim/track';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { propMaterial, type PropField, type PropItem, type PropLibrary } from '../props/PropLibrary';
 import { covered, type Terrain } from './terrain';
+import { mineLining } from './lining';
 import { tunnelMesh, bakeGlows, ceilingAt, type Glow } from './meshes';
 
 const P = (r: Route, s: number, d: number, dy = 0): THREE.Vector3 => { const cx = r.at(r.x, s), cz = r.at(r.z, s), fx = r.at(r.fx, s), fz = r.at(r.fz, s); return new THREE.Vector3(cx - fz * d, r.at(r.y, s) + dy, cz + fx * d); };
@@ -53,8 +54,8 @@ export class Structures {
           // lanterns on the outside of the bends, so that the way ahead can be read from afar
           for (let s = a + 10, k = 0; s < b - 4; s += 19, k++) { const bend = r.at(r.k, s), side = Math.abs(bend) > 0.006 ? Math.sign(bend) : k % 2 ? 1 : -1, hw = r.at(r.hw, s), d = -side * hw * 0.72, p = P(r, s, d, up(s, d) + 0.05); put('mine_lamp', p, 0, 1.15); this.glows.push({ p: p.clone().setY(p.y - 1.1), r: 4.6, g: 2.5, b: 1.05 }); }
         } else {
-          for (let s = a + 5; s < b - 2; s += 8) { put('mine_frame', P(r, s, 0, 0), r.at(r.yaw, s), Math.max(1, (r.at(r.hw, s) * 2 + 0.6) / 7)); }
-          for (let s = a + 9, k = 0; s < b - 3; s += 16, k++) { const d = k % 2 ? 1.6 : -1.6, p = P(r, s, d, up(s, d) + 0.05); put('mine_lamp', p, 0, 1.1); this.glows.push({ p: p.clone().setY(p.y - 1), r: 4.2, g: 2.0, b: 0.7 }); }
+          if (lib.has('mine_frame')) for (const m of mineLining(r, a, b, lib, track.def.seed + 5)) { this.own.push(m.geometry); g.add(m); this.lit.push(m); }
+          for (let s = a + 6.5, k = 0; s < b - 3; s += 15, k++) { const d = k % 2 ? 1.6 : -1.6, p = P(r, s, d, up(s, d) + 0.05); put('mine_lamp', p, 0, 1.1); this.glows.push({ p: p.clone().setY(p.y - 1), r: 7.6, g: 4.7, b: 2.3, tight: 0.022 }); }
           for (let s = a + 12; s < b; s += 31) { const sd = rng.sign(); put(rng.chance(0.5) ? 'barrel' : 'crate_wood', P(r, s, sd * (r.at(r.hw, s) + 0.1), 0), rng.range(0, 6), 0.9); }
         }
       }

@@ -16,18 +16,8 @@ def frame_set(z, lod, r=.24, sag=0., snow=False, seed=0, W=7., H=5.):
     x = np.linspace(-W / 2 - .85, W / 2 + .85, 6 if lod == 0 else 3); g.add(tube(np.column_stack([x, H + r + .02 - sag * (1 - (x / (W / 2 + .85)) ** 2) * 0 + .03 * np.sin(x * 1.3 + seed), 0 * x + z]), r * 1.12, s6, 'timber', OLD, caps=True, wob=.05, endlayer='logend'))
     return g
 def mine_frame(lod):
-    """Tunnel support, clear opening 7 x 5 m, 0.6 m deep, with lagging boards that run on to the next frame."""
-    reseed(60); g = frame_set(0, lod, .25); r = np.random.default_rng(60); L = 8.9
-    # frames stand 8 m apart: the boards meet halfway, and a slim post with a cross pole covers the joints
-    n = 9 if lod == 0 else 5
-    for i in range(n):
-        x = -3.95 + 7.9 * (i + .5) / n; g.add(box(7.9 / n * r.uniform(.86, .97), .07, L, .01 if lod == 0 else 0, 'timber', np.array(OLD2) * r.uniform(.62, 1.1), 2).move(x, 5.60 + r.uniform(-.015, .03), 0))
-    n = 6 if lod == 0 else 3
-    for s in (-1, 1):
-        for i in range(n): g.add(box(.07, 3.0 / n * r.uniform(.88, .98), L, .01 if lod == 0 else 0, 'timber', np.array(OLD2) * r.uniform(.62, 1.1), 2).move(s * (4.02 + r.uniform(0, .035)), .16 + (i + .5) * 3.0 / n, 0))
-        for i in range(2): g.add(box(.07, .34 * r.uniform(.8, 1.1), L, .01 if lod == 0 else 0, 'timber', np.array(OLD2) * r.uniform(.62, 1.1), 2).move(s * 4.03, 3.75 + i * .95, 0))
-        g.add(tube([(s * 3.88, -.3, 4.), (s * 3.90, 2.6, 4.), (s * 3.88, 5.50, 4.)], .115, 7 if lod == 0 else 5, 'timber', np.array(OLD2) * r.uniform(.8, 1.0), vscale=1.2))
-    g.add(tube([(-4.0, 5.47, 4.), (0, 5.45, 4.), (4.0, 5.47, 4.)], .105, 7 if lod == 0 else 5, 'timber', np.array(OLD2) * .9, vscale=1.2))
+    """Tunnel support, clear opening 7 x 5 m, 0.6 m deep. The boards between two of them are laid in the game, along the bends (src/render/world/lining.ts)."""
+    reseed(60); g = frame_set(0, lod, .25)
     if lod == 0:
         for s in (-1, 1):
             for y in (4.95, 5.25): g.add(tube([(s * 3.72 + .27 * math.sin(a), y, .27 * math.cos(a)) for a in np.linspace(0, 2 * np.pi, 9)], .028, 4, 'rope', (.8, .75, .7), vscale=2.4))
@@ -75,8 +65,8 @@ def rail(lod):
     X = [-1.75, -1.35, -1.12, -.8, -.4, 0, .4, .8, 1.12, 1.35, 1.75] if lod == 0 else [-1.7, -1.12, 0, 1.12, 1.7]; nz_ = 16 if lod == 0 else 2; B = np.zeros((nz_, len(X), 3))
     for j in range(nz_):
         for i, x in enumerate(X):
-            e = min(1, max(0, (1.75 - abs(x)) / .6)); z = -L / 2 + L * j / (nz_ - 1); k = 0 if j in (0, nz_ - 1) else 1; B[j, i] = (x, -.16 + .215 * e + k * e * r.uniform(-.022, .022), z)
-    bed = grid(B, 'rock', (.50, .40, .33), snow=0, flip=True); bed = bed if bed.fn()[:, 1].mean() > 0 else grid(B, 'rock', (.50, .40, .33), snow=0); g.add(bed)
+            e = min(1, max(0, (1.75 - abs(x)) / .6)); z = -L / 2 + L * j / (nz_ - 1); k = 0 if j in (0, nz_ - 1) else 1; B[j, i] = (x, -.18 + .185 * e + k * e * r.uniform(-.022, .022), z)
+    bed = grid(B, 'rock', (.46, .44, .44), snow=0, flip=True); bed = bed if bed.fn()[:, 1].mean() > 0 else grid(B, 'rock', (.46, .44, .44), snow=0); g.add(bed)
     return finish(g.set(snow=0), dist=.5)
 def minecart(lod):
     """Ore cart on the rails: wheels sit on y = 0.24 (rail top) so it can share the origin of rail_segment. 1.5 m long."""
@@ -122,7 +112,7 @@ def mine_lamp(lod):
 if __name__ == '__main__':
     only = sys.argv[3].split(',') if len(sys.argv) > 3 else None
     S = dict(mine_entrance=mine_entrance, mine_frame=mine_frame, rail_segment=rail, minecart=minecart, barrel=barrel, crate_wood=crate, mine_lamp=mine_lamp)
-    X = dict(mine_entrance=dict(opening=[7, 5], cull=1000), mine_frame=dict(opening=[7, 5], spacing=3, cull=160), rail_segment=dict(length=3, gauge=GAUGE, railTop=RAIL_TOP, sleeper=dict(spacing=.6, width=1.9, height=.13, depth=.22, y=.03), profile=(rail_profile() + [0, .09]).round(4).tolist(), cull=170), minecart=dict(railTop=RAIL_TOP, cull=220), mine_lamp=dict(light=[0, -.8, 0], cull=200), barrel=dict(cull=170), crate_wood=dict(cull=170)); pr = {}
+    X = dict(mine_entrance=dict(opening=[7, 5], cull=1000), mine_frame=dict(opening=[7, 5], spacing=5, cull=160), rail_segment=dict(length=3, gauge=GAUGE, railTop=RAIL_TOP, sleeper=dict(spacing=.6, width=1.9, height=.13, depth=.22, y=.03), profile=(rail_profile() + [0, .09]).round(4).tolist(), cull=170), minecart=dict(railTop=RAIL_TOP, cull=220), mine_lamp=dict(light=[0, -.8, 0], cull=200), barrel=dict(cull=170), crate_wood=dict(cull=170)); pr = {}
     for k, f in S.items():
         if only and k not in only: continue
         pr[k] = dict(lods=[f(0), f(1)], extra=X.get(k)); print(k, flush=True)

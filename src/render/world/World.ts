@@ -62,7 +62,7 @@ export class World {
     for (const r of track.routes) if (r.closed) { r.closed = false; track.openWalls(r); }
     this.terrain = new Terrain(track, def.seed); s.add(this.lamp); this.applyMood();
     const lvl = opt.level, mk = (road: boolean, inside: THREE.Vector4 | null = null): GroundMaterial => { const m = groundMaterial(tx, th.ground, this.sun.dir, col, road, lvl, inside); this.mats.push(m); return m; };
-    const road = mk(true), land = mk(false), cave = new THREE.Vector4(0.008, 0.075, 0.19, 0.15), caveF = new THREE.Vector4(0.03, 0.17, 0.34, 0.30), mine = new THREE.Vector4(0.012, 0.008, 0.005, 0.2);
+    const road = mk(true), land = mk(false), cave = new THREE.Vector4(0.008, 0.075, 0.19, 0.15), caveF = new THREE.Vector4(0.03, 0.17, 0.34, 0.30), mine = new THREE.Vector4(0.010, 0.011, 0.014, 0.24);
     const caveWall = mk(false, cave), mineWall = mk(false, mine), caveRoad = mk(true, caveF), mineRoad = mk(true, mine); caveWall.side = mineWall.side = THREE.DoubleSide;
     const add = (l: THREE.Mesh[]): void => { for (const m of l) { if (m.userData.shade) shadeOnly(m, true, true); else if (!m.userData.coarse) m.castShadow = true; if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere(); s.add(m); this.roads.push(m); } };
     // the shoulder of the main road must not stick through the ceiling of a tunnel next to it
@@ -111,7 +111,7 @@ export class World {
     const w = race ? race.mountain.weather : 0; this.weather += (w - this.weather) * (dt > 0 ? 1 - Math.exp(-0.8 * dt) : 1); 
     if (r) { const at = r.at(r.mainS, s), u = Math.min(1, Math.max(0, (at / this.track.finish - 0.69) / 0.15)); this.dusk += (u * u * (3 - 2 * u) - this.dusk) * (dt > 0 ? 1 - Math.exp(-1.2 * dt) : 1); }
     this.applyMood();
-    const cave = this.insideKind === 'cave'; let warm = 0; if (this.inside > 0.01) for (const q of this.structures.glows) if (q.r > 1) warm = Math.max(warm, 1 - q.p.distanceTo(focus) / 13); this.lamp.color.set(cave ? 0x58c4ff : 0xffa04a); if (cave && warm > 0) this.lamp.color.lerp(WARM, warm * 0.85); this.lamp.intensity = this.inside * (cave ? 16 + 26 * Math.max(0, warm) : 75) * (cave ? 1 : 0.9 + 0.1 * Math.sin(time * 13) * Math.sin(time * 7.3)); this.lamp.position.copy(focus).addScaledVector(forward, 5); this.lamp.position.y += 3.4;
+    const cave = this.insideKind === 'cave'; let warm = 0; if (this.inside > 0.01) for (const q of this.structures.glows) if (q.r > 1) warm = Math.max(warm, 1 - q.p.distanceTo(focus) / 13); this.lamp.color.set(cave ? 0x58c4ff : 0xffc68c); if (cave && warm > 0) this.lamp.color.lerp(WARM, warm * 0.85); this.lamp.intensity = this.inside * (cave ? 16 + 26 * Math.max(0, warm) : 13) * (cave ? 1 : 0.9 + 0.1 * Math.sin(time * 13) * Math.sin(time * 7.3)); this.lamp.position.copy(focus).addScaledVector(forward, 5); this.lamp.position.y += 3.4;
     // detail by distance
     const cp = camera.position; for (const b of this.land) if (b.near && b.far) { const dx = Math.max(b.x0 - cp.x, 0, cp.x - b.x1), dz = Math.max(b.z0 - cp.z, 0, cp.z - b.z1), n = dx * dx + dz * dz < 190 * 190; b.near.visible = n; b.far.visible = !n; }
     for (const m of this.roads) { const b = m.geometry.boundingSphere!; m.visible = Math.hypot(b.center.x - cp.x, b.center.z - cp.z) - b.radius < 760; }

@@ -236,7 +236,8 @@ diffuseColor.rgb = wC;
 `;
 const WATER_NORMAL = /* glsl */`{ vec2 r = (w0 + w1) * .55; normal = normalize(normal + (viewMatrix * vec4(r.x, 0., r.y, 0.)).xyz); }`;
 
-export interface PatchOpts { key: MatKey; inst: boolean; bake?: 0 | 1 | 2 | 3 }
+/** lit: the geometry carries baked lamp light in the attribute aLit (rgb) */
+export interface PatchOpts { key: MatKey; inst: boolean; bake?: 0 | 1 | 2 | 3; lit?: boolean }
 
 const cache = new Map<string, THREE.Material>();
 let tex: PropTextures | null = null;
@@ -305,7 +306,7 @@ const FRAG: Partial<Record<MatKey, { pars: string; map: string; normal: string; 
 
 /** Colour material for a family. bake: 1 = output albedo, 2 = output object-space normal + snow (used once to make the impostors). */
 export function propMaterial(o: PatchOpts): THREE.MeshStandardMaterial {
-  const id = `${o.key}|${o.inst ? 1 : 0}|${o.bake ?? 0}`; const hit = cache.get(id); if (hit) return hit as THREE.MeshStandardMaterial;
+  const id = `${o.key}|${o.inst ? 1 : 0}|${o.bake ?? 0}${o.lit ? '|lit' : ''}`; const hit = cache.get(id); if (hit) return hit as THREE.MeshStandardMaterial;
   const f = FRAG[o.key] ?? FRAG.solid!;
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0, side: o.key === 'foliage' || o.key === 'impostor' ? THREE.DoubleSide : THREE.FrontSide });
   m.name = `prop_${id}`; m.envMapIntensity = 1;
@@ -321,6 +322,7 @@ export function propMaterial(o: PatchOpts): THREE.MeshStandardMaterial {
     s = s.replace('#include <map_fragment>', f.map).replace('#include <normal_fragment_maps>', f.normal).replace('#include <roughnessmap_fragment>', f.rough).replace('#include <lights_fragment_maps>', SNOW_LIGHT);
     if (f.metal) s = s.replace('#include <metalnessmap_fragment>', f.metal);
     if (f.emissive) s = s.replace('#include <emissivemap_fragment>', f.emissive);
+    if (o.lit) { sh.vertexShader = sh.vertexShader.replace('#include <common>', 'attribute vec3 aLit; varying vec3 vLit;\n#include <common>').replace('#include <uv_vertex>', '#include <uv_vertex>\nvLit = aLit;'); s = s.replace('#include <common>', 'varying vec3 vLit;\n#include <common>').replace('#include <lights_physical_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb * vLit;\n#include <lights_physical_fragment>'); }
     if (o.key === 'foliage' || o.key === 'impostor') s = s.replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColorBlended *= .35; material.specularColor *= .35; material.specularF90 = .35;');
     if (o.key === 'water' && !o.bake) s = s.replace('#include <opaque_fragment>', '#include <opaque_fragment>\n gl_FragColor.a = .55;');   // mirrors the scene, see Pipeline
     if (o.bake === 1) s = s.replace('#include <opaque_fragment>', 'gl_FragColor = vec4(diffuseColor.rgb, 1.);').replace('#include <tonemapping_fragment>', '').replace('#include <fog_fragment>', '');
