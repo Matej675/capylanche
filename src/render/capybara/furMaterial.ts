@@ -5,6 +5,8 @@ export interface FurUniforms {
   uBase: { value: THREE.Color }; uBelly: { value: THREE.Color }; uSnout: { value: THREE.Color }; uDark: { value: THREE.Color }; uGrey: { value: THREE.Color };
   /** grey, mask, freckles, dark ears */
   uMarks: { value: THREE.Vector4 };
+  /** blaze, pale paws, patches, spots over the eyes; and the line along the back */
+  uCoat: { value: THREE.Vector4 }; uSaddle: { value: number }; uPale: { value: THREE.Color };
   uSinge: { value: number }; uSnow: { value: number };
   /** Fur displacement at the tips in root space, metres. */
   uWind: { value: THREE.Vector3 };
@@ -24,7 +26,7 @@ export interface FurTextures { fur: THREE.Texture; normal: THREE.Texture; region
 
 export const furUniforms = (): FurUniforms => ({
   uBase: { value: new THREE.Color() }, uBelly: { value: new THREE.Color() }, uSnout: { value: new THREE.Color() }, uDark: { value: new THREE.Color() }, uGrey: { value: new THREE.Color('#b9b2aa') },
-  uMarks: { value: new THREE.Vector4() }, uSinge: { value: 0 }, uSnow: { value: 0 }, uWind: { value: new THREE.Vector3() }, uFurLen: { value: 1 },
+  uMarks: { value: new THREE.Vector4() }, uCoat: { value: new THREE.Vector4() }, uSaddle: { value: 1 }, uPale: { value: new THREE.Color() }, uSinge: { value: 0 }, uSnow: { value: 0 }, uWind: { value: new THREE.Vector3() }, uFurLen: { value: 1 },
   uHatPlane: { value: new THREE.Vector4(0, 1, 0, 99) }, uHat: { value: new THREE.Vector4(.05, 1, 0, 1) }, uHat2: { value: new THREE.Vector4(.9, 0, 0, 0) }, uHatBall: { value: new THREE.Vector4(0, 0, 0, 0) }, uShells: { value: 8 }, uTime: { value: 0 }, uTuft: { value: 0 },
 });
 
@@ -78,7 +80,7 @@ vLen = furLen;
 const FRAG_PARS = SHAPE + /* glsl */`
 varying vec3 vMisc; varying vec3 vBind; varying float vLen, vTuft;
 uniform sampler2D tFur, tRegion, tMarks, tSkin, tStrand;
-uniform vec3 uBase, uBelly, uSnout, uDark, uGrey; uniform vec4 uMarks; uniform float uSinge, uSnow, uShells, uTime;
+uniform vec3 uBase, uBelly, uSnout, uDark, uGrey; uniform vec4 uMarks, uCoat; uniform vec3 uPale; uniform float uSaddle; uniform float uSinge, uSnow, uShells, uTime;
 #ifdef FUR_SHELL
 varying float vH;
 #endif
@@ -107,15 +109,25 @@ const FRAG_COLOR = /* glsl */`
   float gr = mk.r * uMarks.x; c = mix(c, uGrey, clamp(gr * (.62 + .75 * (hue - .3)), 0., .92) * (1. - .8 * reg.b));
   c = mix(c, uDark * .55, clamp(mk.g * uMarks.y * (1. + (hue - .5) * .5), 0., .96));
   c = mix(c, uDark * .8, mk.b * uMarks.z * .85);
+  { // coat pattern in the bind pose, with edges that break up along the hairs
+    float ax = abs(vBind.x), rag = (hue - .5) * .03, hd = smoothstep(.93, 1.0, vBind.y + .3 * vBind.z), pale = 0.;
+    pale = max(pale, uCoat.x * hd * smoothstep(.01, .06, vBind.z) * smoothstep(.052, .026, ax + rag - .05 * smoothstep(1.12, 1.26, vBind.y)) * (1. - reg.g * .6));
+    pale = max(pale, uCoat.y * reg.b * (1. - ear) * (1. - hd) * .92);
+    pale = max(pale, uCoat.y * (1. - uCoat.x) * (1. - uCoat.w) * smoothstep(.945, .905, vBind.y + rag) * smoothstep(.80, .84, vBind.y) * smoothstep(.10, .20, vBind.z) * .9);
+    pale = max(pale, uCoat.w * smoothstep(.040, .026, distance(vec3(ax, vBind.yz) * vec3(.8, 1., 1.), vec3(.092, 1.205, .165)) + rag * .5));
+    vec3 q = vBind * vec3(6.2, 5.2, 5.6) + vec3(1.7, .4, 2.2); float n = sin(q.x + 1.6 * sin(q.y * .9)) + sin(q.y * 1.3 + 1.4 * sin(q.z)) + sin(q.z * 1.1 + 1.3 * sin(q.x * .8));
+    pale = max(pale, uCoat.z * smoothstep(.62, .82, n * .5 + rag * 5.) * (1. - .7 * hd));
+    c = mix(c, uPale, clamp(pale, 0., 1.) * (1. - sk.r));
+  }
   c = mix(c, vec3(.86, .62, .27), clamp(vTuft * 1.5, 0., .85));
   // big shapes that read from far away and from behind: dark saddle along the spine, sun-bleached flanks, creases round shoulders and haunches, coarse clumps
   {
     float ax = abs(vBind.x), bk = smoothstep(.10, -.10, vBind.z) * smoothstep(1.02, .88, vBind.y) * (1. - furBare);
-    float saddle = exp(-ax * ax / .0125) * bk * smoothstep(.10, .30, vBind.y);
+    float narrow = max(uSaddle - 1., 0.); float saddle = clamp(abs(uSaddle), 0., 1.) * exp(-ax * ax / (.0125 - .0095 * clamp(narrow, 0., 1.))) * bk * smoothstep(.10, .30, vBind.y);
     vec2 cq = vec2(vBind.x * 15. + sin(vBind.y * 11.) * .6, vBind.y * 5.5 + vBind.z * 6.); float cl = sin(cq.x * 1.7 + sin(cq.y * 1.9) * 1.6) * sin(cq.y * 2.3 + sin(cq.x * 1.3) * 1.4);
     vec2 bs = backShape(vBind); float puff = bs.x, crease = bs.y;
     c *= 1. + bk * (.10 * cl * cl - .11 * max(0., -cl) + .07 * cl);
-    c = mix(c, c * vec3(.50, .47, .47), clamp(saddle * .85, 0., 1.));
+    c = uSaddle < 0. ? mix(c, uGrey * .9, clamp(smoothstep(.34, .62, vBind.y) * bk * (.55 + .5 * hue), 0., .85)) : mix(c, c * mix(vec3(.50, .47, .47), vec3(.16, .15, .17), narrow), clamp(saddle * (.85 + narrow), 0., 1.));
     c = mix(c, c * vec3(1.42, 1.33, 1.14) + vec3(.012, .008, .003), clamp(bk * smoothstep(.10, .26, ax) * .38 + puff * .55, 0., 1.));
     c *= 1. - .55 * clamp(crease, 0., 1.);
   }

@@ -34,6 +34,10 @@ export interface Identity {
   tuft: number;
   /** Extra darkness of the ears. */
   darkEars: number;
+  /** Coat: pale blaze down the face, pale paws, big pale patches, pale spots over the eyes. */
+  coat: [blaze: number, socks: number, patches: number, brows: number];
+  /** Strength of the dark line along the back (0 none, 1 normal); above 1 it becomes a narrow stripe. Below 0: a silver mantle. */
+  saddle: number;
   /** Resting mouth: + smile, - frown. */
   mouth: number;
   /** Seconds between blinks, on average. */
@@ -42,18 +46,18 @@ export interface Identity {
 
 const base: Identity = {
   snout: 0, snoutDeep: 0, snoutWide: 0, cheek: 0, jowl: 0, brow: 0, bridge: 0, ear: 1, earOut: 0, head: 1, eye: 1, belly: 0, furLen: 1,
-  grey: 0, mask: 0, freckles: 0, nick: 0, tuft: 0, darkEars: 0, mouth: 0, blink: 4.2,
+  grey: 0, mask: 0, freckles: 0, nick: 0, tuft: 0, darkEars: 0, coat: [0, 0, 0, 0], saddle: 1, mouth: 0, blink: 4.2,
 };
 
 export const IDENTITY: Record<CapyId, Identity> = {
   miso: { ...base, mouth: .15 },
-  bruno: { ...base, snout: .012, snoutDeep: .10, snoutWide: .14, cheek: .012, jowl: .030, brow: .014, bridge: .010, ear: .86, earOut: .22, head: .97, eye: .90, belly: .030, furLen: 1.12, nick: 1, mouth: -.25, blink: 5.5 },
-  pipa: { ...base, snout: -.045, snoutDeep: -.03, snoutWide: -.05, cheek: .014, ear: 1.22, earOut: .10, head: 1.10, eye: 1.20, belly: .01, furLen: .92, freckles: 1, mouth: .45, blink: 2.8 },
-  yuki: { ...base, snout: -.010, snoutWide: -.04, cheek: .006, ear: 1.04, head: 1.0, eye: 1.06, furLen: 1.18, darkEars: 1, mouth: .05, blink: 4.8 },
-  tango: { ...base, snout: .030, snoutDeep: -.07, snoutWide: -.08, cheek: -.008, bridge: .006, ear: 1.05, earOut: -.10, eye: 1.02, belly: -.012, furLen: .88, mouth: .35, blink: 3.6 },
-  olga: { ...base, snout: .008, snoutDeep: .05, snoutWide: .06, cheek: .020, jowl: .034, brow: .010, ear: .96, earOut: .34, head: 1.02, eye: .96, belly: .026, furLen: 1.15, grey: 1, mouth: .10, blink: 6.5 },
-  pepper: { ...base, snout: .018, snoutDeep: -.05, snoutWide: -.10, cheek: -.010, brow: .008, ear: 1.12, earOut: -.16, eye: 1.04, belly: -.014, furLen: .90, mask: 1, mouth: -.12, blink: 7.5 },
-  sunny: { ...base, snout: -.022, snoutDeep: .06, snoutWide: .10, cheek: .020, ear: 1.08, earOut: .18, head: 1.04, eye: 1.10, belly: .012, furLen: 1.08, tuft: 1, mouth: .60, blink: 3.2 },
+  bruno: { ...base, snout: .016, snoutDeep: .14, snoutWide: .20, cheek: .018, jowl: .046, brow: .020, bridge: .014, ear: .80, earOut: .26, head: .95, eye: .88, belly: .046, furLen: 1.14, nick: 1, saddle: .7, mouth: -.25, blink: 5.5 },
+  pipa: { ...base, snout: -.062, snoutDeep: -.05, snoutWide: -.08, cheek: .020, ear: 1.30, earOut: .12, head: 1.13, eye: 1.26, belly: .012, furLen: .92, freckles: 1, coat: [1, .7, 0, 0], saddle: .5, mouth: .45, blink: 2.8 },
+  yuki: { ...base, snout: -.012, snoutWide: -.05, cheek: .012, ear: 1.05, head: 1.0, eye: 1.08, furLen: 1.24, darkEars: 1, saddle: .25, mouth: .05, blink: 4.8 },
+  tango: { ...base, snout: .044, snoutDeep: -.10, snoutWide: -.12, cheek: -.010, bridge: .008, ear: 1.10, earOut: -.12, eye: 1.02, belly: -.016, furLen: .86, coat: [0, 1, 0, 0], saddle: 1.8, mouth: .35, blink: 3.6 },
+  olga: { ...base, snout: .010, snoutDeep: .08, snoutWide: .09, cheek: .030, jowl: .050, brow: .014, ear: .92, earOut: .42, head: 1.03, eye: .94, belly: .040, furLen: 1.2, grey: 1, saddle: -1, mouth: .10, blink: 6.5 },
+  pepper: { ...base, snout: .028, snoutDeep: -.08, snoutWide: -.14, cheek: -.012, brow: .010, ear: 1.20, earOut: -.20, eye: 1.06, belly: -.018, furLen: .88, mask: 1, coat: [0, .8, 0, 1], saddle: .6, mouth: -.12, blink: 7.5 },
+  sunny: { ...base, snout: -.030, snoutDeep: .09, snoutWide: .14, cheek: .028, ear: 1.10, earOut: .24, head: 1.05, eye: 1.12, belly: .020, furLen: 1.12, tuft: 1, coat: [0, 0, 1, 0], saddle: .15, mouth: .60, blink: 3.2 },
 };
 
 /** Head pivot of the sculpt (tools/blender/capy_sculpt.py HEAD). */

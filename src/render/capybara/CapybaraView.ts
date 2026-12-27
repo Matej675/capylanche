@@ -20,6 +20,7 @@ const e = new THREE.Euler(0, 0, 0, 'YXZ'), q0 = new THREE.Quaternion(), q1 = new
 const L0 = chan(), L1 = chan();
 const damp = (k: number, dt: number): number => 1 - Math.exp(-k * dt);
 
+const PALE = new THREE.Color('#f3e9da');
 export class CapybaraView {
   /** Origin = seat point (or the ground between the feet when standing). The game moves this. */
   readonly root = new THREE.Object3D();
@@ -71,7 +72,7 @@ export class CapybaraView {
 
   setCapy(id: CapyId): void {
     const d = capyDef(id); this.id = id; this.idn = IDENTITY[id]; this.eyeOpen = d.eyeOpen; this.scale = d.scale; this.inner.scale.setScalar(d.scale);
-    const f = this.fur; f.uBase.value.set(d.fur.base); f.uBelly.value.set(d.fur.belly); f.uSnout.value.set(d.fur.snout); f.uDark.value.set(d.fur.dark); f.uMarks.value.set(this.idn.grey, this.idn.mask, this.idn.freckles, this.idn.darkEars); f.uFurLen.value = this.idn.furLen; f.uTuft.value = this.idn.tuft;
+    const f = this.fur; f.uBase.value.set(d.fur.base); f.uBelly.value.set(d.fur.belly); f.uSnout.value.set(d.fur.snout); f.uDark.value.set(d.fur.dark); f.uMarks.value.set(this.idn.grey, this.idn.mask, this.idn.freckles, this.idn.darkEars); f.uCoat.value.set(...this.idn.coat); f.uSaddle.value = this.idn.saddle; f.uPale.value.set(d.fur.belly).lerp(PALE, .62); f.uFurLen.value = this.idn.furLen; f.uTuft.value = this.idn.tuft;
     this.rig.setBind(this.assets.bind(id)); for (const l of [this.armL, this.armR, this.legL, this.legR]) l.init();
     this.rig.b.head.scale.setScalar(this.idn.head); for (const n of ['eyeL', 'eyeR', 'lidUL', 'lidUR', 'lidDL', 'lidDR'] as const) this.rig.b[n].scale.setScalar(this.idn.eye * 1.08);
     this.setGeometry(); this.wear.setCapy(id, this.lod); this.placeHeadTop();

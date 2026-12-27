@@ -38,16 +38,25 @@ export function groundMaterial(tx: GroundTextures, look: GroundLook, sunDir: THR
     Object.assign(s.uniforms, u);
     s.vertexShader = s.vertexShader.replace('#include <common>', /* glsl */`#include <common>
       attribute vec4 aW; varying vec4 vW; varying vec3 vWp; varying vec3 vWn;
+      #ifdef INSIDE
+      attribute vec3 aLit; attribute vec2 aArc; varying vec3 vLit; varying vec2 vArc;
+      #endif
       #ifdef ROAD
       attribute vec3 aRoad; varying vec3 vRoad;
       #endif`)
       .replace('#include <begin_vertex>', /* glsl */`#include <begin_vertex>
       vW = aW; vWp = (modelMatrix * vec4(position, 1.0)).xyz; vWn = normal;
+      #ifdef INSIDE
+      vLit = aLit; vArc = aArc;
+      #endif
       #ifdef ROAD
       vRoad = aRoad;
       #endif`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', /* glsl */`#include <common>
       varying vec4 vW; varying vec3 vWp; varying vec3 vWn;
+      #ifdef INSIDE
+      varying vec3 vLit; varying vec2 vArc;
+      #endif
       #ifdef ROAD
       varying vec3 vRoad;
       #endif
@@ -64,6 +73,9 @@ export function groundMaterial(tx: GroundTextures, look: GroundLook, sunDir: THR
         // faces that hang straight down (the back of a jump, the frozen fall) are drawn from the side, otherwise the pattern would smear
         vec3 Ng = cross(dFdx(vWp), dFdy(vWp)); hang = abs(Ng.y) < 0.24 * length(Ng);
         if (hang) { float x_ = abs(Ng.x) > abs(Ng.z) ? vWp.z : vWp.x; col_ = texture2D(tSnow, vec2(x_ * 0.21, vWp.y * 0.018)).z; p = vec2(x_ + (col_ - 0.5) * 1.4, vWp.y * 0.32); }
+        #endif
+        #if defined(INSIDE) && !defined(ROAD)
+        p = vArc;                                         // walls and ceiling are unrolled, so no pattern gets stretched
         #endif
         // --- snow, three scales so nothing repeats visibly
         vec3 sA = texture2D(tSnow, p * 0.17).xyz, sC = texture2D(tSnow, mat2(0.6, 0.8, -0.8, 0.6) * p * 0.0137).xyz;
@@ -112,6 +124,9 @@ export function groundMaterial(tx: GroundTextures, look: GroundLook, sunDir: THR
           #endif
           float rh = mix(n2.z, n1.z, b.x) * 0.6 + big.z * 0.5;
           float ledge = smoothstep(0.32, 0.62, rn.y + (sA.z - 0.5) * 0.35 - rh * 0.12);           // snow on every ledge
+          #ifdef INSIDE
+          ledge *= clamp(vW.z * 2.0, 0.0, 1.0);                                                  // no snow falls inside the mountain
+          #endif
           float k = smoothstep(0.25, 0.75, rockW + (rh - 0.5) * 0.7) * (1.0 - ledge * 0.92);
           vec3 rc = c1 * cRock * (0.45 + rh * 0.95) * (0.75 + 0.5 * big.z);
           alb = mix(alb, rc, k); nrm = normalize(mix(nrm, rn, k)); rough = mix(rough, 0.82, k); snowy = 1.0 - k;
@@ -122,7 +137,13 @@ export function groundMaterial(tx: GroundTextures, look: GroundLook, sunDir: THR
         // --- blue ice: cracks on top, a second pattern below that moves with the view
         gIce = 0.0;
         if (iceW > 0.01) {
-          vec2 q = p * 0.115; vec3 i1 = texture2D(tIce, q).xyz; vec3 fine = texture2D(tIce, mat2(0.8, 0.6, -0.6, 0.8) * p * 0.31).xyz; vec2 par = hang ? vec2(0.0) : V.xz / max(V.y, 0.22);
+          vec2 q = p * 0.115; vec3 i1 = texture2D(tIce, q).xyz; vec3 fine = texture2D(tIce, mat2(0.8, 0.6, -0.6, 0.8) * p * 0.31).xyz; 
+          #if defined(INSIDE) && !defined(ROAD)
+          vec2 par = vec2(0.0);
+          #else
+          vec2 par = hang ? vec2(0.0) : V.xz / max(V.y, 0.22);
+          #endif
+         
           float deep = texture2D(tIce, (p - par * 0.55) * 0.062 + 0.31).y, deep2 = texture2D(tIce, (p - par * 1.5) * 0.027 + 0.7).x;
           vec3 in1 = texture2D(tIceN, q).xyz; float frost = smoothstep(0.52, 0.82, macro * 0.65 + sA.z * 0.45);
           float edge = smoothstep(0.12, 0.62, iceW + (h - 0.5) * 0.55); frost = max(frost, 1.0 - edge) ;
@@ -156,6 +177,7 @@ export function groundMaterial(tx: GroundTextures, look: GroundLook, sunDir: THR
         #ifdef INSIDE
         // tunnels: hardly any sky light, the ice glows from within, hollows are darker than ridges
         gAo = uInside.w * (0.55 + 0.9 * h); gGlow = uInside.rgb * mix(0.25, 1.0, gIce) * (0.35 + 1.3 * h * h) + gGlow * 0.4;
+        gGlow += (alb + vec3(0.04)) * vLit * (0.45 + 1.0 * h);
         #endif
         #if defined(ROAD) && !defined(INSIDE)
         alb = mix(alb, vec3(0.035, 0.17, 0.62), dye * 0.8 * snowy + dye * 0.8 * gIce); gGlow *= 1.0 - dye * 0.8;

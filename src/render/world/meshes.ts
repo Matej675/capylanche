@@ -13,7 +13,7 @@ function weights(surf: SurfaceId): [number, number, number, number] {
 }
 
 /** The road and its shoulders, following the line exactly. One mesh per ~64 m. */
-export function roadMeshes(track: Track, terrain: Terrain, r: Route, material: THREE.Material, from = 0, to = r.length, outer = OUTER): THREE.Mesh[] {
+export function roadMeshes(track: Track, terrain: Terrain, r: Route, material: THREE.Material, from = 0, to = r.length, outer = OUTER, cut?: (x: number, y: number, z: number) => boolean): THREE.Mesh[] {
   const out: THREE.Mesh[] = [], CH = 84;
   // rows: every sample, plus doubled rows at ramp lips and gap edges for crisp corners
   const rows: number[] = []; const cuts: number[] = [];
@@ -56,6 +56,7 @@ export function roadMeshes(track: Track, terrain: Terrain, r: Route, material: T
       let sw = track.surface(r, s, clamp(d, -hw, hw)); if (sw === 'rail' || sw === 'wood' || sw === 'water') sw = 'snow';
       const v = sw !== surf ? weights(sw) : w;
       if (r.side?.look === 'mine') { v[1] = 1; v[3] = 0; }
+      if (tunnel && r.side?.look === 'cave') { const e = smoothstep(0.52, 0.86, Math.abs(d) / hw + 0.16 * noise2(s * 0.09, d > 0 ? 3 : 8, 21)); v[0] *= 1 - 0.95 * e; v[2] = Math.max(v[2], 0.8 * e); }
       const fade = tunnel ? 1 : 1 - smoothstep(0, 2.2, x0), e = d < 0 ? r.left[i] : r.right[i];
       let ice = v[0] * fade, rock = v[1] * fade, pow = v[2] * fade + (1 - fade) * 0.6;
       if (e === 'ice') ice = Math.max(ice, smoothstep(0.4, 1.6, x0) * 0.9 * (1 - smoothstep(9, 15, x0)));
@@ -77,6 +78,7 @@ export function roadMeshes(track: Track, terrain: Terrain, r: Route, material: T
       for (let c = 0; c < cols - 1; c++) {
         const d = (rowR[a + i][c * 3 + 1] + rowR[a + i][c * 3 + 4]) / 2;
         let hole = false; for (const g of r.gaps) if (g.kind !== 'lake' && s > g.s0 && s < g.s1 && d > (g.d0 ?? -999) && d < (g.d1 ?? 999) && (g.d0 === undefined || Math.abs(d) < r.at(r.hw, s) + 1.4)) hole = true;
+        if (cut && !hole && Math.abs(d) > r.at(r.hw, s) + 1) for (const [e, f] of [[0, 0], [0, 1], [1, 0], [1, 1]]) { const o = (c + f) * 3, W = rowP[a + i + e]; if (cut(W[o], W[o + 1], W[o + 2])) hole = true; }
         if (hole) continue;
         const q = i * cols + c; idx.push(q, q + 1, q + cols, q + 1, q + cols + 1, q + cols);
       }
@@ -203,21 +205,43 @@ export function gapMeshes(r: Route, track: Track, material: THREE.Material): THR
   const m = new THREE.Mesh(g, material); m.name = 'road:gaps'; m.receiveShadow = true; m.matrixAutoUpdate = false; return [m];
 }
 
+/** One rib of a tunnel: pairs of (metres to the side, metres above the floor), from left wall over the ceiling to the right wall. */
+const RIB = 22;
+export function tunnelRib(r: Route, s: number, a: number, b: number, cave: boolean): Float32Array {
+  const out = new Float32Array((RIB + 1) * 2), hw = r.at(r.hw, s), mouth = Math.min(s - a, b - s);
+  const swell = cave ? 1 + 0.35 * noise2(s * 0.031, 3.3, 5) + 0.15 * Math.sin(s * 0.05) : 1 + 0.12 * noise2(s * 0.06, 1.7, 6), W = hw + (cave ? 1.5 + 1.8 * Math.max(0, swell - 1) * 3 : 0.95), H = (cave ? 6.6 : 6.3) * ((cave ? 0.85 : 0.94) + (cave ? 0.15 : 0.06) * smoothstep(0, 14, mouth)) * swell;
+  for (let i = 0; i <= RIB; i++) {
+    const t = i / RIB * Math.PI, c = Math.cos(t), sn = Math.sin(t), p = cave ? 0.72 : 0.42; let d = -Math.sign(c) * Math.pow(Math.abs(c), p) * W, h = Math.pow(sn, cave ? 0.8 : 0.45) * H - 0.5;
+    const q = noise2(d * 0.35 + s * 0.02, s * 0.21 + h * 0.3, 9) * (cave ? 0.75 : 0.45) + noise2(d * 0.9, s * 0.6 + h, 10) * (cave ? 0.3 : 0.28); const k = smoothstep(0, 1.2, h + 0.4);
+    d += (-c) * q * k; h += sn * q * k;
+    if (h > 0.2 && Math.abs(d) < hw + 0.5 && h < 3) d = Math.sign(d || 1) * (hw + 0.5);
+    out[i * 2] = d; out[i * 2 + 1] = h;
+  }
+  return out;
+}
+/** Height of the ceiling above the floor, d metres to the side. */
+export function ceilingAt(r: Route, s: number, d: number, a: number, b: number, cave: boolean): number {
+  const q = tunnelRib(r, s, a, b, cave); let best = 0;
+  for (let i = 0; i < RIB; i++) { const x0 = q[i * 2], x1 = q[i * 2 + 2], lo = Math.min(x0, x1), hi = Math.max(x0, x1); if (d < lo || d > hi || hi - lo < 1e-4) continue; const t = (d - x0) / (x1 - x0); best = Math.max(best, q[i * 2 + 1] + (q[i * 2 + 3] - q[i * 2 + 1]) * t); }
+  return best;
+}
+export interface Glow { p: THREE.Vector3; r: number; g: number; b: number }
+/** Light pools of the lamps, baked into the walls and the floor of a tunnel. */
+export function bakeGlows(g: THREE.BufferGeometry, glows: Glow[]): void {
+  const pos = g.getAttribute('position'), nor = g.getAttribute('normal'), out = new Float32Array(pos.count * 3), bs = g.boundingSphere ?? (g.computeBoundingSphere(), g.boundingSphere!); const near = glows.filter(q => q.p.distanceTo(bs.center) < bs.radius + 24);
+  for (let i = 0; i < pos.count; i++) { const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+    for (const q of near) { const dx = q.p.x - x, dy = q.p.y - y, dz = q.p.z - z, d2 = dx * dx + dy * dy + dz * dz; if (d2 > 576) continue; const d = Math.sqrt(d2) || 1, f = Math.abs(nor.getX(i) * dx + nor.getY(i) * dy + nor.getZ(i) * dz) / d, k = (0.3 + 0.7 * f) / (1 + d2 / 7) * smoothstep(24, 12, d); out[i * 3] += q.r * k; out[i * 3 + 1] += q.g * k; out[i * 3 + 2] += q.b * k; } }
+  g.setAttribute('aLit', new THREE.BufferAttribute(out, 3));
+}
+
 /** The inside of a tunnel: an uneven arch swept along the route. */
 export function tunnelMesh(r: Route, a: number, b: number, material: THREE.Material, kind: 'cave' | 'mine'): THREE.Mesh {
-  const cave = kind === 'cave', N = 22, pos: number[] = [], w: number[] = [], idx: number[] = []; let rows = 0;
+  const cave = kind === 'cave', N = RIB, pos: number[] = [], w: number[] = [], arc: number[] = [], idx: number[] = []; let rows = 0;
   for (let s = a - 1; s <= b + 1.01; s += 2, rows++) {
-    const cx = r.at(r.x, s), cz = r.at(r.z, s), fx = r.at(r.fx, s), fz = r.at(r.fz, s), y = r.at(r.y, s), hw = r.at(r.hw, s), mouth = Math.min(s - a, b - s);
-    const swell = cave ? 1 + 0.35 * noise2(s * 0.031, 3.3, 5) + 0.15 * Math.sin(s * 0.05) : 1 + 0.12 * noise2(s * 0.06, 1.7, 6), W = hw + (cave ? 1.5 + 1.8 * Math.max(0, swell - 1) * 3 : 0.95), H = (cave ? 6.6 : 7.0) * ((cave ? 0.85 : 0.94) + (cave ? 0.15 : 0.06) * smoothstep(0, 14, mouth)) * swell;
-    for (let i = 0; i <= N; i++) {
-      const t = i / N * Math.PI, c = Math.cos(t), sn = Math.sin(t), p = cave ? 0.72 : 0.42; let d = -Math.sign(c) * Math.pow(Math.abs(c), p) * W, h = Math.pow(sn, cave ? 0.8 : 0.45) * H - 0.5;
-      const q = noise2(d * 0.35 + s * 0.02, s * 0.21 + h * 0.3, 9) * (cave ? 0.75 : 0.45) + noise2(d * 0.9, s * 0.6 + h, 10) * (cave ? 0.3 : 0.28); const k = smoothstep(0, 1.2, h + 0.4);
-      d += (-c) * q * k; h += sn * q * k;
-      if (h > 0.2 && Math.abs(d) < hw + 0.5 && h < 3) d = Math.sign(d || 1) * (hw + 0.5);
-      pos.push(cx - fz * d, y + h, cz + fx * d); w.push(cave ? 0.96 : 0, cave ? 0 : 1, cave ? 0.2 : 0, 0);
-    }
+    const cx = r.at(r.x, s), cz = r.at(r.z, s), fx = r.at(r.fx, s), fz = r.at(r.fz, s), y = r.at(r.y, s), rib = tunnelRib(r, s, a, b, cave); let u = 40;
+    for (let i = 0; i <= N; i++) { const d = rib[i * 2], h = rib[i * 2 + 1]; if (i) u += Math.hypot(d - rib[i * 2 - 2], h - rib[i * 2 - 1]); arc.push(u, s); pos.push(cx - fz * d, y + h, cz + fx * d); w.push(cave ? 0.96 : 0, cave ? 0 : 1, cave ? 0.2 : 0, 0); }
   }
   const n = N + 1; for (let j = 0; j < rows - 1; j++) for (let i = 0; i < N; i++) { const q = j * n + i; idx.push(q, q + n, q + 1, q + 1, q + n, q + n + 1); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aW', new THREE.Float32BufferAttribute(w, 4)); g.setIndex(idx); g.computeVertexNormals(); g.computeBoundingSphere();
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aW', new THREE.Float32BufferAttribute(w, 4)); g.setAttribute('aArc', new THREE.Float32BufferAttribute(arc, 2)); g.setIndex(idx); g.computeVertexNormals(); g.computeBoundingSphere();
   const m = new THREE.Mesh(g, material); m.name = 'road:tunnel'; m.matrixAutoUpdate = false; m.receiveShadow = true; m.castShadow = true; return m;
 }

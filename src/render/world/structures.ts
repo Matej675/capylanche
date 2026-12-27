@@ -6,7 +6,7 @@ import type { Route, Track } from '../../sim/track';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { propMaterial, type PropField, type PropItem, type PropLibrary } from '../props/PropLibrary';
 import { covered, type Terrain } from './terrain';
-import { tunnelMesh } from './meshes';
+import { tunnelMesh, bakeGlows, ceilingAt, type Glow } from './meshes';
 
 const P = (r: Route, s: number, d: number, dy = 0): THREE.Vector3 => { const cx = r.at(r.x, s), cz = r.at(r.z, s), fx = r.at(r.fx, s), fz = r.at(r.fz, s); return new THREE.Vector3(cx - fz * d, r.at(r.y, s) + dy, cz + fx * d); };
 
@@ -20,7 +20,7 @@ export class Structures {
   readonly group = new THREE.Group();
   readonly items: PropItem[] = [];
   /** glowing things that may deserve a light: position + colour */
-  readonly glows: { p: THREE.Vector3; mine: boolean }[] = [];
+  readonly glows: Glow[] = []; readonly lit: THREE.Mesh[] = [];
   private falls: Fall[] = []; private walls: THREE.Mesh[] = []; private bridgeT = -1;
   private holes: { m: THREE.Mesh; t: number }[] = []; private slabs: { o: THREE.Object3D; x: number; y: number; z: number; r: number }[] = []; private icicles: THREE.Object3D[] = [];
   private groomers: { near: THREE.Object3D; far: THREE.Object3D }[] = [];
@@ -34,7 +34,7 @@ export class Structures {
       const look = r.side?.look, c = covered(r); if (!look) continue;
       if ((look === 'cave' || look === 'mine') && c) {
         const [a, b] = c; this.tunnels.push({ r, a, b, kind: look });
-        const m = tunnelMesh(r, a, b, look === 'cave' ? mats.cave : mats.mine, look); this.own.push(m.geometry); g.add(m);
+        const m = tunnelMesh(r, a, b, look === 'cave' ? mats.cave : mats.mine, look); this.own.push(m.geometry); g.add(m); this.lit.push(m);
         for (const [s, dir] of [[a, -1], [b, 1]] as const) {
           const yaw = r.at(r.yaw, s) + (dir < 0 ? Math.PI : 0);
           if (look === 'mine') put('mine_entrance', P(r, s + dir * 0.5, 0, 0), yaw, 1.12);
@@ -43,18 +43,24 @@ export class Structures {
             for (const sd of [-1, 1]) { put('ice_spire_a', P(r, s + dir * 2, sd * (r.at(r.hw, s) + 4.2), -0.6), rng.range(0, 6), 1.15); put('ice_boulder', P(r, s + dir * 4, sd * (r.at(r.hw, s) + 2.9), -0.4), rng.range(0, 6), 0.8); put('cave_crystal_a', P(r, s + dir * 3.2, sd * (r.at(r.hw, s) + 1.9), -0.2), rng.range(0, 6), 1.1); }
           }
         }
-        if (look === 'cave') for (let s = a + 4; s < b - 3; s += 7) {
-          const sd = rng.sign(), hw = r.at(r.hw, s); put(rng.chance(0.5) ? 'cave_crystal_a' : 'cave_crystal_b', P(r, s, sd * (hw + 0.9), -0.15), rng.range(0, 6), rng.range(0.7, 1.5), 0); this.glows.push({ p: P(r, s, sd * hw, 1.4), mine: false });
-          put(rng.chance(0.5) ? 'icicles_a' : 'icicles_b', P(r, s + 3, rng.range(-1, 1) * hw * 0.8, 5.6), rng.range(0, 6), rng.range(0.6, 1.0));
+        const up = (s: number, d: number): number => ceilingAt(r, s, d, a, b, look === 'cave');
+        if (look === 'cave') {
+          for (let s = a + 4; s < b - 3; s += 9) { const sd = rng.sign(), hw = r.at(r.hw, s); put(rng.chance(0.5) ? 'cave_crystal_a' : 'cave_crystal_b', P(r, s, sd * (hw + 1.0), -0.15), rng.range(0, 6), rng.range(0.6, 1.25), 0); this.glows.push({ p: P(r, s, sd * hw, 1.2), r: 0.1, g: 0.5, b: 0.85 }); }
+          // icicles in groups, rooted in the ceiling
+          for (let s = a + 6; s < b - 4; s += rng.range(4, 9)) for (let k = 1 + rng.int(3); k > 0; k--) { const hw = r.at(r.hw, s), q = s + rng.range(-1.2, 1.2), d = rng.range(-1, 1) * hw * 0.95, sc = rng.range(0.4, 0.95); put(rng.chance(0.5) ? 'icicles_a' : 'icicles_b', P(r, q, d, Math.min(up(q, d - 0.7), up(q, d), up(q, d + 0.7)) + 0.12 * sc), rng.range(0, 6), sc); }
+          // a fringe of icicles hides the edge of both mouths
+          for (const s of [a + 0.4, b - 0.4]) for (let d = -r.at(r.hw, s) * 0.95; d <= r.at(r.hw, s) * 0.95; d += rng.range(1.1, 1.7)) { const h = Math.min(up(s, d - 0.6), up(s, d + 0.6)); if (h > 2.6) put(rng.chance(0.5) ? 'icicles_a' : 'icicles_b', P(r, s, d, h + 0.18), r.at(r.yaw, s) + (rng.chance(0.5) ? 0 : Math.PI) + rng.range(-0.3, 0.3), rng.range(0.3, 0.62)); }
+          // lanterns on the outside of the bends, so that the way ahead can be read from afar
+          for (let s = a + 10, k = 0; s < b - 4; s += 19, k++) { const bend = r.at(r.k, s), side = Math.abs(bend) > 0.006 ? Math.sign(bend) : k % 2 ? 1 : -1, hw = r.at(r.hw, s), d = -side * hw * 0.72, p = P(r, s, d, up(s, d) + 0.05); put('mine_lamp', p, 0, 1.15); this.glows.push({ p: p.clone().setY(p.y - 1.1), r: 4.0, g: 2.1, b: 0.85 }); }
         } else {
           for (let s = a + 5; s < b - 2; s += 8) { put('mine_frame', P(r, s, 0, 0), r.at(r.yaw, s), Math.max(1, (r.at(r.hw, s) * 2 + 0.6) / 7)); }
-          for (let s = a + 9, k = 0; s < b - 3; s += 16, k++) { const p = P(r, s, k % 2 ? 1.6 : -1.6, 5.2); put('mine_lamp', p, 0, 1); this.glows.push({ p: p.clone().setY(p.y - 0.9), mine: true }); }
+          for (let s = a + 9, k = 0; s < b - 3; s += 16, k++) { const d = k % 2 ? 1.6 : -1.6, p = P(r, s, d, up(s, d) + 0.05); put('mine_lamp', p, 0, 1.1); this.glows.push({ p: p.clone().setY(p.y - 1), r: 4.2, g: 2.0, b: 0.7 }); }
           for (let s = a + 12; s < b; s += 31) { const sd = rng.sign(); put(rng.chance(0.5) ? 'barrel' : 'crate_wood', P(r, s, sd * (r.at(r.hw, s) + 0.1), 0), rng.range(0, 6), 0.9); }
         }
       }
       if (r.side?.rail) {
         const [a, b] = r.side.rail, gap = r.gaps.find(q => q.kind === 'mine');
-        for (let s = a + 1; s < b; s += 2.94) { if (gap && s > gap.s0 - 1.5 && s < gap.s1 + 1.5) continue; const p = P(r, s, 0), ramp = r.ramps.find(q => s > q.s0 && s < q.s1); let dy = 0.02, tilt = -Math.atan(r.at(r.grade, s)); if (ramp) { const t = (s - ramp.s0) / (ramp.s1 - ramp.s0); dy += ramp.height * (0.35 * t + 0.65 * t * t); tilt -= Math.atan(ramp.height * (0.35 + 1.3 * t) / (ramp.s1 - ramp.s0)); } p.y += dy; put('rail_segment', p, r.at(r.yaw, s), 1, tilt); }
+        for (let s = a + 1; s < b; s += 2.94) { if (gap && s > gap.s0 - 1.5 && s < gap.s1 + 1.5) continue; const p = P(r, s, 0), ramp = r.ramps.find(q => s > q.s0 && s < q.s1); let dy = -0.06, tilt = -Math.atan(r.at(r.grade, s)); if (ramp) { const t = (s - ramp.s0) / (ramp.s1 - ramp.s0); dy += ramp.height * (0.35 * t + 0.65 * t * t); tilt -= Math.atan(ramp.height * (0.35 + 1.3 * t) / (ramp.s1 - ramp.s0)); } p.y += dy; put('rail_segment', p, r.at(r.yaw, s), 1, tilt); }
         put('minecart', P(r, a - 8, r.at(r.hw, a) * 0.95, 0), r.at(r.yaw, a) + 0.5, 1);
       }
       if (look === 'bridge' && c) {
@@ -85,10 +91,12 @@ export class Structures {
       const r = track.route(e.route), p = P(r, e.s, e.d ?? 0), y = track.ground(r, p.x, p.z, { s: e.s, d: e.d ?? 0 }); if (y !== -Infinity) p.y = y;
       if (e.kind === 'slab') { const o = this.slab(e.r ?? 3, mats.land, e.s); o.position.copy(p); o.visible = false; g.add(o); this.slabs.push({ o, x: p.x, y: p.y, z: p.z, r: e.r ?? 3 }); }
       if (e.kind === 'groomer' && lib.has('groomer')) { const near = lib.make('groomer', 0), far = lib.make('groomer', 1); g.add(near, far); this.groomers.push({ near, far }); }
-      if (e.kind === 'icicles') { const o = lib.has('icicles_b') ? lib.make('icicles_b', 1) : new THREE.Group(); o.position.set(p.x, p.y + 5.4, p.z); o.scale.setScalar(0.95); g.add(o); this.icicles.push(o); }
+      if (e.kind === 'icicles') { const o = lib.has('icicles_b') ? lib.make('icicles_b', 1) : new THREE.Group(); const top = this.hang(e.route, e.s, e.d); o.position.set(p.x, p.y + top, p.z); o.userData.top = top; o.scale.setScalar(0.95); g.add(o); this.icicles.push(o); }
     }
-    this.buildDeck();
+    this.buildDeck(); for (const m of this.lit) bakeGlows(m.geometry, this.glows);
   }
+  /** Where an icicle of the event list hangs: at the real ceiling. */
+  private hang(id: string, s: number, d = 0): number { const t = this.tunnels.find(q => (q.r.side?.id ?? 'main') === id); return t ? Math.min(ceilingAt(t.r, s, d - 0.7, t.a, t.b, t.kind === 'cave'), ceilingAt(t.r, s, d, t.a, t.b, t.kind === 'cave'), ceilingAt(t.r, s, d + 0.7, t.a, t.b, t.kind === 'cave')) + 0.1 : 5.4; }
   private readonly posts: { x: number; y: number; z: number; h: number }[] = [];
   private geo(pos: number[], w: number[] | null, idx: number[]): THREE.BufferGeometry { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); if (w) g.setAttribute('aW', new THREE.Float32BufferAttribute(w, 4)); g.setIndex(idx); g.computeVertexNormals(); g.computeBoundingSphere(); this.own.push(g); return g; }
 
@@ -183,7 +191,7 @@ export class Structures {
       m0.rotation.set(-Math.atan2(f - b, 4), q.yaw, Math.atan2(l - rr, 3), 'YXZ');
     }
     for (let i = 0; i < this.icicles.length && i < m.icicles.length; i++) {
-      const o = this.icicles[i], q = m.icicles[i], y = q.y + 5.4; o.visible = q.state !== 'broken' || q.t > 5;
+      const o = this.icicles[i], q = m.icicles[i], y = q.y + (o.userData.top as number ?? 5.4); o.visible = q.state !== 'broken' || q.t > 5;
       o.position.set(q.x + (q.state === 'shake' ? Math.sin(time * 70) * 0.05 : 0), q.state === 'fall' ? y - 5.4 * Math.pow(q.t / 0.42, 2) : q.state === 'broken' && q.t > 5 ? y + (7 - q.t) * 0.7 : y, q.z);
     }
   }

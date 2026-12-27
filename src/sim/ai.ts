@@ -274,11 +274,11 @@ export class Rival {
       // the nearest free place counts: the first rival takes the first one and so on, so a gap in front of the player always closes
       const slots = this.cfg.company; let k = 0;
       for (const o of this.race.sleds) { if (o === player || o.finished) continue; if (o !== this.sled && o.progress > this.sled.progress) k++; }
-      k = Math.min(k, slots.length - 1);
       const late = clamp01((player.progress / this.race.track.def.finish - 0.68) / 0.24);
-      const slot = slots[k] - this.cfg.settle * late + 9 * Math.sin(this.race.time * 0.13 + this.sled.index * 1.7 + this.shuffle);
+      const lead = this.sled.progress - player.progress, own = k < slots.length ? slots[k] - this.cfg.settle * late : clamp(lead, -this.cfg.free, slots[slots.length - 1]);
+      const slot = own + 9 * Math.sin(this.race.time * 0.13 + this.sled.index * 1.7 + this.shuffle);
       // gentle while the player can see it, firmer once a rival is out of sight. Waiting for the player may be stronger than catching up: nobody minds a rival who dawdles
-      const off = player.progress + slot - this.sled.progress, gap = clamp(off / CATCH_UP_DISTANCE, -1, 1) * (1 + (off > 0 ? 0.4 : 1.0) * clamp01((Math.abs(off) - CATCH_UP_DISTANCE) / 70));
+      const off = player.progress + slot - this.sled.progress, gap = clamp(off / CATCH_UP_DISTANCE, -1, 1) * (1 + (off > 0 ? 0.2 : 0.8) * clamp01((Math.abs(off) - CATCH_UP_DISTANCE) / 70));
       p *= gap > 0 ? 1 + this.cfg.catchUp * gap : 1 + this.cfg.holdBack * gap;
     }
     return p;

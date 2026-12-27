@@ -48,7 +48,7 @@ const VERT = /* glsl */`
 precision highp float;
 attribute vec4 a0, a1, a2, a3, a4, a5;
 uniform vec3 uSunDir, uHero; uniform float uVeil;
-varying vec2 vUv; varying vec4 vCol; varying vec3 vW, vU; varying float vG;
+varying vec2 vUv; varying vec4 vCol; varying vec3 vW, vU, vH; varying float vG;
 flat varying vec4 vF;   // layer, mode, grid, frame
 flat varying vec4 vP;   // additive, heat, erode, back light
 #include <fog_pars_vertex>
@@ -59,10 +59,8 @@ void main() {
   float mode = floor(pack / 16.0), layer = mod(pack, 16.0);
   float near = clamp((dist - 0.45) / max(size * a4.w, 0.25) - 0.25, 0.0, 1.0);
   vec2 c = position.xy; float al = a1.a * near;
-  { // powder between the camera and the driver turns thin, so it never hides the sled
-    vec3 h = (viewMatrix * vec4(uHero, 1.0)).xyz; float gap = mv.z - h.z;
-    if (mode < 1.5 && gap > 0.2 && h.z < -1.0) al *= mix(0.22 * (1.0 - 0.8 * uVeil), 1.0, max(smoothstep(0.35, 1.0 + size * 1.0, distance(mv.xy * (h.z / min(mv.z, -0.1)), h.xy)), 1.0 - smoothstep(0.2, 0.9, gap)));
-  }
+  // powder between the camera and the driver turns thin around them, so it never hides the sled (window drawn per pixel, see below)
+  vec3 hv = (viewMatrix * vec4(uHero, 1.0)).xyz; float gap = mv.z - hv.z, front = mode < 1.5 && hv.z < -1.0 ? smoothstep(-0.9 - 0.5 * size, 0.1, gap) : 0.0;
   vec2 r, u; vec3 axis = mat3(viewMatrix) * a3.xyz; float len = length(a3.xyz);
   float hu = size;
   if (len > 0.0) {
@@ -78,6 +76,7 @@ void main() {
   vec3 uv3 = mat3(viewMatrix) * vec3(0.0, 1.0, 0.0), k = normalize(vec3(dot(uv3.xy, r), dot(uv3.xy, u), uv3.z + 0.35)); vU = max(vec3(dot(k, vec3(0.7071, 0.4082, 0.5774)), dot(k, vec3(-0.7071, 0.4082, 0.5774)), dot(k, vec3(0.0, -0.8165, 0.5774))), 0.0); vU *= vU;   // light of the sky, from above
   // light shining through thin parts, strongest when looking towards the sun
   float tow = max(dot(normalize(mv.xyz), sv), 0.0); float back = 0.20 + 0.42 * tow * tow * tow * tow;
+  vH = vec3((mv.xy * (hv.z / min(mv.z, -0.1)) - hv.xy - vec2(0.0, 0.28)) / vec2(1.45, 1.5), front * (1.0 - 0.75 * uVeil));
   vUv = c * 0.5 + 0.5; vCol = vec4(a1.rgb, al); vF = vec4(layer, mode, grid, a2.z); vP = vec4(a3.w, a4.y, a2.w, back);
   vec4 mvPosition = mv; gl_Position = projectionMatrix * mv;
   // draw big soft puffs as if they were a little closer: hides hard cuts against the ground and sleds
@@ -89,7 +88,7 @@ void main() {
 const FRAG = /* glsl */`
 precision highp float; precision highp sampler2DArray;
 uniform sampler2DArray tAtlas, tMotion; uniform vec3 uSun, uAmb;
-varying vec2 vUv; varying vec4 vCol; varying vec3 vW, vU; varying float vG;
+varying vec2 vUv; varying vec4 vCol; varying vec3 vW, vU, vH; varying float vG;
 flat varying vec4 vF; flat varying vec4 vP;
 #include <fog_pars_fragment>
 vec4 cell(vec2 uv, float f) { vec2 q = vec2(mod(f, vF.z), floor(f / vF.z)); vec2 e = vec2(1.5 * vF.z / 1024.0); uv = clamp(uv, e, 1.0 - e);
@@ -97,7 +96,7 @@ vec4 cell(vec2 uv, float f) { vec2 q = vec2(mod(f, vF.z), floor(f / vF.z)); vec2
 vec2 motion(vec2 uv, float f) { vec2 q = vec2(mod(f, 4.0), floor(f / 4.0)); vec2 m = texture(tMotion, vec3((q.x + clamp(uv.x, .02, .98)) / 4.0, (q.y + 1.0 - clamp(uv.y, .02, .98)) / 4.0, vF.x)).rg;
   return (m - 0.50196) * 0.5 * vec2(1.0, -1.0); }
 void main() {
-  float g = smoothstep(0.0, 1.0, vG); if (g <= 0.002) discard;
+  float g = smoothstep(0.0, 1.0, vG); g *= 1.0 - vH.z * 0.86 * (1.0 - smoothstep(0.42, 1.25, length(vH.xy))); if (g <= 0.002) discard;
   vec4 t; float f0 = floor(vF.w), k = vF.w - f0;
   if (vF.z > 5.0) t = cell(vUv, f0);
   else {
