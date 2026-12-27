@@ -27,7 +27,7 @@ export async function createTitleStage(onProgress: (p: number) => void): Promise
   // ---- the bathers
   const water = d.height(0, 0) + 0.38 + 0.42, people: { v: CapybaraView; p: DriverPose; t: number }[] = [], root = new THREE.Group(); d.scene.add(root);
   const bather = (i: number, x: number, z: number, yaw: number, lod: 0 | 1): void => { const c = i ? CAPYS[[0, 3, 7][i]] : CAPYS.find(q => q.id === save().choice.capy) ?? CAPYS[0], v = new CapybaraView(d.assets.capys, c.id, i ? { ...c.outfit, hat: 'yuzu', scarf: 'none' } : { ...save().choice.outfit, hat: 'yuzu', scarf: 'none' }, { lod, shells: lod ? 0 : 11 }), p = defaultPose(); p.mode = 'hotspring'; v.root.position.set(x, water - 0.62, z); v.root.rotation.y = yaw; root.add(v.root); people.push({ v, p, t: i * 1.9 }); };
-  bather(0, -0.35, 0.35, 0.32, 0); bather(1, 1.55, -1.15, -0.35, 1); if (save().stats.races >= 0) bather(2, -1.95, -1.05, 0.9, 1);
+  bather(0, -0.35, 0.35, 0.86, 0); bather(1, 1.55, -1.15, -0.35, 1); if (save().stats.races >= 0) bather(2, -1.95, -1.05, 0.9, 1);
   const fruit = [[0.95, 1.35], [-1.35, 1.5], [0.4, -1.7], [2.1, 0.6]].map(([x, z], i) => { const o = makeItem('yuzu'); o.scale.setScalar(0.75); o.position.set(x, water, z); o.rotation.set(i, i * 2, 0); root.add(o); return o; });
   const glow = new THREE.PointLight(0xffa558, 26, 16, 1.6); glow.position.set(-3.6, 2.5, 1.6); const glow2 = new THREE.PointLight(0xffa558, 20, 16, 1.6); glow2.position.set(4.0, 2.4, -1.8); d.scene.add(glow, glow2);
   // a lantern's worth of light from the viewer's side, so the hero's face and eyes are not lost against the low sun
@@ -39,7 +39,7 @@ export async function createTitleStage(onProgress: (p: number) => void): Promise
     update(dt, time) {
       k = Math.min(1, k + dt / 1.6); const e = smooth(k); pos.set(...from.p).lerp(a.set(...to.p), e); look.set(...from.l).lerp(b.set(...to.l), e); fov = from.f + (to.f - from.f) * e;
       const c = d.camera; c.position.set(pos.x + Math.sin(time * 0.13) * 0.45, pos.y + Math.sin(time * 0.19) * 0.12, pos.z + Math.cos(time * 0.11) * 0.25); c.lookAt(look); if (c.fov !== fov) { c.fov = fov; c.updateProjectionMatrix(); }
-      for (const q of people) { q.t += dt; q.v.root.position.y = water - 0.62 + Math.sin(q.t * 0.9) * 0.018; q.p.lookYaw = Math.sin(q.t * 0.23) * 0.45; q.p.lookPitch = Math.sin(q.t * 0.31) * 0.08; q.v.update(dt, q.p); }
+      for (const q of people) { q.t += dt; q.v.root.position.y = water - 0.62 + Math.sin(q.t * 0.9) * 0.018; q.p.lookYaw = Math.sin(q.t * 0.23) * 0.3; q.p.lookPitch = Math.sin(q.t * 0.31) * 0.08; q.v.update(dt, q.p); }
       fruit.forEach((o, i) => { o.position.y = water + 0.02 + Math.sin(time * 1.1 + i * 2) * 0.025; o.rotation.y += dt * 0.08; });
       if (nod > 0) nod -= dt; updateItemMaterials(time); glow.intensity = 26 + Math.sin(time * 9) * 1.2 + Math.sin(time * 13.7) * 1; for (const [x, z] of [[0.6, -1.9], [2.2, 0.2], [-2.1, -1.2]]) d.fx.steam(x, water, z, 1.5, 0.45, dt); d.update(dt, time);
     },

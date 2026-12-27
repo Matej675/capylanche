@@ -20,7 +20,7 @@ export interface DioramaOptions { sky: string; sunYaw: number; sunEl: number; su
 export const host: { game: Game | null } = { game: null };
 
 export class Diorama {
-  readonly scene = new THREE.Scene(); readonly camera = new THREE.PerspectiveCamera(34, 1.6, 0.1, 9000); readonly fx: Effects; readonly sun = new Sun(); readonly focus = new THREE.Vector3(); private readonly fwd = new THREE.Vector3();
+  readonly scene = new THREE.Scene(); readonly camera = new THREE.PerspectiveCamera(34, 1.6, 0.1, 9000); readonly fx: Effects; readonly sun = new Sun(8, 130); readonly focus = new THREE.Vector3(); private readonly fwd = new THREE.Vector3();
   private readonly mats: GroundMaterial[] = []; private readonly sky: Sky; private field: PropField | null = null; private readonly env: THREE.Texture; private snow = 0;
   private constructor(readonly assets: Assets, readonly opt: DioramaOptions, sky: Awaited<ReturnType<typeof loadSky>>, tx: Awaited<ReturnType<typeof loadGroundTextures>>, far: Awaited<ReturnType<typeof loadFar>>) {
     const s = this.scene, th = theme('peak'), y = opt.sunYaw * Math.PI / 180, e = opt.sunEl * Math.PI / 180, dir = new THREE.Vector3(Math.sin(y) * Math.cos(e), Math.sin(e), Math.cos(y) * Math.cos(e)), col = new THREE.Color(opt.sun), level = host.game ? ({ low: 0, medium: 1, high: 2 } as const)[host.game.pipe.quality] : 2;
@@ -40,7 +40,7 @@ export class Diorama {
   static async load(opt: DioramaOptions, onProgress: (p: number) => void): Promise<Diorama> {
     const [a, sky, tx, far] = await Promise.all([getAssets(p => onProgress(p * 0.8)), loadSky(BASE, opt.sky, loadTexture), loadGroundTextures(BASE, 8, loadTexture), loadFar(BASE, 'peak', loadTexture)]); onProgress(0.9); return new Diorama(a, opt, sky, tx, far);
   }
-  props(items: PropItem[], lib: PropLibrary = this.assets.props): void { this.field = lib.createField(items.filter(i => lib.has(i.name)), { chunk: 60, shadow: true }); this.scene.add(this.field.object); }
+  props(items: PropItem[], lib: PropLibrary = this.assets.props): void { this.field = lib.createField(items.filter(i => lib.has(i.name)), { chunk: 60, shadow: true, shadowFar: true }); this.scene.add(this.field.object); }
   snowing(v: number): void { this.snow = v; }
   /** focus = where the light and shadows are sharp */
   update(dt: number, time: number): void {

@@ -87,7 +87,7 @@ export class PropLibrary {
     for (const p of this.parts(name, lod)) { const m = new THREE.Mesh(p.geo, propMaterial({ key: p.key, inst: false, bake })); m.castShadow = m.receiveShadow = true; m.customDepthMaterial = propDepthMaterial(p.key, false); g.add(m); }
     return g;
   }
-  createField(items: PropItem[], opts: { chunk?: number; shadow?: boolean } = {}): PropField { return new PropField(items, opts, (n) => this.get(n), this.hasImpostors ? this.quad : null); }
+  createField(items: PropItem[], opts: { chunk?: number; shadow?: boolean; shadowFar?: boolean } = {}): PropField { return new PropField(items, opts, (n) => this.get(n), this.hasImpostors ? this.quad : null); }
   /** time in seconds, strength 0 (calm) .. 1 (storm). */
   updateWind(time: number, strength: number): void { propUniforms.uTime.value = time % 3600; propUniforms.uWind.value = strength; }
 }
@@ -100,7 +100,7 @@ const F = 8; // floats per instance
 class Batch {
   readonly data: Float32Array; readonly buf: THREE.InstancedInterleavedBuffer; readonly geos: THREE.InstancedBufferGeometry[] = []; readonly meshes: THREE.Mesh[] = [];
   n = 0; private range = { start: 0, count: 0 };
-  constructor(cap: number, parts: readonly Part[], root: THREE.Object3D, shadowOnly: boolean, receive: boolean, label: string) {
+  constructor(cap: number, parts: readonly Part[], root: THREE.Object3D, shadowOnly: boolean, receive: boolean, label: string, farToo = false) {
     this.data = new Float32Array(cap * F); this.buf = new THREE.InstancedInterleavedBuffer(this.data, F, 1); this.buf.setUsage(THREE.DynamicDrawUsage);
     const a = new THREE.InterleavedBufferAttribute(this.buf, 4, 0), b = new THREE.InterleavedBufferAttribute(this.buf, 4, 4);
     for (const p of parts) {
@@ -108,7 +108,7 @@ class Batch {
       const m = new THREE.Mesh(g, propMaterial({ key: p.key, inst: true })); m.name = label; m.frustumCulled = false; m.matrixAutoUpdate = false; m.visible = false; m.receiveShadow = receive; m.castShadow = shadowOnly;
       if (shadowOnly) {
         // Drawn into the sharp shadow map only: the camera does not see this layer.
-        m.customDepthMaterial = propDepthMaterial(p.key, true); shadeOnly(m, true, false);
+        m.customDepthMaterial = propDepthMaterial(p.key, true); shadeOnly(m, true, farToo);
       }
       root.add(m); this.geos.push(g); this.meshes.push(m);
     }
@@ -136,7 +136,7 @@ export class PropField {
   readonly stats = { instances: 0, triangles: 0, drawCalls: 0, shadowInstances: 0 };
   private src: Float32Array; private kinds: Kind[] = []; private chunks: Chunk[] = []; private imp: Batch | null = null;
   private frustum = new THREE.Frustum(); private m4 = new THREE.Matrix4(); private sphere = new THREE.Sphere(); private hasShadow: boolean;
-  constructor(items: PropItem[], opts: { chunk?: number; shadow?: boolean }, get: (n: string) => PropDef, quad: THREE.BufferGeometry | null) {
+  constructor(items: PropItem[], opts: { chunk?: number; shadow?: boolean; shadowFar?: boolean }, get: (n: string) => PropDef, quad: THREE.BufferGeometry | null) {
     const cs = opts.chunk ?? 40; this.hasShadow = opts.shadow !== false; this.object.name = 'propField'; this.object.matrixAutoUpdate = false;
     const kindOf = new Map<string, number>(); const counts: number[] = []; const defs: PropDef[] = [];
     const rows = items.map((it) => {
@@ -151,7 +151,7 @@ export class PropField {
       const cull = tree ? 1100 : (d.name === 'fence' ? 135 : d.name === 'chalet' ? 360 : d.extra.cull as number | undefined) ?? Math.min(1100, 55 + size * 75); const d0 = tree ? 26 + d.height * 1.7 : (size > 6 ? 9 + size * 2.5 : 14 + size * 5.5);
       const lods = d.lods.map((p, l) => new Batch(l === 0 ? near : n, p, this.object, false, l === 0 || !tree, `${d.name}.${l}`));
       const sp = d.lods[Math.min(1, d.lods.length - 1)]!.filter((p) => p.key !== 'water');
-      this.kinds.push({ def: d, lods, shadow: this.hasShadow && d.extra.noShadow !== true ? new Batch(Math.min(n, 900), sp, this.object, true, false, `${d.name}.shadow`) : null, imp: null, impRow: imp, d0, d1: tree ? 58 + d.height * 4.2 : Infinity, cull, size });
+      this.kinds.push({ def: d, lods, shadow: this.hasShadow && d.extra.noShadow !== true ? new Batch(Math.min(n, 900), sp, this.object, true, false, `${d.name}.shadow`, opts.shadowFar === true) : null, imp: null, impRow: imp, d0, d1: tree ? 58 + d.height * 4.2 : Infinity, cull, size });
     });
     if (trees && quad) { this.imp = new Batch(trees, [{ key: 'impostor', geo: quad }], this.object, false, false, 'impostors'); for (const k of this.kinds) if (k.impRow >= 0) k.imp = this.imp; }
     this.src = new Float32Array(rows.length * F); let i = 0;
