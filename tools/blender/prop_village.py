@@ -33,6 +33,26 @@ def snow_pillow(sx, sz, h, seed=0, nx=6, nz_=5, bulge=.03):
     ex = [(0, 0), (-bulge, .4), (sx * .06, .86)]; ez = [(0, 0), (-bulge, .4), (sz * .06, .86)]
     xs = [(-sx / 2 + d, f) for d, f in ex] + [(x, 1) for x in np.linspace(-sx * .32, sx * .32, max(1, nx - 5))] + [(sx / 2 - d, f) for d, f in ex[::-1]]; zs = [(-sz / 2 + d, f) for d, f in ez] + [(z, 1) for z in (np.linspace(-sz * .3, sz * .3, max(1, nz_ - 5)))] + [(sz / 2 - d, f) for d, f in ez[::-1]]
     G = np.array([[[x, h * min(fx, fz) * (1 + .22 * float(noise3(np.array([x * 2.5, z * 2.5, seed * 4.7])))) - (.015 if min(fx, fz) == 0 else 0), z] for x, fx in xs] for z, fz in zs]); uv = G[:, :, [0, 2]] / TILE['snow'] + seed * .13; return grid(G, 'snow', uv=uv, flip=True)
+def drape(rock, th, seed=0, seg=22, rings=7, reach=.80):
+    """Round cap of snow that lies on a boulder: follows its top, thick in the middle, with a soft lip that rolls over the edge."""
+    b = bvh_of(rock); lo, hi = rock.P.min(0), rock.P.max(0); c = (lo + hi) / 2; hx, hz = (hi[0] - lo[0]) / 2 * reach, (hi[2] - lo[2]) / 2 * reach; P, F = [], []
+    prof = [(i / (rings - 2) * .93, None) for i in range(1, rings - 1)] + [(1.0, .42), (.97, -.10)]
+    def top(x, z):
+        k = 1.
+        while k > .2:
+            h = b.ray_cast(Vector((c[0] + x * k, hi[1] + 1, c[2] + z * k)), Vector((0, -1, 0)))
+            if h[0] is not None: return h[0].y
+            k -= .08
+        return hi[1]
+    P.append([c[0], top(0, 0) + th, c[2]])
+    for t, f in prof:
+        for j in range(seg):
+            a = j / seg * 2 * np.pi; w = 1 + .20 * float(noise3(np.array([math.cos(a) * 1.4, math.sin(a) * 1.4, seed * 3.7]))); x, z = math.cos(a) * hx * t * w, math.sin(a) * hz * t * w
+            n = 1 + .28 * float(noise3(np.array([x * 5, z * 5, seed * 1.9]))); P.append([c[0] + x, top(x, z) + th * n * (math.sqrt(max(0, 1 - (t * .92) ** 2)) + .12 if f is None else f), c[2] + z])
+    for j in range(seg): F.append([0, 1 + (j + 1) % seg, 1 + j])
+    for i in range(len(prof) - 1):
+        for j in range(seg): p, q = 1 + i * seg + j, 1 + i * seg + (j + 1) % seg; F += [[p, q, q + seg], [p, q + seg, p + seg]]
+    P = np.array(P); return Geo(P, F, np.zeros_like(P), P[:, [0, 2]] / TILE['snow'], layer='snow').smooth()
 def pane(w, h, k=0, emit=255, tint=(1, 1, 1)):
     oy, ox = divmod(k % 4, 2); P = np.array([[-w / 2, -h / 2, 0], [w / 2, -h / 2, 0], [w / 2, h / 2, 0], [-w / 2, h / 2, 0]]); UV = np.array([[0, 1], [1, 1], [1, 0], [0, 0.]]) * .485 + .0075 + np.array([ox, oy]) * .5
     return Geo(P, [[0, 1, 2], [0, 2, 3]], np.tile([0, 0, 1.], (4, 1)), UV, layer='glow', emit=emit, color=tint, snow=0)
@@ -259,8 +279,8 @@ def hot_spring(lod):
         for j in range(seg): a, b = 1 + i * seg + j, 1 + i * seg + (j + 1) % seg; F += [[a, a + seg, b + seg], [a, b + seg, b]]
     P = np.array(P); wat = Geo(P, F, np.tile([0, 1., 0], (len(P), 1)), P[:, [0, 2]] / 3., layer='ice', snow=0); rad = np.hypot(P[:, 0], P[:, 2]) / R; wat.C[:, :3] = np.clip(1.05 - .35 * rad, .5, 1.2)[:, None]
     for j in range(nst):
-        a = (j + r.uniform(-.2, .2)) / nst * 2 * np.pi; q = rr_(a) + r.uniform(.05, .28); s = r.uniform(.42, .72); back = math.cos(a) < -.35; ico = lathe([(0, -.5), (.38, -.42), (.54, -.1), (.50, .22), (.30, .42), (0, .5)], 9 if lod == 0 else 5, 'rock', (1.15, 1.12, 1.1), angle=180); ico.P += ico.N * noise3(ico.P * 2.3 + j * 5)[:, None] * .16; ico.UV = np.column_stack([ico.UV[:, 0], ico.UV[:, 1]]) * .8; ico.scale(s * r.uniform(1.0, 1.4), s * r.uniform(.8, 1.05), s).smooth().ry(r.uniform(0, 6)); ico.set(snow=1.); ico.move(math.sin(a) * q, .34, math.cos(a) * q); g.add(ico)
-        if not back and j % 3 != 1: sp = snow_pillow(s * .8, s * .62, .15, j, 6, 6).ry(a + r.uniform(-.4, .4)); g.add(sp.move(math.sin(a) * (q + .06), .34 + s * .40, math.cos(a) * (q + .06)))
+        a = (j + r.uniform(-.2, .2)) / nst * 2 * np.pi; q = rr_(a) + r.uniform(.05, .28); s = r.uniform(.42, .72); back = math.cos(a) < -.35; ico = lathe([(0, -.5), (.38, -.42), (.54, -.1), (.50, .22), (.42, .36), (.30, .42), (0, .5)] if lod else [(0, -.5), (.20, -.48), (.38, -.42), (.49, -.28), (.54, -.1), (.54, .07), (.50, .22), (.42, .33), (.30, .42), (.15, .48), (0, .5)], 5 if lod else 18, 'rock', (1.15, 1.12, 1.1), angle=180); ico.P += ico.N * noise3(ico.P * 2.3 + j * 5)[:, None] * .16; ico.UV = np.column_stack([ico.UV[:, 0], ico.UV[:, 1]]) * .8; ico.scale(s * r.uniform(1.0, 1.4), s * r.uniform(.8, 1.05), s).smooth().ry(r.uniform(0, 6)); ico.set(snow=1.); ico.move(math.sin(a) * q, .34, math.cos(a) * q); g.add(ico)
+        if not back and j % 3 != 1: g.add(drape(ico, .15 * (.8 + .5 * s), j, 12 if lod else 24, 4 if lod else 8))
     # deck in planks around the back half
     a0, a1 = np.pi * .62, np.pi * 1.38; m = 46 if lod == 0 else 14
     for j in range(m):
