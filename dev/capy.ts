@@ -61,7 +61,14 @@ async function main(): Promise<void> {
   const id = str('capy', 'miso') as CapyId, S = capyDef(id).scale, look = (px: number, py: number, pz: number, tx: number, ty: number, tz: number, fov: number) => { cam.fov = fov; cam.position.set(px, py, pz); cam.lookAt(tx, ty, tz); cam.updateProjectionMatrix(); };
   const pm = (POSES[poseName] ?? POSES.ride)(), y0 = (pm.mode === 'sled' ? .27 : pm.mode === 'stand' || pm.mode === 'crowd' ? .40 * S : pm.mode === 'hotspring' ? -.6 * S : 0) + (pm.air > 0 ? .8 : 0), hy = y0 + 1.03 * S;
   if (view === 'lineup') { CAPYS.forEach((c, i) => add(c.id, null, (3.5 - i) * 1.18, 0, poseName, num('yaw', 0))); sun.shadow.camera.left = sun.shadow.camera.bottom = -6; sun.shadow.camera.right = sun.shadow.camera.top = 6; const a = num('az', .12); look(Math.sin(a) * 13, 1.9, Math.cos(a) * 13, 0, .72 + (pm.mode === 'stand' ? .2 : 0), 0, 27 * Math.max(1, 1.6 / cam.aspect) * .92); }
-  else if (view === 'hats') { const only = Q.has('hats') ? str('hats', '').split(',') : HATS.map(h => h.id); const n = only.length; only.forEach((h, r) => CAPYS.forEach((c, i) => add(c.id, { hat: h as HatId, scarf: str('scarf', 'none') as ScarfId, color: COLORS[(i + r) % 8].id }, (3.5 - i) * .74, 0, 'sit', num('yaw', .5), (n - 1 - r) * .92 * 1))); ground.visible = false; look(0, n * .46 + .9, 26, 0, n * .46 + .78, 0, num('fov', 14)); }
+  else if (view === 'hats') {
+    // one cell per combination: hats three-quarter from the front, then scarves from behind
+    const rows = [...HATS.filter(h => h.id !== 'none').map(h => ({ hat: h.id, scarf: 'none' as ScarfId, back: false })), ...SCARVES.filter(x => x.id !== 'none').map((x, i) => ({ hat: HATS[i + 1].id, scarf: x.id, back: true }))], cw = W / 8, ch = H / rows.length;
+    const v = add('miso', null, 0, 0, 'ride'), po = P({ speed: num('speed', .5) }); renderer.setScissorTest(true); cam.aspect = cw / ch; renderer.autoClear = true;
+    rows.forEach((o, r) => CAPYS.forEach((c, i) => { v.setCapy(c.id); v.setOutfit({ hat: o.hat, scarf: o.scarf, color: COLORS[(i + r) % 8].id }); for (let k = 0; k < 45; k++) { v.root.updateMatrixWorld(true); v.update(1 / 60, po); }
+      const s = c.scale, y = .27 + 1.0 * s; if (o.back) look(.9, y + .75, -3.0, 0, y - .10, 0, 27); else look(-1.7, y + .35, 2.6, 0, y + .06, .08, 22); renderer.setViewport(i * cw, H - (r + 1) * ch, cw, ch); renderer.setScissor(i * cw, H - (r + 1) * ch, cw, ch); renderer.render(scene, cam); }));
+    window.READY = true; return;
+  }
   else {
     add(id, null, 0, 0); const face = [0, hy + .03, .12] as const;
     if (view === 'front') look(0, hy + .06, 2.6, ...face, 21); else if (view === 'side') look(2.7, hy + .02, .12, ...face, 21); else if (view === 'sideR') look(-2.7, hy + .02, .12, ...face, 21); else if (view === 'tq') look(-1.5, hy + .25, 2.2, ...face, 22); else if (view === 'tql') look(1.6, hy + .2, 2.1, ...face, 22);

@@ -1,0 +1,402 @@
+// One race from the camera sweep to the podium. Owns the simulation and everything on screen that belongs to it.
+import * as THREE from 'three';
+import { HIT, SIM, SPEED } from '../tuning';
+import { CAPYS, color, type ItemId, type SledId } from '../shared/roster';
+import { Race, type Entrant } from '../sim/race';
+import { Rng, clamp, clamp01, lerp, smooth, wrapPi } from '../sim/math';
+import { CapybaraView } from '../render/capybara/CapybaraView';
+import type { Sled } from '../sim/sled';
+import type { SimEvent } from '../sim/events';
+import type { Look } from '../render/look';
+import type { World } from '../render/world/World';
+import { Effects } from '../render/fx/Effects';
+import type { AudioEngine, LoopHandle, LoopName, SledSound, Space } from '../audio/AudioEngine';
+import type { HostLink } from '../net/HostLink';
+import type { Assets } from './assets';
+import type { HudState, RaceConfig, RaceSummary, UiApi } from './types';
+import { RacerView } from './Racer';
+import { ChaseCamera } from './ChaseCamera';
+import { Projectiles } from './Projectiles';
+import { Podium } from './Podium';
+import { GhostPlayer, GhostRecorder } from './ghost';
+import { YetiView } from '../render/yeti/YetiView';
+import { Lesson } from './Lesson';
+
+export interface SessionDeps { ui: UiApi; link: HostLink; audio: AudioEngine; assets: Assets; world: World; level: 0 | 1 | 2; shake: boolean; assist: boolean; autopilot?: boolean; seed?: number; noIntro?: boolean }
+
+const BUMP_SOUND: Record<SledId, 'bumpWood' | 'bumpMetal' | 'bumpRubber' | 'bumpHeavy'> = { classic: 'bumpWood', bob: 'bumpMetal', ring: 'bumpRubber', skeleton: 'bumpMetal', log: 'bumpHeavy', tub: 'bumpHeavy' };
+const SHELLS = [4, 8, 11];
+const _v = new THREE.Vector3(), _c = new THREE.Color();
+
+function markMaterial(): THREE.SpriteMaterial {
+  const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d')!; g.translate(64, 64); g.lineCap = 'round'; g.lineJoin = 'round';
+  // the classic "vein" mark: four bent strokes
+  for (const [w, col] of [[26, '#fff6e6'], [15, '#e02b22']] as const) { g.strokeStyle = col; g.lineWidth = w; for (let i = 0; i < 4; i++) { g.save(); g.rotate(i * Math.PI / 2); g.beginPath(); g.moveTo(12, 42); g.quadraticCurveTo(13, 13, 42, 12); g.stroke(); g.restore(); } }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, fog: false });
+}
+
+type Phase = 'intro' | 'race' | 'finish' | 'podium' | 'done';
+
+export class Session {
+  readonly race: Race; readonly views: RacerView[] = []; readonly camera = new ChaseCamera();
+  readonly fx: Effects; readonly look: Partial<Look>; readonly hud: HudState;
+  phase: Phase = 'intro'; paused = false; time = 0;
+  /** Debug: which racer the camera follows. */
+  watch: number;
+  private readonly items: Projectiles; private readonly yeti: YetiView; private yetiKind = '';
+  private readonly sounds: SledSound[] = []; private readonly loops = new Map<LoopName, LoopHandle>();
+  private readonly mark = markMaterial();
+  private acc = 0; private alpha = 0; private phaseT = 0; private slow = 1; private stop = 0; private flash = 0; private chroma = 0; private fade = 0; private goT = 9; private banner = ''; private bannerT = 0; private radial = 0;
+  private summary: RaceSummary | null = null; private podium: Podium | null = null;
+  private readonly stats = { tricks: 0, driftBoosts: 0, hitsGiven: 0, hitsTaken: 0, routes: new Set<string>(), topKmh: 0 };
+  private near = 0; private readonly rec: GhostRecorder | null = null; private readonly ghost: GhostPlayer | null = null; private readonly lesson: Lesson | null = null;
+  private crowd: { v: CapybaraView; pose: import('../render/capybara/types').DriverPose; o: THREE.Object3D; t: number }[] = [];
+  private sentItem: ItemId | null | undefined; private sentReady = false; private fireworkT = 0; private readonly front: { x: number; y: number; z: number }[] = Array.from({ length: 13 }, () => ({ x: 0, y: 0, z: 0 }));
+  private readonly focus = new THREE.Vector3(); private roulTick = 0; private warnBeep = 0; private lastPlace = 0; private lastHit = -9; private avOn = false;
+
+  constructor(readonly cfg: RaceConfig, private readonly d: SessionDeps) {
+    const solo = cfg.mode === 'trial' || cfg.mode === 'tutorial', seed = d.seed ?? cfg.seed ?? (Math.random() * 1e9) | 0, rng = new Rng(seed + 77);
+    const rivals = CAPYS.filter(c => c.id !== cfg.player.capy); for (let i = rivals.length - 1; i > 0; i--) { const j = Math.floor(rng.next() * (i + 1)); [rivals[i], rivals[j]] = [rivals[j], rivals[i]]; }
+    const entrants: Entrant[] = solo ? [] : rivals.slice(0, SIM.racers - 1).map(c => ({ capy: c.id, sled: c.sled }));
+    entrants.splice(solo ? 0 : 5, 0, { capy: cfg.player.capy, sled: cfg.player.sled, player: true });      // third row, like every good party game
+    this.race = new Race({ track: d.world.def, entrants, difficulty: cfg.difficulty, seed, assist: d.assist || cfg.mode === 'tutorial', items: cfg.mode !== 'trial', autopilot: d.autopilot });
+    const me = this.race.player!; this.watch = me.index;
+    const w = d.world, scene = w.scene;
+    for (const s of this.race.sleds) {
+      const def = CAPYS.find(c => c.id === s.capyId)!, v = new RacerView(d.assets, s, s.isPlayer ? cfg.player.outfit : def.outfit, this.mark, s.isPlayer ? 0 : 1, s.isPlayer ? SHELLS[d.level] : 0); v.near = s.isPlayer;
+      this.views.push(v); scene.add(v.root); this.sounds.push(d.audio.sled(s.isPlayer, s.sledId));
+    }
+    this.fx = new Effects(d.assets.fx, scene, { quality: d.level, groundHeight: (x, z, y) => this.ground(x, z, y) });
+    const th = w.theme; this.fx.setLight(w.sun.dir, _c.set(th.sunColor).multiplyScalar(th.sunPower * 0.3), new THREE.Color(0.42, 0.55, 0.78));
+    this.items = new Projectiles(this.race, scene, this.fx, d.audio); this.yeti = new YetiView(d.level); scene.add(this.yeti.root); this.yeti.root.visible = false;
+    this.camera.shakeOn = d.shake; this.look = { ...th.look };
+    this.hud = { visible: false, place: me.place, total: this.race.sleds.length, item: null, roulette: 0, itemArmed: false, time: 0, kmh: 0, boosting: false, driftLevel: 0, driftCharge: 0, racers: this.race.sleds.map(s => ({ capy: s.capyId, color: color((s.isPlayer ? cfg.player.outfit : CAPYS.find(c => c.id === s.capyId)!.outfit).color).ui, u: 0, isPlayer: s.isPlayer, place: s.place })), warn: 0, warnSide: 0, warnKind: 'rocket', countdown: -1, finalStretch: false, finished: false, ghostDelta: NaN, banner: '' };
+    if (cfg.mode === 'trial') { this.rec = new GhostRecorder(); if (cfg.ghost) this.ghost = new GhostPlayer(cfg.ghost, d.assets, scene); }
+    if (cfg.mode === 'tutorial') this.lesson = new Lesson(this.race, d.ui);
+    this.spectators(); if (d.noIntro || cfg.mode === 'tutorial') this.setPhase('race');
+  }
+
+  /** Ground height near (x,z) for effects and the camera: the watched racer's road first, the land beyond. */
+  private readonly q = { s: 0, d: 0 };
+  private ground(x: number, z: number, y: number): number {
+    const t = this.race.track; let best = -Infinity, bd = 1e9;
+    for (const v of this.race.sleds) {
+      const dx = v.x - x, dz = v.z - z, dd = dx * dx + dz * dz; if (dd > 900 || dd > bd) continue;
+      this.q.s = v.p.s; t.project(v.route, x, z, this.q, 30); const h = t.ground(v.route, x, z, this.q); if (h > -1e8 && Math.abs(h - y) < 12) { best = h; bd = dd; }
+    }
+    return best > -1e8 ? best : this.d.world.terrain.height(x, z);
+  }
+
+  /** Capybaras along the finish straight and in the village spring. */
+  private spectators(): void {
+    const w = this.d.world, t = w.track, m = t.main, n = [5, 9, 12][this.d.level];
+    for (let i = 0; i < n; i++) {
+      const s = t.finish - 34 + i * 6.2 + (i % 3), side = i % 2 ? 1 : -1, dd = side * (m.at(m.hw, s) + 2.6 + (i % 3) * 0.5), p = t.pointOn(m, s, dd, 0), c = CAPYS[(i * 3) % 8], o = CAPYS[(i * 5 + 2) % 8].outfit;
+      const v = new CapybaraView(this.d.assets.capys, c.id, o, { lod: 1, shells: 0 }), g = new THREE.Group(); g.position.set(p.x, w.terrain.height(p.x, p.z), p.z); g.rotation.y = m.at(m.yaw, s) + side * Math.PI / 2 + 0.35 * side; g.add(v.root); w.scene.add(g); g.visible = false;
+      this.crowd.push({ v, pose: { ...this.views[0].pose, mode: i % 3 ? 'stand' : 'crowd' }, o: g, t: i * 0.37 });
+    }
+  }
+
+  // ------------------------------------------------------------------ frame
+  /** dt = real seconds since the last frame. */
+  update(dt: number): void {
+    dt = Math.min(dt, 0.1); const race = this.race, me = race.player!, link = this.d.link;
+    if (this.paused) dt = 0;
+    this.time += dt; this.phaseT += dt;
+    // ---- input
+    if (!this.d.autopilot && !me.finished) { const c = me.ctl; c.steer = clamp(link.input.x + this.keys.x, -1, 1); c.drift = link.input.driftHeld || this.keys.drift; c.brake = link.input.brakeHeld || this.keys.brake; }
+    // ---- simulation
+    if (this.phase === 'intro') { this.intro(dt); }
+    else if (this.phase !== 'podium' && this.phase !== 'done') {
+      if (this.stop > 0) { this.stop -= dt; }
+      const rate = (this.stop > 0 ? 0.06 : 1) * this.slow; this.acc += dt * rate; let n = 0;
+      while (this.acc >= race.dt && n++ < 16) { race.step(); this.acc -= race.dt; if (race.events.length) this.drain(); }
+      if (n >= 16) this.acc = 0; this.alpha = clamp01(this.acc / race.dt);
+      this.lesson?.update(dt);
+      if (this.phase === 'finish') this.finishing(dt);
+    }
+    const vdt = dt * (this.stop > 0 ? 0.15 : this.slow);
+    if (this.podium) this.podium.update(dt, this.time); else this.draw(vdt, dt);
+    this.world(vdt, dt); this.listen(dt); this.report(dt);
+  }
+  readonly keys = { x: 0, drift: false, brake: false };
+
+  press(b: string): void {
+    const me = this.race.player!; if (this.paused) return;
+    if (this.phase === 'intro') { if (b === 'drift' || b === 'item' || b === 'confirm') this.skip(); return; }
+    if (this.phase === 'podium') { if (b === 'drift' || b === 'confirm') this.skip(); return; }
+    if (b === 'pause') { this.d.ui.onPauseRequest(); return; }
+    if (this.d.autopilot) return;
+    if (b === 'drift') me.ctl.driftPress = true;
+    else if (b === 'item') me.ctl.item = 1; else if (b === 'itemBack') me.ctl.item = -1;
+  }
+
+  skip(): void {
+    if (this.phase === 'intro') { this.fade = 1; this.setPhase('race'); }
+    else if (this.phase === 'finish') this.toPodium();
+    else if (this.phase === 'podium') { this.setPhase('done'); this.d.ui.onRaceEnd(this.summary!); }
+  }
+
+  private setPhase(p: Phase): void {
+    this.phase = p; this.phaseT = 0;
+    if (p === 'race') { this.camera.snap(); this.d.audio.music.play(this.cfg.track, { restart: true }); this.hud.visible = true; }
+  }
+
+  // ------------------------------------------------------------------ intro: three short shots down the mountain
+  private intro(dt: number): void {
+    void dt; const t = this.race.track, m = t.main, T = this.phaseT, shots = [
+      { s: t.finish - 60, a: [34, 20], b: [16, 11], look: 46, ly: 3, len: 2.3 },
+      { s: (t.sections.find(q => q.id === 'ravine') ?? t.sections[Math.floor(t.sections.length / 2)]).s0 + 40, a: [-22, 24], b: [-8, 13], look: 60, ly: 0, len: 2.3 },
+      { s: t.start - 2, a: [8.5, 7.5], b: [3, 2.6], look: -9, ly: 1.1, len: 2.8 }] as const;
+    let u = T, i = 0; while (i < shots.length && u > shots[i].len) { u -= shots[i].len; i++; }
+    if (i >= shots.length) { this.fade = 0.0; this.setPhase('race'); return; }
+    const q = shots[i], e = smooth(clamp01(u / q.len)), k = e * 0.75 + u / q.len * 0.25, last = i === shots.length - 1, cam = this.camera.cam;
+    const s = last ? lerp(t.start + 16, t.start + 5, k) : q.s - lerp(30, 0, k), d = lerp(q.a[0], q.b[0], k), h = lerp(q.a[1], q.b[1], k), p = t.pointOn(m, s, d, 0), g = Math.max(p.y, this.d.world.terrain.height(p.x, p.z));
+    const l = last ? t.pointOn(m, t.start - 7, 0, q.ly) : t.pointOn(m, s + q.look, 0, q.ly);
+    cam.up.set(0, 1, 0); cam.position.set(p.x, Math.max(g + 1.6, p.y + h), p.z); cam.lookAt(l.x, l.y, l.z); if (cam.fov !== 50) { cam.fov = 50; cam.updateProjectionMatrix(); }
+    this.camera.fwd.set(l.x - p.x, 0, l.z - p.z).normalize(); this.focus.set(l.x, l.y, l.z);
+    const edge = Math.min(u, q.len - u); this.fade = Math.max(0, 1 - edge / 0.16);
+  }
+
+  // ------------------------------------------------------------------ drawing
+  private draw(vdt: number, dt: number): void {
+    const race = this.race, me = race.sleds[this.watch], shells = SHELLS[this.d.level];
+    for (const v of this.views) {
+      const s = v.s; if (!s.isPlayer) v.setDetail(Math.hypot(s.x - this.camera.cam.position.x, s.z - this.camera.cam.position.z) < (this.d.level ? 17 : 10), Math.round(shells * 0.6));
+      v.root.visible = s.isPlayer || Math.hypot(s.x - this.camera.cam.position.x, s.z - this.camera.cam.position.z) < 420;
+      v.update(vdt, this.time, this.alpha, race);
+      if (s.rescueT > 0) this.rescueArc(v);
+      this.fx.sled(s.index, v.fx, vdt);
+    }
+    if (this.phase !== 'intro') {
+      const v = this.views[this.watch]; this.focus.copy(v.pos);
+      if (this.phase === 'finish') this.finishCam(dt); else this.camera.update(this.stop > 0 ? dt * 0.25 : dt, me, v.pos, v.yaw, (x, z, y) => this.ground(x, z, y), 2.75 + 2 * (1 - this.d.world.inside));
+    }
+    this.items.update(vdt, this.time, this.alpha, this.views, this.camera.cam.position);
+    this.drawYeti(vdt); if (this.ghost && race.time > 0) this.hud.ghostDelta = this.ghost.update(vdt, this.time, race.time, me.progress);
+    if (this.rec && race.time > 0 && !me.finished) this.rec.add(race.time, me);
+    const far = me.p.s < this.race.track.finish - 260 || me.route !== this.race.track.main; for (const c of this.crowd) { c.o.visible = !far; if (!far) { c.t += dt; c.pose.celebrate = 0.55 + 0.45 * Math.sin(c.t * 1.7); c.pose.lookYaw = Math.sin(c.t * 0.6) * 0.5; c.v.update(dt, c.pose); } }
+  }
+
+  /** Slapstick rescue: a big snowy hop back onto the road. */
+  private rescueArc(v: RacerView): void {
+    const s = v.s, u = clamp01(1 - s.rescueT / 1.55); v.root.rotation.y += Math.sin(u * Math.PI) * 2.2; if (Math.random() < 0.3) this.fx.bump(v.pos.x, v.pos.y - 0.3, v.pos.z, 0.25);
+  }
+
+  private drawYeti(dt: number): void {
+    const y = this.race.items.yeti; if (!y || y.phase === 'horn') { this.yeti.root.visible = false; this.yetiKind = ''; return; }
+    const r = this.yeti.root, a = this.alpha; r.visible = true; r.position.set(lerp(y.px, y.x, a), lerp(y.py, y.y, a), lerp(y.pz, y.z, a)); r.rotation.y = y.yaw;
+    const step = this.yeti.update(dt, { phase: y.phase, t: y.t, speed: clamp01(this.race.sleds[y.target].speed / 30) });
+    if (step) { this.fx.yetiStomp(r.position.x, r.position.y, r.position.z); this.d.audio.playAt('yetiStep', r.position.x, r.position.y, r.position.z); if (r.position.distanceTo(this.focus) < 30) this.camera.shake(0.28); }
+    if (this.yetiKind !== y.phase) this.yetiKind = y.phase;
+  }
+
+  private world(vdt: number, dt: number): void {
+    const race = this.race, me = race.sleds[this.watch], cam = this.camera.cam, a = race.mountain.avalanche, m = race.track.main, w = this.d.world;
+    if (a.active && !a.stopped && vdt > 0) {
+      const hw = m.at(m.hw, a.front) + 9; for (let i = 0; i < 13; i++) { const d = (i / 12 * 2 - 1) * hw, p = race.track.pointOn(m, a.front + 6 * (1 - (d / hw) ** 2), d, 0), f = this.front[i]; f.x = p.x; f.y = p.y; f.z = p.z; }
+      this.fx.avalancheFront(this.front, hw * 2, clamp01(a.t / 1.2), vdt); const gap = me.progress - a.front; if (gap > -10 && gap < 90) this.camera.shake(0.16 * clamp01(1 - gap / 90) + 0.05);
+    }
+    const sp = me.speed / SPEED.base, boost = clamp01(me.boostT / 0.3), racing = this.phase === 'race' && !me.busy;
+    this.fx.snowfall(race.mountain.weather * (1 - w.inside), 2.2, 1.2); this.fx.speedLines(racing ? clamp01((sp - 1.12) * 1.8) * 0.7 + (me.slipT > 0 ? me.slipT * 0.6 : 0) : 0, boost > 0.1);
+    this.fx.update(vdt, cam);
+    w.update(vdt, this.time, cam, this.focus, this.camera.fwd, race, this.phase === 'intro' || this.podium ? race.track.main : me.route, this.phase === 'intro' ? race.track.start : me.p.s);
+    // ---- picture mood
+    this.flash *= Math.exp(-5 * dt); this.chroma *= Math.exp(-3 * dt); if (this.phase !== 'intro') this.fade = Math.max(0, this.fade - dt * 2.4);
+    this.radial += ((racing ? clamp01((sp - 1.25) * 1.3) * 0.5 + boost * 0.35 : 0) - this.radial) * (1 - Math.exp(-6 * dt));
+    const L = this.look, base = w.theme.look; L.radial = this.radial; L.flash = this.flash + (me.buried > 0 ? me.buried * 0.35 : 0); L.chroma = this.chroma; L.fade = this.fade; L.exposure = (base.exposure ?? 1) * (1 + w.inside * 0.12); L.saturation = (base.saturation ?? 1.1) * (1 - race.mountain.weather * 0.08);
+  }
+
+  // ------------------------------------------------------------------ sound
+  private listen(dt: number): void {
+    const A = this.d.audio, cam = this.camera.cam.position, f = this.camera.fwd, race = this.race, me = race.sleds[this.watch], w = this.d.world;
+    A.setListener(cam.x, cam.y, cam.z, f.x, f.y, f.z, me.vx, me.vy, me.vz);
+    if (this.phase === 'intro' || this.podium) for (const s of this.sounds) s.silence();
+    else race.sleds.forEach((s, i) => { const v = this.views[i]; this.sounds[i].update({ x: v.pos.x, y: v.pos.y, z: v.pos.z, speed01: s.speed / SPEED.base * (s.busy ? 0.4 : 1), surface: s.surface === 'water' ? 'ice' : s.surface, grounded: s.grounded, drift: s.driftDir, driftLevel: s.driftLevel, boost: clamp01(s.boostT / 0.35), grind: s.onRail, boosters: clamp01(s.boosterT / 0.3), vx: s.vx, vy: s.vy, vz: s.vz }); });
+    const sec = race.track.sectionAt(me.progress).id, inside = w.inside > 0.4, space: Space = inside ? w.insideKind : sec === 'forest' ? 'forest' : 'open'; A.setSpace(space);
+    const amb = (n: LoopName, v: number, at?: { x: number; y: number; z: number }): void => { let l = this.loops.get(n); if (!l) { if (v < 0.02) return; l = A.loop(n); this.loops.set(n, l); l.volume = 0; } l.volume += (v - l.volume) * Math.min(1, dt * 3); if (at) l.set(at.x, at.y, at.z); if (v < 0.02 && l.volume < 0.02) { l.stop(0.2); this.loops.delete(n); } };
+    const p = me.progress, t = race.track, end = clamp01(1 - (t.finish - p) / 260); if (this.paused) return;
+    amb('startWind', race.time < 14 ? 0.8 * clamp01(1 - race.time / 14) : 0); amb('forest', space === 'forest' ? 0.7 : 0); amb('cave', inside && w.insideKind === 'cave' ? 0.9 : 0); amb('mine', inside && w.insideKind === 'mine' ? 0.9 : 0); amb('village', end * 0.7);
+    const fp = t.pointOn(t.main, t.finish + 4, 0, 2); amb('crowd', clamp01(end * 1.6) * (me.finished ? 1 : 0.7), fp);
+    const a = race.mountain.avalanche; if (a.active) { const q = t.pointOn(t.main, Math.min(a.front, t.main.length - 1), 0, 2); amb('avalanche', a.stopped ? 0 : clamp01(a.t), q); }
+    const av = a.active && !a.stopped ? clamp01(1 - (p - a.front) / 160) : 0; A.music.setState({ first: me.place === 1, final: this.hud.finalStretch, avalanche: av });
+  }
+
+  // ------------------------------------------------------------------ HUD and phone
+  private report(dt: number): void {
+    const h = this.hud, race = this.race, me = race.player!, total = race.track.finish - race.track.start, link = this.d.link;
+    h.visible = this.phase === 'race' || (this.phase === 'finish' && this.phaseT < 0.8); h.place = me.place; h.item = me.itemRoulette > 0 ? null : me.item; h.roulette = me.itemRoulette > 0 ? clamp(1 - me.itemRoulette / 1.05, 0.01, 1) : 0; h.itemArmed = me.shieldT > 0;
+    h.time = me.finished ? me.finishTime : Math.max(0, race.time); h.kmh = me.kmh * (me.busy ? 0.6 : 1); h.boosting = me.boostT > 0; h.driftLevel = me.driftLevel; h.driftCharge = me.driftDir ? me.driftCharge : 0;
+    for (let i = 0; i < race.sleds.length; i++) { const s = race.sleds[i], r = h.racers[i]; r.u = clamp01((s.progress - race.track.start) / total); r.place = s.place; }
+    this.goT += dt; h.countdown = race.time < 0 && race.time > -3.02 ? Math.ceil(-race.time) : this.goT < 0.9 ? 0 : -1;
+    h.finished = me.finished; if (this.bannerT > 0) { this.bannerT -= dt; if (this.bannerT <= 0) this.banner = ''; } h.banner = this.banner;
+    // danger from behind
+    let warn = 0, side = 0; h.warnKind = 'rocket';
+    for (const r of race.items.rockets) if (r.target === me.index && r.owner !== me.index) { const dx = r.x - me.x, dz = r.z - me.z, l = Math.hypot(dx, dz), v = clamp01(1.15 - l / 75); if (v > warn) { warn = v; side = -Math.sin(wrapPi(Math.atan2(dx, dz) - this.views[me.index].yaw + Math.PI)); } }
+    const y = race.items.yeti; if (y && y.target === me.index && y.phase !== 'leave') { warn = Math.max(warn, y.phase === 'horn' ? 0.45 : clamp01(1.1 - y.gap / 34)); h.warnKind = 'yeti'; side = y.side * 0.4; }
+    h.warn = warn; h.warnSide = side; for (const v of this.views) v.warned = race.items.rockets.some(r => r.target === v.s.index && (r.x - v.s.x) ** 2 + (r.z - v.s.z) ** 2 < 1600);
+    if (warn > 0 && !this.paused) { this.warnBeep -= dt * (1.5 + warn * 6.5); if (this.warnBeep <= 0) { this.warnBeep = 1; this.d.audio.play('rocketWarning', { volume: 0.6 + warn * 0.4 }); } } else this.warnBeep = 0;
+    if (h.roulette > 0 && !this.paused) { this.roulTick -= dt * lerp(17, 7, h.roulette); if (this.roulTick <= 0) { this.roulTick = 1; this.d.audio.play('rouletteTick', { rate: 0.95 + h.roulette * 0.25 }); } }
+    if (!me.busy && this.phase === 'race') this.stats.topKmh = Math.max(this.stats.topKmh, me.kmh);
+    if (this.phase === 'race') { const ready = !!h.item; if (h.item !== this.sentItem || ready !== this.sentReady) { this.sentItem = h.item; this.sentReady = ready; link.setState({ item: h.item, itemReady: ready }); } }
+    if (this.phase !== 'podium' && this.phase !== 'done') this.d.ui.hud(h);
+  }
+
+  private say(text: string): void { this.banner = text; this.bannerT = 2.6; }
+
+  // ------------------------------------------------------------------ what just happened
+  private drain(): void { const ev = this.race.events; for (let i = 0; i < ev.length; i++) this.on(ev[i]); ev.length = 0; }
+  private hitStop(t: number): void { this.stop = Math.max(this.stop, t); }
+
+  private on(e: SimEvent): void {
+    const A = this.d.audio, fx = this.fx, link = this.d.link, race = this.race, me = race.player!, S = race.sleds, mine = (i: number): boolean => i === me.index, cam = this.camera, v = (i: number): RacerView => this.views[i];
+    const near = (x: number, z: number, r: number): number => clamp01(1 - Math.hypot(x - this.focus.x, z - this.focus.z) / r);
+    const say = (s: Sled, mood: Parameters<AudioEngine['voice']>[1]): void => { if (s.isPlayer) A.voice(s.capyId, mood); else A.voice(s.capyId, mood, s.x, s.y + 1, s.z); };
+    switch (e.type) {
+      case 'countdown': A.play('count'); if (e.n === 3) A.music.stinger('countdown'); link.haptic(25); break;
+      case 'go': A.play('go'); this.goT = 0; link.haptic(90); break;
+      case 'startBoost': if (e.quality !== 'early') { const s = S[e.id]; A.playAt('startBoost', s.x, s.y, s.z); fx.boostBurst(e.id, e.quality === 'perfect' ? 3 : 1); if (mine(e.id)) { this.camera.boost(2); link.pulse('boost'); } } else say(S[e.id], 'grunt'); break;
+      case 'hop': if (near(S[e.id].x, S[e.id].z, 40) > 0) A.playAt('hop', S[e.id].x, S[e.id].y, S[e.id].z); break;
+      case 'driftStart': { const s = S[e.id]; A.playAt('driftStart', s.x, s.y, s.z); break; }
+      case 'driftLevel': fx.driftLevelUp(e.id, e.level); if (mine(e.id)) { link.haptic([18 + e.level * 12]); link.pulse(`drift${e.level}` as 'drift1'); } break;
+      case 'driftEnd': if (e.level > 0) { const s = S[e.id]; if (mine(e.id)) { this.stats.driftBoosts++; link.haptic([20, 20, 30 + e.level * 15]); link.pulse('boost'); } if (e.level === 3) say(s, 'happy'); } break;
+      case 'boost': {
+        const s = S[e.id]; if (e.source !== 'start') { fx.boostBurst(e.id, e.level); A.playAt(e.source === 'slipstream' ? 'slipstream' : e.source === 'harpoon' ? 'sling' : e.source === 'boosters' ? 'boosterIgnite' : e.level >= 3 || e.source === 'mate' ? 'boostBig' : e.level === 2 ? 'boostMedium' : 'boostSmall', s.x, s.y, s.z); }
+        if (mine(e.id)) { cam.boost(e.source === 'boosters' ? 3 : e.level); if (e.source === 'mate' || e.source === 'boosters' || e.source === 'slipstream') link.haptic([30, 25, 60]); } break;
+      }
+      case 'jump': A.playAt('jump', e.x, e.y, e.z); if (mine(e.id) && e.speed > 20) say(me, 'surprised'); break;
+      case 'land': {
+        v(e.id).landed(e.impact); const k = clamp01(e.impact / 16); if (e.air < 0.18) break; fx.landing(e.x, e.y, e.z, 0.35 + k * 0.65, S[e.id].surface); A.playAt(k > 0.5 ? 'landHard' : 'landSoft', e.x, e.y, e.z, { volume: 0.5 + k * 0.5 });
+        if (mine(e.id)) { cam.thump(1.2 + k * 4); if (k > 0.5) { cam.shake(0.25 + k * 0.2); say(me, 'grunt'); } link.haptic(20 + Math.round(k * 50)); link.pulse('land'); } break;
+      }
+      case 'trick': { const s = S[e.id]; A.playAt('trick', e.x, e.y, e.z); say(s, 'trick'); if (mine(e.id)) { this.stats.tricks++; link.haptic(25); } break; }
+      case 'wobble': { const s = S[e.id]; A.playAt('wobble', s.x, s.y, s.z); break; }
+      case 'wall': fx.wallHit(e.x, e.y, e.z, e.strength, e.surf); A.playAt(e.strength > 0.4 ? 'wallHit' : 'wallScrape', e.x, e.y, e.z, { volume: 0.4 + e.strength * 0.6 }); if (mine(e.id) && e.strength > 0.25) { cam.shake(e.strength * 0.5); link.haptic(20 + Math.round(e.strength * 50)); } break;
+      case 'bump': {
+        const a = S[e.a], b = S[e.b], heavy = a.stats.weight > b.stats.weight ? a : b; fx.bump(e.x, e.y, e.z, e.slam ? 1 : 0.5); A.playAt(BUMP_SOUND[heavy.sledId], e.x, e.y, e.z, { volume: e.slam ? 1 : 0.6 });
+        if (mine(e.a) || mine(e.b)) { cam.shake(e.slam ? 0.4 : 0.2); link.haptic(e.slam ? 60 : 25); } if (e.slam) say(e.slam > 0 ? b : a, 'grunt'); break;
+      }
+      case 'hit': {
+        const s = S[e.id]; A.playAt('tumble', e.x, e.y, e.z); say(s, 'hit');
+        if (mine(e.id)) { this.stats.hitsTaken++; this.hitStop(HIT.hitStop * (e.kind === 'tumble' ? 1.6 : 1)); cam.shake(e.kind === 'tumble' ? 0.95 : 0.6); this.chroma = 0.7; link.haptic([90, 40, 120]); link.pulse('hit'); this.lastHit = this.time; }
+        else if (mine(e.by)) { this.stats.hitsGiven++; link.haptic(35); say(me, 'smug'); if (near(e.x, e.z, 60) > 0) this.hitStop(HIT.hitStop * 0.6); }
+        break;
+      }
+      case 'shieldBlock': fx.shieldBlock(e.x, e.y, e.z); A.playAt('shieldBlock', e.x, e.y, e.z); if (mine(e.id)) { link.haptic([30, 20, 30]); cam.shake(0.25); } break;
+      case 'rescue': { const s = S[e.id]; A.playAt('rescueWhistle', s.x, s.y, s.z); if (e.reason === 'fall') fx.landing(e.fx, e.fy, e.fz, 1, 'powder'); say(s, 'surprised'); if (mine(e.id)) { this.fade = 0.55; link.haptic([50, 50, 50]); } break; }
+      case 'rescueEnd': { const s = S[e.id]; A.playAt('rescueDrop', s.x, s.y, s.z); fx.landing(s.x, s.y, s.z, 0.7, 'snow'); if (mine(e.id)) this.camera.snap(); break; }
+      case 'route': if (mine(e.id)) { this.stats.routes.add(e.route); const r = race.track.routes.find(q => q.id === e.route); if (r) this.say(r.name); } break;
+      case 'railStart': fx.bump(e.x, e.y, e.z, 0.7); if (mine(e.id)) link.haptic(40); break;
+      case 'slipstream': if (mine(e.id)) link.pulse('boost'); break;
+      case 'overtake': { const s = S[e.id]; if (mine(e.id)) { A.play('placeUp'); if (Math.random() < 0.5) say(s, 'smug'); } else if (mine(e.other)) { A.play('placeDown'); v(e.id).wave(); say(s, 'smug'); } else if (Math.random() < 0.3) v(e.id).wave(); break; }
+      case 'crate': fx.crateBreak(e.x, e.y, e.z); A.playAt('cratePickup', e.x, e.y, e.z); if (mine(e.id)) link.haptic(25); break;
+      case 'itemReady': if (mine(e.id)) { A.play('itemReady'); link.haptic([20, 30, 20]); link.pulse('ready'); } break;
+      case 'itemUse': this.use(e, v(e.id)); if (mine(e.id)) link.haptic(e.item === 'rpg' ? 90 : 30); break;
+      case 'explosion': {
+        fx.explosion(e.x, e.y, e.z, e.size, e.ground); A.playAt('explosion', e.x, e.y, e.z); const k = near(e.x, e.z, 70); if (k < 0.2) A.playAt('explosionFar', e.x, e.y, e.z); A.playAt('explosionEcho', e.x, e.y, e.z, { delay: 0.45 });
+        if (k > 0) { cam.shake(0.25 + k * 0.75); if (k > 0.75) { this.hitStop(HIT.hitStop); this.flash = Math.max(this.flash, 0.22 * k); } link.haptic(Math.round(30 + k * 120)); } break;
+      }
+      case 'grenadeBounce': A.playAt('grenadeBounce', e.x, e.y, e.z, { volume: clamp01(e.speed / 9) }); break;
+      case 'grenadeBeep': A.playAt('grenadeBeep', e.x, e.y, e.z, { rate: e.left < 0.6 ? 1.35 : 1 }); break;
+      case 'harpoonHit': { const t = S[e.target]; A.playAt('harpoonHit', t.x, t.y, t.z); if (mine(e.target)) { link.haptic([40, 20, 40]); cam.shake(0.3); } say(t, 'surprised'); break; }
+      case 'harpoonMiss': { const s = S[e.id]; A.playAt('harpoonMiss', s.x, s.y, s.z); break; }
+      case 'sling': { const s = S[e.id]; A.playAt('harpoonSnap', s.x, s.y, s.z); say(s, 'happy'); break; }
+      case 'splash': fx.splash(e.x, e.y, e.z); A.playAt('splash', e.x, e.y, e.z); break;
+      case 'yetiAppear': A.playAt('yetiRoar', e.x, e.y, e.z); if (near(e.x, e.z, 50) > 0) cam.shake(0.5); if (mine(e.target)) link.haptic([120, 60, 120]); break;
+      case 'yetiSwat': A.playAt('yetiSwat', e.x, e.y, e.z); fx.yetiStomp(e.x, e.y, e.z); if (mine(e.target)) cam.shake(e.hit ? 1 : 0.4); break;
+      case 'event': this.event(e); break;
+      case 'iceCrack': fx.iceCrack(e.x, e.y, e.z, e.level); A.playAt(e.level > 2 ? 'iceCrackBig' : 'iceCrackSmall', e.x, e.y, e.z); if (near(e.x, e.z, 25) > 0) { cam.shake(0.2); link.haptic(30); } break;
+      case 'section': { const n = SECTION_NAMES[e.section]; if (n && race.time > 1) this.say(n); break; }
+      case 'avalancheStart': { const p = race.track.pointOn(race.track.main, Math.max(0, race.mountain.avalanche.front), 0, 3); A.playAt('avalancheStart', p.x, p.y, p.z); this.say('Avalanche!'); this.avOn = true; cam.shake(0.8); link.haptic([200, 80, 200]); break; }
+      case 'avalancheHit': { const s = S[e.id]; A.playAt('avalancheHit', s.x, s.y, s.z); fx.landing(s.x, s.y, s.z, 1, 'powder'); if (mine(e.id)) { cam.shake(0.7); link.haptic([80, 40, 80]); } break; }
+      case 'final': this.hud.finalStretch = true; A.play('finalCue'); break;
+      case 'finish': this.finished(e.id); break;
+      default: break;
+    }
+  }
+
+  private use(e: Extract<SimEvent, { type: 'itemUse' }>, v: RacerView): void {
+    const A = this.d.audio, fx = this.fx, at = (n: Parameters<AudioEngine['playAt']>[0]): void => A.playAt(n, e.x, e.y + 1, e.z), s = v.s, dir = e.back ? -1 : 1, dx = Math.sin(s.yaw) * dir, dz = Math.cos(s.yaw) * dir;
+    v.used(e.item);
+    switch (e.item) {
+      case 'rpg': at('rpgLaunch'); v.muzzle(_v); fx.muzzle(_v.x, _v.y, _v.z, dx, 0, dz); v.emptyTube(); if (s.isPlayer) this.camera.shake(0.45); break;
+      case 'harpoon': at('harpoonFire'); v.emptyTube(); break;
+      case 'grenade': at('grenadeThrow'); break;
+      case 'mate': at('mateSlurp'); if (s.isPlayer) A.play('mateSigh', { delay: 0.9 }); break;
+      case 'hotspring': at('springPlop'); fx.splash(e.x - Math.sin(s.yaw) * 2, e.y, e.z - Math.cos(s.yaw) * 2); break;
+      case 'yuzu': at(s.shieldT > 0 ? 'shieldOn' : 'shieldThrow'); break;
+      case 'yeti': at('yetiHorn'); break;
+      default: break;
+    }
+  }
+
+  private event(e: Extract<SimEvent, { type: 'event' }>): void {
+    const A = this.d.audio, fx = this.fx, { x, y, z } = e, k = clamp01(1 - Math.hypot(x - this.focus.x, z - this.focus.z) / 90), shake = (v: number): void => { if (k > 0) { this.camera.shake(v * k); this.d.link.haptic(Math.round(40 + 80 * k)); } };
+    switch (e.event) {
+      case 'slabStart': A.playAt('iceCrackBig', x, y + 12, z); break;
+      case 'slab': fx.snowSlab(x, y, z, 5); A.playAt('snowSlab', x, y, z); shake(0.8); break;
+      case 'icicle': fx.icicleBreak(x, y, z); A.playAt('icicleFall', x, y, z); break;
+      case 'geyser': fx.geyser(x, y, z); A.playAt('splash', x, y, z, { rate: 0.7 }); break;
+      case 'wall': case 'icewall': case 'wallOpen': fx.iceWallBreak(x, y + 2, z); A.playAt('iceShatter', x, y, z); shake(0.7); this.say('Shortcut open!'); break;
+      case 'bridge': case 'bridgeDown': fx.bridgeBreak(x, y, z); A.playAt('bridgeCollapse', x, y, z); shake(0.7); break;
+      case 'lake': case 'lakeBreak': fx.iceCrack(x, y, z, 4); A.playAt('iceShatter', x, y, z); shake(0.5); break;
+      default: break;
+    }
+  }
+
+  // ------------------------------------------------------------------ finish and podium
+  private finished(id: number): void {
+    const s = this.race.sleds[id], A = this.d.audio, t = this.race.track, p = t.pointOn(t.main, t.finish + 2, 0, 1); A.playAt('crowdBurst', p.x, p.y, p.z);
+    for (const q of [-1, 1]) { const c = t.pointOn(t.main, t.finish + 1, q * 6, 3.5); this.fx.confetti(c.x, c.y, c.z); }
+    if (!s.isPlayer) return;
+    if (this.lesson) { this.lesson.finish(); return; }
+    A.music.stinger(s.place === 1 || this.cfg.mode === 'trial' ? 'win' : 'finish'); A.voice(s.capyId, s.place <= 3 ? 'cheer' : 'sleepy'); this.d.link.haptic([60, 40, 60, 40, 160]); this.setPhase('finish');
+  }
+  private finishing(dt: number): void {
+    // slow motion across the line, then back up to speed
+    const T = this.phaseT; this.slow = T < 0.9 ? 0.22 : lerp(0.22, 1, clamp01((T - 0.9) / 0.6)); this.fireworks(dt);
+    if (T > (this.cfg.mode === 'trial' ? 3.2 : 4.4)) this.toPodium(); else if (T > 3.9 && this.cfg.mode !== 'trial') this.fade = clamp01((T - 3.9) / 0.45);
+  }
+  private readonly fin = new THREE.Vector3(); private finSet = false;
+  private finishCam(dt: number): void {
+    const v = this.views[this.watch], t = this.race.track, m = t.main, cam = this.camera.cam;
+    if (!this.finSet) { this.finSet = true; const s = v.s.p.s + 13, p = t.pointOn(m, s, clamp(v.s.p.d + 3.4, -m.at(m.hw, s) + 1, m.at(m.hw, s) - 1), 1.15); this.fin.set(p.x, p.y, p.z); }
+    // rides backwards in front of the racer, low, looking up at the arch
+    const e = v.s, k = clamp01(this.phaseT / 4), ahead = 6 + k * 2; const fx = Math.sin(v.yaw), fz = Math.cos(v.yaw); _v.set(v.pos.x + fx * ahead - fz * 2.6, v.pos.y + 1.35 + k * 0.9, v.pos.z + fz * ahead + fx * 2.6); this.fin.lerp(_v, this.phaseT < 0.05 ? 1 : 1 - Math.exp(-9 * dt));
+    this.fin.y = Math.max(this.fin.y, this.ground(this.fin.x, this.fin.z, this.fin.y) + 0.8); cam.position.copy(this.fin); cam.up.set(0, 1, 0); cam.lookAt(v.pos.x, v.pos.y + 1.0, v.pos.z); if (Math.abs(cam.fov - 48) > 0.1) { cam.fov = 48; cam.updateProjectionMatrix(); }
+    this.camera.fwd.set(-fx, 0, -fz); void e;
+  }
+  private fireworks(dt: number): void {
+    this.fireworkT -= dt; if (this.fireworkT > 0) return; this.fireworkT = 0.35 + Math.random() * 0.8; const t = this.race.track, s = t.finish + 40 + Math.random() * 60, d = (Math.random() * 2 - 1) * 46, p = t.pointOn(t.main, Math.min(s, t.main.length - 2), d, 18 + Math.random() * 14);
+    _c.set(['#ff4a3d', '#ffc23a', '#4fb8ff', '#5fe07a', '#d56bff'][Math.floor(Math.random() * 5)]); this.fx.firework(p.x, p.y, p.z, _c); this.d.audio.playAt('fireworkLaunch', p.x, p.y, p.z); this.d.audio.playAt('fireworkBurst', p.x, p.y + 26, p.z, { delay: 0.7 });
+  }
+
+  private toPodium(): void {
+    const race = this.race, cfg = this.cfg, me = race.player!; this.slow = 1; race.fastForward();
+    const results = race.order.map((s, i) => ({ place: i + 1, capy: s.capyId, outfit: s.isPlayer ? cfg.player.outfit : CAPYS.find(c => c.id === s.capyId)!.outfit, sled: s.sledId, time: s.finished ? s.finishTime : race.time + (race.track.finish - s.progress) / 28, isPlayer: s.isPlayer }));
+    this.summary = { config: cfg, results, playerPlace: me.place, playerTime: me.finishTime, stats: { ...this.stats, routes: [...this.stats.routes] }, ghost: this.rec?.finish(me.finishTime) ?? null };
+    this.items.group.visible = false; this.yeti.root.visible = false; for (const s of this.sounds) s.silence();
+    if (cfg.mode === 'trial') { this.setPhase('done'); this.d.ui.onRaceEnd(this.summary); return; }
+    this.setPhase('podium'); this.fade = 1; this.fx.clear(); for (const v of this.views) v.root.visible = false; for (const c of this.crowd) c.o.visible = true;
+    this.podium = new Podium(this.d.world, this.d.assets, this.summary, this.camera, this.fx, this.d.level, dt => this.fireworks(dt)); this.focus.copy(this.podium.focus); this.d.audio.music.play('podium'); this.d.ui.onPodium(this.summary);
+  }
+
+  /** The podium scene ends by itself when nobody presses anything. */
+  get podiumDone(): boolean { return this.phase === 'podium' && this.phaseT > 11; }
+
+  setPaused(on: boolean): void { this.paused = on; }
+  get scene(): THREE.Scene { return this.d.world.scene; }
+  /** Makes everything visible that appears later, so its shaders can be compiled in advance. */
+  showAll(list: THREE.Object3D[]): void { const show = (o: THREE.Object3D): void => { if (!o.visible) { o.visible = true; list.push(o); } }; for (const v of this.views) v.root.traverse(show); this.items.group.traverse(show); show(this.yeti.root); for (const c of this.crowd) show(c.o); }
+
+  /** Debug helpers. */
+  give(item: ItemId): void { this.race.giveItem(this.race.player!, item); }
+  teleport(s: number): void { const me = this.race.player!; if (this.race.time < 0) this.race.time = 0; for (const q of this.race.sleds) if (q !== me && q.progress < s - 90) q.place0(Math.max(20, s - 30 - q.index * 7), (q.index % 3 - 1) * 3); me.place0(s, 0); me.speed = 26; me.vx = Math.sin(me.yaw) * 26; me.vz = Math.cos(me.yaw) * 26; this.camera.snap(); }
+
+  dispose(): void {
+    for (const v of this.views) v.dispose(); for (const c of this.crowd) { c.v.dispose(); c.o.removeFromParent(); } this.podium?.dispose(); this.ghost?.dispose(); this.items.dispose(); this.yeti.dispose(); this.fx.dispose();
+    for (const s of this.sounds) s.dispose(); for (const l of this.loops.values()) l.stop(0.1); this.loops.clear(); this.mark.map?.dispose(); this.mark.dispose(); this.d.world.reset();
+  }
+}
+const SECTION_NAMES: Record<string, string> = { summit: 'Summit', forest: 'Pine forest', glacier: 'Glacier', ravine: 'Ravine', halfpipe: 'Half-pipe', avalanche: '', village: 'Village' };
+

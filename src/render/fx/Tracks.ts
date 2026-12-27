@@ -40,8 +40,8 @@ void main() {
   float flatL = max(uSunDir.y, 0.0), dl = max(dot(nrm, uSunDir), 0.0) - flatL;
   float edge = 1.0 - smoothstep(0.82, 1.0, abs(x));
   // the runner floor is packed and lies in the shadow of its own wall when the sun is low
-  float cast = floorS * 0.42 * (1.0 - flatL);
-  float dark = clamp(-dl * 0.95 + cast, 0.0, 0.62), lit = clamp(dl, 0.0, 0.5);
+  float shade_ = floorS * 0.42 * (1.0 - flatL);
+  float dark = clamp(-dl * 0.95 + shade_, 0.0, 0.62), lit = clamp(dl, 0.0, 0.5);
   float a = vFade * edge; dark *= a; lit *= a;
   vec3 shade = uAmb * vec3(0.62, 0.74, 0.92) + uSun * 0.10;
   gl_FragColor = vec4(shade * dark + uSun * lit * 0.34, dark);

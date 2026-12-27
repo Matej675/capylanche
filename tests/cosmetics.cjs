@@ -8,10 +8,10 @@ const BASE = process.env.BASE || 'http://127.0.0.1:5173', LIMIT_MM = 4;
   try {
     const p = await open('check=1&t=0.1&shells=3&view=full&nosled=1', 240, 180), r = await p.evaluate('window.REPORT'); await p.close();
     if (!r.rows) throw new Error('no report: ' + JSON.stringify(r).slice(0, 300));
-    for (const x of r.rows) { const fail = x.worstMm > LIMIT_MM && x.poked > 2; if (fail) bad++; if (fail || process.env.V) console.log(`${fail ? 'FAIL' : 'ok  '} ${x.capy.padEnd(7)} ${x.item.padEnd(14)} ${x.poked}/${x.tested} vertices outside, worst ${x.worstMm} mm`); }
+    for (const x of r.rows) { const fail = (x.worstMm > LIMIT_MM && x.poked > 2) || x.missed > Math.max(3, x.tested * .05) || x.tested < 10 || !x.control; if (fail) bad++; if (fail || process.env.V) console.log(`${fail ? 'FAIL' : 'ok  '} ${x.capy.padEnd(7)} ${x.item.padEnd(14)} ${x.poked}/${x.tested} points outside, worst ${x.worstMm} mm, ${x.missed} not covered, control ${x.control}`); }
     console.log(`${r.combos} combinations rendered, ${r.rows.length} fit checks, worst ${Math.max(...r.rows.map(x => x.worstMm))} mm; NaN frames ${r.nan}; geometries ${r.geometriesAfterAll} -> ${r.geometriesAfterSwitching}, textures +${r.texturesGrowth}`);
     if (r.nan || r.texturesGrowth > 0 || r.geometriesAfterSwitching > r.geometriesAfterAll + 2) bad++;
-    if (process.argv[2]) { const s = await open('view=hats&t=0.4&shells=6', 1400, 1100); await s.screenshot({ path: process.argv[2], timeout: 60000 }); await s.close(); }
+    if (process.argv[2]) { const s = await open('view=hats&t=0.1&shells=7&nosled=1', 1440, 1350); await s.screenshot({ path: process.argv[2], timeout: 60000 }); await s.close(); }
   } catch (e) { console.log('FAIL', e.message); bad++; }
   await b.close(); for (const e of new Set(errors)) console.log('console:', e); if (errors.length || bad) { console.log(`FAILED: ${bad} fit problems, ${errors.length} console messages`); process.exit(1); } console.log('PASSED');
 })();

@@ -16,6 +16,8 @@ export interface FurUniforms {
   uHat2: { value: THREE.Vector4 }; uHatBall: { value: THREE.Vector4 };
   uShells: { value: number };
   uTime: { value: number };
+  /** Blond tuft on the crown, 0..1. */
+  uTuft: { value: number };
 }
 
 export interface FurTextures { fur: THREE.Texture; normal: THREE.Texture; region: THREE.Texture; marks: THREE.Texture; skin: THREE.Texture; strand: THREE.Texture }
@@ -23,13 +25,13 @@ export interface FurTextures { fur: THREE.Texture; normal: THREE.Texture; region
 export const furUniforms = (): FurUniforms => ({
   uBase: { value: new THREE.Color() }, uBelly: { value: new THREE.Color() }, uSnout: { value: new THREE.Color() }, uDark: { value: new THREE.Color() }, uGrey: { value: new THREE.Color('#b9b2aa') },
   uMarks: { value: new THREE.Vector4() }, uSinge: { value: 0 }, uSnow: { value: 0 }, uWind: { value: new THREE.Vector3() }, uFurLen: { value: 1 },
-  uHatPlane: { value: new THREE.Vector4(0, 1, 0, 99) }, uHat: { value: new THREE.Vector4(.05, 1, 0, 1) }, uHat2: { value: new THREE.Vector4(.9, 0, 0, 0) }, uHatBall: { value: new THREE.Vector4(0, 0, 0, 0) }, uShells: { value: 8 }, uTime: { value: 0 },
+  uHatPlane: { value: new THREE.Vector4(0, 1, 0, 99) }, uHat: { value: new THREE.Vector4(.05, 1, 0, 1) }, uHat2: { value: new THREE.Vector4(.9, 0, 0, 0) }, uHatBall: { value: new THREE.Vector4(0, 0, 0, 0) }, uShells: { value: 8 }, uTime: { value: 0 }, uTuft: { value: 0 },
 });
 
 const VERT_PARS = /* glsl */`
 attribute vec4 aFlow; attribute vec4 aMisc;
 varying vec3 vMisc; varying vec3 vBind; varying float vLen;
-uniform vec3 uWind; uniform float uFurLen, uShells, uSinge, uTime; uniform vec4 uHatPlane, uHat, uHat2, uHatBall;
+uniform vec3 uWind; uniform float uFurLen, uShells, uSinge, uTime, uTuft; varying float vTuft; uniform vec4 uHatPlane, uHat, uHat2, uHatBall;
 #ifdef FUR_SHELL
 attribute float aShell; varying float vH;
 #endif
@@ -39,6 +41,7 @@ const VERT_MAIN = /* glsl */`
 vMisc = aMisc.xyz; vBind = position;
 float furLen = aFlow.w * .06 * uFurLen;
 {
+  vec3 tq = (position - vec3(0., 1.215, .005)) / vec3(.060, .05, .095); vTuft = uTuft * exp(-dot(tq, tq)); furLen += vTuft * .075;
   float hs = dot(uHatPlane.xyz, position) - uHatPlane.w;
   float cover = mix(1. - smoothstep(uHat.x - .012, uHat.x + .012, abs(hs)), smoothstep(-.016, .006, hs), uHat.z);
   cover *= step(1.0, position.y + .38 * position.z + .06) * step(uHat2.x, position.y);
@@ -56,12 +59,12 @@ vLen = furLen;
   #endif
   float bend = vH * vH;
   // coarse guard hair: rises first, then lies down along the coat; wind and inertia bend the tips
-  transformed += normalize(objectNormal) * furLen * vH * (.80 - .22 * vH) + fl * furLen * bend * .95 + uWind * bend * (furLen * 1.5);
+  transformed += normalize(objectNormal) * furLen * vH * (.80 - .22 * vH) + fl * furLen * bend * mix(.95, .55, vTuft) + uWind * bend * (furLen * 1.5);
 #endif
 `;
 
 const FRAG_PARS = /* glsl */`
-varying vec3 vMisc; varying vec3 vBind; varying float vLen;
+varying vec3 vMisc; varying vec3 vBind; varying float vLen, vTuft;
 uniform sampler2D tFur, tRegion, tMarks, tSkin, tStrand;
 uniform vec3 uBase, uBelly, uSnout, uDark, uGrey; uniform vec4 uMarks; uniform float uSinge, uSnow, uShells, uTime;
 #ifdef FUR_SHELL
@@ -92,6 +95,7 @@ const FRAG_COLOR = /* glsl */`
   float gr = mk.r * uMarks.x; c = mix(c, uGrey, clamp(gr * (.62 + .75 * (hue - .3)), 0., .92) * (1. - .8 * reg.b));
   c = mix(c, uDark * .55, clamp(mk.g * uMarks.y * (1. + (hue - .5) * .5), 0., .96));
   c = mix(c, uDark * .8, mk.b * uMarks.z * .85);
+  c = mix(c, vec3(.86, .62, .27), clamp(vTuft * 1.5, 0., .85));
   // agouti: every hair is banded, some run red, some run grey-yellow
   c *= mix(vec3(1.07, .97, .84), vec3(.94, 1.02, 1.12), smoothstep(.15, .85, hue)) * (.92 + .20 * smoothstep(.62, .95, hue));
   c *= mix(lum, .60 + .3 * (lum - .75), furBare * .8);

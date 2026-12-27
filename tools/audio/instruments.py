@@ -158,5 +158,7 @@ def hits(pattern, rx=None, **kw):
         if rx and not m: continue
         v = int(m.groupdict().get('v') or 0) if m else 0
         zs.append(Zone(p, 60, v))
+    if max((z.lay for z in zs), default=0) > 9:   # dozens of layers: three neighbours take turns
+        for z in zs: z.lay = (z.lay - 1) // 3 + 1
     if not zs: raise SystemExit('no samples: ' + pattern)
     kw.setdefault('rel', .05); return Inst(zs, pitched=False, **kw)

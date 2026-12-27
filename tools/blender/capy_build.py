@@ -113,7 +113,7 @@ def finish(V, N, F, kind, fixed, G, parts):
     W = Rg.weights(V, G, parts); lock = fixed >= 0; W[lock] = 0; W[lock, fixed[lock]] = 1
     # weld for smoothing across uv seams
     key = np.round(V * 1e5).astype(np.int64); _, i, inv = np.unique(key, axis=0, return_index=True, return_inverse=True); inv = inv.ravel()
-    Ws = Rg.smooth_weights(W[i], inv[F], len(i), 5, .5, lock[i]); W = np.where(lock[:, None], W, Ws[inv])
+    Ws = Rg.smooth_weights(W[i], inv[F], len(i), 5, .5, lock[i], V[i]); W = np.where(lock[:, None], W, Ws[inv])
     return Rg.top4(W)
 
 
@@ -139,7 +139,9 @@ def main():
     paws = np.maximum.reduce([np.exp(-(np.linalg.norm(np.abs(V * [1, 0, 0]) + V * [0, 1, 1] - (S.J[k] + o), axis=1) / .075)**4) for k, o in (('fingL', np.array([0, 0, .0])), ('toeL', np.array([0, .0, .01])))])
     mouth = np.exp(-(np.abs(h[:, 1] - Rg.mouth_y(h[:, 2])) / .02)**2) * Rg.ss(.2, .27, h[:, 2])
     keep = np.clip(np.maximum.reduce([.62 * face, .95 * eye, .55 * ears, .45 * paws, .9 * mouth]), 0, .97)
-    V, F, _ = decimate(V, F, TARGET0, 1 - keep, 1.0); log('stage 2', len(F))
+    # a little relief on flat areas stops the collapse from leaving long thin triangles on the back; it is projected away below
+    V = V + G.grad(d, V) * ((.0036 * Rg.vnoise(V, 30, 21) + .0016 * Rg.vnoise(V, 55, 22)) * (1 - np.clip(keep * 1.4, 0, 1)))[:, None]
+    V, F, _ = decimate(V, F, TARGET0, 1 - np.maximum(keep * .92, .06), 9e-5); el = np.linalg.norm(V[F[:, 0]] - V[F[:, 1]], axis=1); log('stage 2', len(F), 'edges: median', round(float(np.median(el)), 3), 'max', round(float(el.max()), 3))
     V = project(G, d, V, 4); N = G.grad(d, V, .006)
     kind = np.zeros(len(V), int); fixed = -np.ones(len(V), int); rad = np.zeros(len(V))
     def with_eyes(V, N, F, kind, fixed, rad, seg):
@@ -161,7 +163,8 @@ def main():
     key = np.round(V * 1e5).astype(np.int64); _, wi, inv = np.unique(key, axis=0, return_index=True, return_inverse=True); inv = inv.ravel()
     body = kind[F[:, 0]] == 0; Fb = inv[F[body]]; h = V[wi] - S.HEAD
     k1 = np.clip(np.maximum.reduce([.45 * Rg.ss(.05, .25, h[:, 2]) * (np.abs(h[:, 1]) < .3), .75 * np.exp(-(Rg.eye_dist(h) / .05)**2), .35 * (h[:, 1] > .2)]), 0, .95)
-    v1, f1, u1 = decimate(V[wi], Fb, TARGET1, 1 - k1, 1.0, uv=uv[F[body]].reshape(-1, 2), sym=False)
+    k1 = np.maximum(k1, .30 * (np.abs(h[:, 2] + .25) < .30) * (h[:, 1] > -.80))            # the back is what the player sees
+    v1, f1, u1 = decimate(V[wi], Fb, TARGET1, 1 - np.maximum(k1, .06), 1.6e-3, uv=uv[F[body]].reshape(-1, 2), sym=False)
     vi, uu, f1 = split_uv(f1, u1); v1 = v1[vi]; n1 = G.grad(d, project(G, d, v1.copy()), .010)
     kd1 = np.zeros(len(v1), int); fx1 = -np.ones(len(v1), int); r1 = np.zeros(len(v1))
     e = kind > 0; em = -np.ones(len(V), int); em[e] = np.arange(e.sum()) + len(v1)          # reuse the LOD0 eyes with every second lid row kept: they are tiny

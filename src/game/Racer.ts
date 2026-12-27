@@ -1,0 +1,135 @@
+// One racer on screen: sled, capybara, whatever they are holding, and the pose that sells it.
+import * as THREE from 'three';
+import { SPEED } from '../tuning';
+import { SLEDS, type ItemId, type Outfit } from '../shared/roster';
+import { clamp, clamp01, wrapPi } from '../sim/math';
+import type { Sled } from '../sim/sled';
+import type { Race } from '../sim/race';
+import { CapybaraView } from '../render/capybara/CapybaraView';
+import { defaultPose, type DriverPose } from '../render/capybara/types';
+import { SledView } from '../render/sled/SledView';
+import type { SledPose } from '../render/sled/types';
+import type { SledFx } from '../render/fx/Effects';
+import { makeItem, type ItemModelId } from '../render/items/ItemModels';
+import type { RacerAssets } from './assets';
+
+const UP = new THREE.Vector3(0, 1, 0), _f = new THREE.Vector3(), _r = new THREE.Vector3(), _n = new THREE.Vector3(), _m = new THREE.Matrix4(), _e = new THREE.Euler();
+const HELD: Partial<Record<ItemId, { model: ItemModelId; at: 'shoulder' | 'paw' }>> = {
+  rpg: { model: 'rpg', at: 'shoulder' }, harpoon: { model: 'harpoon', at: 'shoulder' }, grenade: { model: 'grenade', at: 'paw' }, mate: { model: 'mate', at: 'paw' }, yeti: { model: 'horn', at: 'paw' },
+};
+
+/** 0 → 1 over `len` seconds after `start()`, -1 when idle. */
+class Act { t = -1; constructor(readonly len: number) {} start(): void { this.t = 0; } step(dt: number): number { if (this.t < 0) return -1; this.t += dt / this.len; if (this.t >= 1) this.t = -1; return this.t; } }
+
+export class RacerView {
+  readonly root = new THREE.Group();
+  readonly sled: SledView;
+  readonly capy: CapybaraView;
+  readonly pose: DriverPose = defaultPose();
+  readonly fx: SledFx;
+  /** Interpolated position and direction of this frame. */
+  readonly pos = new THREE.Vector3(); yaw = 0;
+  private readonly sp: SledPose = { speed: 0, steer: 0, drift: 0, air: 0, bounce: 0, boosters: 0, time: 0 };
+  private readonly up = new THREE.Vector3(0, 1, 0);
+  private roll = 0; private pitch = 0; private bounce = 0; private boosters = 0; private drift = 0; private airK = 0; private aim = 0; private tuck = 0; private duck = 0; private look = 0; private angry = 0;
+  private readonly throwA = new Act(0.55); private readonly sipA = new Act(1.25); private readonly hornA = new Act(1.5); private readonly waveA = new Act(1.7);
+  private heldId = ''; private held: THREE.Object3D | null = null; private useT = 0;
+  private readonly shield: THREE.Object3D; private shieldK = 0;
+  private readonly mark: THREE.Sprite;
+  warned = false; ended = 0; flip = 0;
+  near = true;
+
+  constructor(assets: RacerAssets, readonly s: Sled, outfit: Outfit, private readonly markMat: THREE.SpriteMaterial, lod: 0 | 1, shells: number) {
+    this.sled = new SledView(assets.sleds, s.sledId, { lod });
+    this.capy = new CapybaraView(assets.capys, s.capyId, outfit, { lod, shells });
+    this.capy.setHands(this.sled.handL, this.sled.handR);
+    this.sled.seat.add(this.capy.root); this.root.add(this.sled.root);
+    this.pose.posture = SLEDS.find(q => q.id === s.sledId)!.posture;
+    this.shield = makeItem('yuzu'); this.shield.visible = false; this.root.add(this.shield);
+    this.mark = new THREE.Sprite(this.markMat); this.mark.visible = false; this.root.add(this.mark);
+    this.fx = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, nx: 0, ny: 1, nz: 0, speed01: 0, surface: 'snow', grounded: true, driftDir: 0, driftLevel: 0, boost01: 0, boosters01: 0, grind: false, singed: 0, buried: 0, isPlayer: s.isPlayer, sledId: s.sledId, runnerL: new THREE.Vector3(), runnerR: new THREE.Vector3() };
+  }
+
+  /** Detail by distance; the player always gets everything. */
+  setDetail(near: boolean, shells: number): void { if (near === this.near) return; this.near = near; this.sled.setLod(near ? 0 : 1); this.capy.setQuality(near ? shells : 0, near ? 0 : 1); }
+
+  // ---- reactions to simulation events
+  landed(impact: number): void { this.bounce = Math.max(this.bounce, clamp(impact / 14, 0.15, 1)); }
+  used(item: ItemId): void {
+    this.useT = 0.45;
+    if (item === 'grenade' || item === 'yuzu' && this.s.shieldT <= 0) this.throwA.start();
+    else if (item === 'mate') this.sipA.start(); else if (item === 'yeti') this.hornA.start();
+  }
+  wave(): void { this.waveA.start(); }
+
+  update(dt: number, time: number, alpha: number, race: Race): void {
+    const s = this.s, p = this.pose, k = (r: number): number => 1 - Math.exp(-r * dt);
+    const x = s.px + (s.x - s.px) * alpha, y = s.py + (s.y - s.py) * alpha, z = s.pz + (s.z - s.pz) * alpha;
+    this.pos.set(x, y, z); this.yaw = s.pyaw + wrapPi(s.yaw - s.pyaw) * alpha;
+    const speed = s.speed / SPEED.base, vyaw = s.speed > 3 ? Math.atan2(s.vx, s.vz) : this.yaw;
+    // ---- attitude: along the slope on the ground, along the flight path in the air
+    _n.set(s.nx, s.ny, s.nz);
+    if (!s.grounded) { const hv = Math.max(8, Math.hypot(s.vx, s.vz)), a = clamp(s.vy / hv, -0.7, 0.55) * 0.8; _n.set(-Math.sin(vyaw) * a, 1, -Math.cos(vyaw) * a).normalize(); }
+    this.up.lerp(_n, k(s.grounded ? 16 : 5)).normalize();
+    this.drift += (s.driftDir * (0.62 + 0.38 * clamp01(s.driftCharge / 2)) - this.drift) * k(11);
+    this.airK += ((s.grounded ? 0 : 1) - this.airK) * k(s.grounded ? 14 : 8);
+    this.roll += ((s.busy ? 0 : -s.steer * 0.07 * Math.min(1, speed) - this.drift * 0.13 + s.railLean * 0.35 * (s.onRail ? 1 : 0)) - this.roll) * k(10);
+    if (s.wobbleT > 0) this.roll += Math.sin(time * 26) * s.wobbleT * 0.12 * s.wobbleSide;
+    _f.set(Math.sin(this.yaw), 0, Math.cos(this.yaw)); _f.addScaledVector(this.up, -_f.dot(this.up)).normalize(); _r.crossVectors(this.up, _f);
+    this.root.quaternion.setFromRotationMatrix(_m.makeBasis(_r, this.up, _f)); this.root.position.copy(this.pos);
+    // ---- hits: a spin on the spot, or a proper somersault
+    const spin = s.hit === 'spin' ? s.spinAngle : 0;
+    if (s.hit === 'tumble') this.flip += dt * 9.5; else if (this.flip) { const r = Math.ceil(this.flip / (Math.PI * 2)) * Math.PI * 2; this.flip = r - this.flip < 0.05 ? 0 : Math.min(r, this.flip + dt * 11); if (this.flip === r) this.flip = 0; }
+    const trick = s.trick >= 0 ? clamp01(s.trickT) : 0, ease = trick * trick * (3 - 2 * trick), turn = Math.PI * 2 * ease;
+    let tx = -this.pitch, ty = spin, tz = this.roll;
+    if (s.trick >= 0) { const t = s.trick % 6; if (t === 0 || t === 3) ty += turn * (s.index % 2 ? 1 : -1); else if (t === 1) tz += turn * (s.index % 2 ? 1 : -1); else if (t === 4) tx -= turn; }
+    tx += this.flip; if (this.flip) tz += Math.sin(this.flip * 0.5) * 0.5;
+    this.sled.root.quaternion.setFromEuler(_e.set(tx, ty, tz, 'YXZ'));
+    // somersaults turn around the middle, not around the runners
+    const c = 0.55 * (1 - Math.cos(tx)) + 0.5 * (1 - Math.cos(tz)); this.sled.root.position.set(s.buried * Math.sin(time * 9) * 0.05, c * 0.9 + (s.buried > 0 ? -0.25 * s.buried : 0), 0);
+    // ---- sled
+    this.bounce *= Math.exp(-7 * dt);
+    this.boosters += ((s.boosterT > 0 ? 1 : 0) - this.boosters) * k(9);
+    const q = this.sp; q.speed = speed; q.steer = s.steer; q.drift = this.drift; q.air = this.airK; q.bounce = this.bounce; q.boosters = this.boosters < 0.01 ? 0 : this.boosters; q.time = time; this.sled.update(dt, q);
+    // ---- driver
+    const it = s.itemRoulette > 0 ? null : s.item, held = it && HELD[it] || null;
+    if (this.useT > 0) this.useT -= dt;
+    this.hold(held && (this.useT <= 0 || held.at === 'shoulder') ? held : this.sipA.t >= 0 ? HELD.mate! : this.hornA.t >= 0 ? HELD.yeti! : this.useT > 0 && this.heldId && HELD[this.heldId as ItemId]?.at === 'shoulder' ? HELD[this.heldId as ItemId]! : null);
+    this.aim += ((this.held && (this.heldId === 'rpg' || this.heldId === 'harpoon') ? 1 : 0) - this.aim) * k(12);
+    this.tuck += ((s.boostT > 0 && !s.busy ? 1 : 0) - this.tuck) * k(9); this.duck += ((this.warned ? 1 : 0) - this.duck) * k(10);
+    // look at whoever drives alongside, otherwise into the turn
+    let want = -(s.steer * 0.45 + this.drift * 0.5), glare = 0; const foe = race.rivalryOf(s.index);
+    if (!s.busy) for (const o of race.sleds) {
+      if (o === s) continue; const dx = o.x - s.x, dz = o.z - s.z, l = dx * dx + dz * dz; if (l > 60) continue;
+      const a = wrapPi(Math.atan2(dx, dz) - this.yaw); if (Math.abs(a) > 2.1) continue; want = a * 0.8; glare = o.index === foe ? 1 : 0; if (glare) break;
+    }
+    this.look += (clamp(want, -1.35, 1.35) - this.look) * k(6); this.angry += (glare - this.angry) * k(5);
+    p.speed = speed; p.steer = s.steer; p.lean = clamp(s.steer * 0.55 + this.drift * 0.6, -1, 1); p.drift = this.drift; p.air = this.airK; p.bounce = this.bounce * 2.2; p.trick = s.trick; p.trickT = trick; p.tuck = this.tuck; p.aim = this.aim;
+    p.throwT = this.throwA.step(dt); p.sipT = this.sipA.step(dt); p.hornT = this.hornA.step(dt); const w = this.waveA.step(dt); p.wave = w < 0 ? 0 : Math.sin(Math.PI * w) ** 0.4;
+    p.hit = s.hit ? 1 : this.flip ? 0.7 : s.stallT > 0 ? 0.4 : 0; p.singed = s.singed; p.lookYaw = this.look; p.lookPitch = this.airK * -0.15; p.duck = this.duck; p.angry = this.angry;
+    if (s.finished) { this.ended = Math.min(1, this.ended + dt * 1.2); p.celebrate = s.place <= 3 ? this.ended : 0; p.sad = s.place > 5 ? this.ended * 0.7 : 0; }
+    this.capy.setSnow(clamp01(s.buried * 0.9)); this.capy.update(dt, p);
+    // ---- glowing yuzu circling the sled
+    this.shieldK += ((s.shieldT > 0 ? 1 : 0) - this.shieldK) * k(8); this.shield.visible = this.shieldK > 0.02;
+    if (this.shield.visible) { const a = time * 3.1 + s.index; this.shield.position.set(Math.sin(a) * 1.35, 0.85 + Math.sin(time * 4.3) * 0.14, Math.cos(a) * 1.45); this.shield.rotation.set(a, a * 1.3, 0); this.shield.scale.setScalar(this.shieldK * (s.shieldT < 2.5 ? 1 + 0.16 * Math.sin(time * 18) : 1)); }
+    // ---- small angry sign above whoever has a score to settle
+    const show = foe >= 0 && race.sleds[foe].isPlayer && !s.finished; this.mark.visible = show && this.near;
+    if (this.mark.visible) { this.capy.headTop.getWorldPosition(this.mark.position); this.root.worldToLocal(this.mark.position); this.mark.position.y += 0.42 + Math.sin(time * 5) * 0.03; const g = 0.42 + 0.05 * Math.sin(time * 9); this.mark.scale.set(g, g, 1); }
+    // ---- for the effects
+    const f = this.fx; f.x = x; f.y = y; f.z = z; f.vx = s.vx; f.vy = s.vy; f.vz = s.vz; f.yaw = this.yaw; f.nx = this.up.x; f.ny = this.up.y; f.nz = this.up.z; f.speed01 = speed; f.surface = s.surface; f.grounded = s.grounded && !this.flip; f.driftDir = s.driftDir; f.driftLevel = s.driftLevel;
+    f.boost01 = s.boostT > 0 ? clamp01(s.boostT / Math.max(0.3, s.boostMax)) : 0; f.boosters01 = clamp01(s.boosterT / 0.4); f.grind = s.onRail; f.singed = s.singed; f.buried = s.buried;
+    this.root.updateWorldMatrix(true, true); this.sled.runners[0].getWorldPosition(f.runnerL); this.sled.runners[1].getWorldPosition(f.runnerR);
+  }
+
+  private hold(h: { model: ItemModelId; at: 'shoulder' | 'paw' } | null): void {
+    const id = h ? (Object.keys(HELD) as ItemId[]).find(i => HELD[i] === h)! : ''; if (id === this.heldId) return;
+    this.held?.removeFromParent(); this.held = null; this.heldId = id;
+    if (h) { this.held = makeItem(h.model, this.s.isPlayer ? 0 : 1); (h.at === 'shoulder' ? this.capy.shoulderMount : this.capy.rightPaw).add(this.held); if (h.at === 'paw' && h.model === 'grenade') this.held.scale.setScalar(1); }
+  }
+  /** The tube is empty after the shot. */
+  emptyTube(): void { const o = this.held?.getObjectByName('loaded'); if (o) o.visible = false; }
+  /** World position of the launcher's mouth, for flashes. */
+  muzzle(out: THREE.Vector3): THREE.Vector3 { const o = this.held?.getObjectByName('muzzle'); if (o) return o.getWorldPosition(out); return out.copy(this.pos).addScaledVector(UP, 1.2); }
+
+  dispose(): void { this.held?.removeFromParent(); this.capy.dispose(); this.sled.dispose(); this.root.removeFromParent(); }
+}

@@ -101,13 +101,15 @@ def weights(p, G, parts):
     return W
 
 
-def smooth_weights(W, F, n, it=6, lam=.5, lock=None):
+def smooth_weights(W, F, n, it=6, lam=.5, lock=None, P=None):
     import scipy.sparse as sp
     e = np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]); e = np.concatenate([e, e[:, ::-1]])
     A = sp.csr_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), (n, n)); A.data[:] = 1
-    A = sp.diags(1 / np.maximum(np.asarray(A.sum(1)).ravel(), 1)) @ A
+    if P is not None:                                          # long edges must not carry weights across the body
+        c = A.tocoo(); c.data = np.exp(-(((P[c.row] - P[c.col])**2).sum(1)) / .030**2) + 1e-6; A = c.tocsr()
+    A = sp.diags(1 / np.maximum(np.asarray(A.sum(1)).ravel(), .5 if P is not None else 1)) @ A
     for _ in range(it):
-        N = W + lam * (A @ W - W); W = N if lock is None else np.where(lock[:, None], W, N)
+        N = W + lam * (A @ W - W * np.asarray(A.sum(1)).reshape(-1, 1)); W = N if lock is None else np.where(lock[:, None], W, N)
     return W
 
 

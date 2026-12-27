@@ -14,7 +14,7 @@ def _kit(piece, pat, out, mics):
     """Blend the time-aligned microphones of the Virtuosity kit into single files (cached)."""
     d = CACHE + 'kit_' + out + '/'
     if not os.path.isdir(d):
-        os.makedirs(d)
+        final, d = d, f'{CACHE}tmp{os.getpid()}_{out}/'; os.makedirs(d)
         ref = next(iter(mics))
         for p in sorted(glob.glob(f'{DL}{KIT}{ref}/{piece}/{ref}_{pat}*')):
             tail = os.path.basename(p)[len(ref):]; acc = None
@@ -28,9 +28,10 @@ def _kit(piece, pat, out, mics):
                 else:
                     n = max(len(acc), len(x)); acc = pad(acc, n) + pad(x, n)
             sf.write(d + tail[1:].rsplit('.', 1)[0] + '.wav', acc, SR, subtype='FLOAT')
+        os.path.isdir(final) or os.rename(d, final)   # whole or not at all: several scripts may run at once
     return '../cache/kit_' + out + '/*'
 
-VL = r'_vl(?P<v>\d)_rr'
+VL = r'_vl(?P<v>\d+)(_rr|\.)'
 def drum(piece, pat, out, mics, **kw): return hits(_kit(piece, pat, out, mics), VL, **kw)
 
 SPEC = {
@@ -106,7 +107,7 @@ SPEC = {
     'tamb_hit': lambda: hits(SI + 'Tambourine 1/*', r'Hit_v', rel=.05),
     'sleigh': lambda: hits(SI + 'Sleigh Bells/*', r'(Hit_rr|hit)', rel=.1),
     'shaker': lambda: hits(KIT + 'perc/close/shaker/*', None, rel=.03, width=.8),
-    'triangle': lambda: hits(KIT + 'perc/close/triangle/*', r'_vl(?P<v>\d)', rel=.3),
+    'triangle': lambda: hits(SI + 'Triangles/Triangle1_Hit_*', r'_v(?P<v>\d)_', rel=.3),
     'woodblock': lambda: hits(SI + 'Woodblock/*', None, rel=.05, width=.6),
     'cabasa': lambda: hits(KIT + 'perc/close/cabasa/*', None, rel=.03),
     'belltree': lambda: hits(SI + 'Bell Tree/Stroke/*', None, rel=.8, level=False),

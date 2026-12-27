@@ -1,0 +1,52 @@
+// The camera behind the sled: springy, widens with speed, leans into drifts, shakes when things blow up.
+import * as THREE from 'three';
+import { SPEED } from '../tuning';
+import { clamp, clamp01, wrapPi } from '../sim/math';
+import type { Sled } from '../sim/sled';
+
+export class ChaseCamera {
+  readonly cam = new THREE.PerspectiveCamera(66, 1.6, 0.12, 5200);
+  readonly fwd = new THREE.Vector3(0, 0, 1);
+  shakeOn = true;
+  private yaw = 0; private y = 0; private vy = 0; private dist = 6.2; private fov = 66; private roll = 0; private slide = 0; private trauma = 0; private dip = 0; private dipV = 0; private slope = 0; private fresh = true; private t = 0; private kick = 0;
+  private readonly target = new THREE.Vector3();
+
+  snap(): void { this.fresh = true; }
+  shake(a: number): void { if (this.shakeOn) this.trauma = Math.min(1, Math.max(this.trauma, a)); }
+  /** Landing: the camera sinks for a moment. */
+  thump(v: number): void { this.dipV -= v; }
+  boost(level: number): void { this.kick = Math.max(this.kick, 0.4 + level * 0.25); }
+
+  /** pos/yaw = interpolated sled. ceiling = highest allowed camera height above the sled (tunnels). */
+  update(dt: number, s: Sled, pos: THREE.Vector3, sledYaw: number, ground: (x: number, z: number, y: number) => number, ceiling: number): void {
+    const k = (r: number): number => this.fresh ? 1 : 1 - Math.exp(-r * dt);
+    this.t += dt;
+    const sp = s.speed / SPEED.base, move = s.speed > 4 ? Math.atan2(s.vx, s.vz) : sledYaw;
+    // mostly look where the sled is going, a little where its nose points: drifts stay readable
+    const want = move + wrapPi(sledYaw - move) * (s.driftDir ? 0.3 : s.busy ? 0 : 0.5);
+    this.yaw = this.fresh ? want : this.yaw + wrapPi(want - this.yaw) * k(s.busy ? 2.5 : 7.5);
+    this.kick *= Math.exp(-2.2 * dt);
+    const boost = clamp01(s.boostT / 0.4), wide = clamp01((sp - 0.35) / 1.15);
+    this.dist += (5.5 + wide * 0.9 + boost * 0.65 + (s.hit ? 1.6 : 0) - this.dist) * k(5);
+    this.fov += (61 + wide * 15 + boost * 7 + this.kick * 6 - this.fov) * k(6);
+    this.slide += (s.driftDir * -0.75 - this.slide) * k(3.5);
+    this.roll += ((s.busy ? 0 : s.steer * 0.022 + s.driftDir * 0.035) - this.roll) * k(5);
+    const slope = s.grounded ? clamp(s.vy / Math.max(10, s.speed), -0.65, 0.35) : clamp(s.vy / Math.max(14, s.speed), -0.55, 0.25);
+    this.slope += (slope - this.slope) * k(s.grounded ? 5 : 2.6);
+    // height follows on a critically damped spring so bumps are felt, not seen
+    if (this.fresh) { this.y = pos.y; this.vy = 0; } else { const w = 17; this.vy += (w * w * (pos.y - this.y) - 2 * w * (this.vy - s.vy * 0.86)) * dt; this.y += this.vy * dt; if (Math.abs(this.y - pos.y) > 2.2) this.y = pos.y + Math.sign(this.y - pos.y) * 2.2; }
+    this.dipV += (-90 * this.dip - 13 * this.dipV) * dt; this.dip += this.dipV * dt; this.dip = clamp(this.dip, -0.55, 0.3);
+    const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw), rx = -fz, rz = fx;
+    const up = Math.min(2.45 + wide * 0.2, ceiling), d = this.dist;
+    let cx = pos.x - fx * d + rx * this.slide, cz = pos.z - fz * d + rz * this.slide, cy = this.y + up - this.slope * d * 0.86 + this.dip;
+    const g = ground(cx, cz, cy); if (cy < g + 0.95) cy = g + 0.95;
+    this.fwd.set(fx, this.slope, fz).normalize();
+    // the sled sits in the lower third, the road ahead fills the middle
+    this.target.set(pos.x + fx * 7 + rx * this.slide * 0.35, this.y + 1.15 + this.slope * 7 + this.dip * 0.4, pos.z + fz * 7 + rz * this.slide * 0.35);
+    const c = this.cam; c.up.set(0, 1, 0);
+    if (this.trauma > 0) { const q = this.trauma * this.trauma, n = (i: number): number => Math.sin(this.t * (31 + i * 7.3) + i * 2.1) * Math.sin(this.t * (19 + i * 3.1) + i); cx += n(1) * q * 0.4; cy += n(2) * q * 0.4; cz += n(3) * q * 0.4; this.target.y += n(4) * q * 0.5; this.roll += n(5) * q * 0.02; this.trauma = Math.max(0, this.trauma - dt * 1.7); }
+    c.position.set(cx, cy, cz); c.lookAt(this.target); c.rotateZ(this.roll);
+    if (Math.abs(c.fov - this.fov) > 0.01) { c.fov = this.fov; c.updateProjectionMatrix(); }
+    this.fresh = false;
+  }
+}

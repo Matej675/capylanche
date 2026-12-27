@@ -26,9 +26,11 @@ export function fogUniforms(): Record<string, THREE.IUniform> {
 export const FOG_APPLY = /* glsl */`
 #ifdef USE_FOG
   vec4 keep_ = gl_FragColor;
-  gl_FragColor = vec4(0.0); { #include <fog_fragment>
+  gl_FragColor = vec4(0.0); {
+#include <fog_fragment>
   } vec3 fog0_ = gl_FragColor.rgb;
-  gl_FragColor = vec4(1.0); { #include <fog_fragment>
+  gl_FragColor = vec4(1.0); {
+#include <fog_fragment>
   } vec3 fogT_ = gl_FragColor.rgb - fog0_;
   gl_FragColor = vec4(keep_.rgb * fogT_ + fog0_ * keep_.a, keep_.a);
 #endif`;

@@ -47,7 +47,7 @@ const FRAG_COLOR = /* glsl */`
     vec2 cell = vec2(st.x, st.y + .22 - max(abs(fract(st.x) - .5) - .125, 0.) * 4.6 + .5);
     float p = 0.; if (pat > .5) { if (pat > 1.5 && pat < 2.5) cell.y += 16.; else if (pat > 5.5) cell.y = -cell.y; else if (pat < 1.5) cell.y = min(cell.y, 31.); if (pat > 2.5 && pat < 3.5) p = 1.; else p = chart(pat, cell); }
     // far away the chart melts into its average instead of flickering
-    float px = max(length(dFdx(st)), length(dFdy(st))); p = mix(p, pat < 1.5 ? .16 : pat < 2.5 ? .42 : pat < 3.5 ? 1. : .38, smoothstep(.40, .95, px) * step(.5, pat) * step(pat, 2.5));
+    float px = max(length(dFdx(st)), length(dFdy(st))); p = mix(p, pat < 1.5 ? .16 : pat < 2.5 ? .30 : pat < 3.5 ? 1. : .38, smoothstep(.40, .95, px) * step(.5, pat) * step(pat, 2.5));
     c = mix(uMain, uLight, p); float near = 1. - smoothstep(.35, 1.1, px);
     c *= mix(.86, (.46 + .62 * k.b) * (.80 + .40 * k.g), near); clAO *= mix(.92, .35 + .65 * k.b, near); clN.xy *= mix(.15, 1., near);
     if (id > .5) { float r = cos(st.x * 1.5707963); clN.x += sin(st.x * 1.5707963) * .75; clAO *= .55 + .45 * smoothstep(-1., .4, r); c *= .62 + .38 * smoothstep(-1., .3, r); }
