@@ -360,6 +360,7 @@ export class Effects {
     if (surf.includes('ice') || surf === 'cave') { this.ball(PRE.iceChip, 20 * k, x, y + 0.5, z, 0.3, 2, 6 * k, 2.5, c.x, c.y, c.z); if (strength > 0.4) this.debris(CHUNK.ice, 5 * k, x, y + 0.4, z, 0.3, 1, 5, 2, 6, 0.04, 0.12, 1.2, [0.42, 0.68, 0.9], 0, c.x, c.z); }
     else if (surf.includes('rock') || surf.includes('cliff')) { this.ball(PRE.spark, 20 * k, x, y + 0.4, z, 0.2, 2, 7, 1.5, c.x, c.y, c.z); this.ball(PRE.grit, 10 * k, x, y + 0.4, z, 0.3, 2, 5, 2, c.x, c.y, c.z); P.tint(1, 1, 1, 1, 0.7); this.ball(PRE.dust, 4 * k, x, y + 0.4, z, 0.3, 1, 3, 1, c.x, c.y, c.z); }
     else if (surf.includes('wood') || surf.includes('fence') || surf.includes('tree')) { this.debris(CHUNK.wood, 7 * k, x, y + 0.5, z, 0.3, 1, 5, 2, 6, 0.05, 0.16, 1.4, [0.30, 0.17, 0.08], 0, c.x, c.z, [0.6, 2.2, 0.3]); }
+    else if (surf === 'hay') { this.debris(CHUNK.wood, 22 * k, x, y + 0.5, z, 0.5, 1, 6, 2, 6, 0.02, 0.05, 1.6, [0.62, 0.42, 0.13], 0, c.x, c.z, [0.35, 5.0, 0.35]); P.tint(0.95, 0.74, 0.40, 0.75, 0.8 * k); this.ball(PRE.haze, 5, x, y + 0.6, z, 0.5, 1, 3, 1, c.x, c.y, c.z); }
     P.tint(1, 1, 1, 0.9, 0.62 * k); this.ball(PRE.burst, 9 * k, x, y + 0.5, z, 0.4, 1.5, 5 * k, 1.6, c.x, c.y, c.z); P.tint(1, 1, 1, 1, 0.8 * k); this.ball(PRE.grains, 10 * k, x, y + 0.6, z, 0.4, 2, 6, 2.5, c.x, c.y, c.z); P.tint();
   }
 

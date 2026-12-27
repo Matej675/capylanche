@@ -260,14 +260,21 @@ def barrel_g(lod, r=.32, h=.92, c=(1., .82, .62)):
     n = 14 if lod == 0 else 8; pr = [(r * .84, 0), (r * .96, h * .22), (r, h * .5), (r * .96, h * .78), (r * .84, h)] if lod == 0 else [(r * .84, 0), (r, h * .5), (r * .84, h)]; g = lathe(pr, n, 'plank', c, angle=60); g.UV = np.column_stack([g.P[:, 1] / 1.8, np.tile(np.linspace(0, 1, n + 1), len(pr)) * 1.0]); g.add(shape(circle(r * .80, n), .02, 'plank', c, back=False).rx(-np.pi / 2).move(0, h - .035, 0))
     for y in (h * .10, h * .30, h * .70, h * .90) if lod == 0 else (): rr = np.interp(y, [0, h * .22, h * .5, h * .78, h], [r * .84, r * .96, r, r * .96, r * .84]) + .008; g.add(lathe([(rr - .02, -.028), (rr, -.026), (rr, .026), (rr - .02, .028)], n, 'rust', (.8, .75, .72), angle=30).move(0, y, 0))
     return g
-def hay_bale(lod):
+def hay_bale(lod, alone=True):
     reseed(7); w, h, d = 1.15, .62, .68; n = 7 if lod == 0 else 2; g = Geo(); b = box(w, h, d, .05, 'hay', (1.25, 1.1, .8), 0)
     if lod == 0:
         ob = to_obj(b.P, b.F); m = ob.modifiers.new('r', 'REMESH'); m.mode = 'VOXEL'; m.voxel_size = .06; P, F = eval_mesh(ob); N = vnormals(P, F); P = P + N * (noise3(P * 7)[:, None] * .035 - .02); 
         for x in (-.3, .3): P[:, [1, 2]] *= 1 - .09 * np.exp(-((P[:, :1] - x) / .05) ** 2)
         P, F = decimate(P, F, 620); N = vnormals(P, F); ax = np.argmax(np.abs(N), 1); uv = np.where((ax == 0)[:, None], P[:, [2, 1]], np.where((ax == 1)[:, None], P[:, [2, 0]], P[:, [1, 0]])) / TILE['hay']; b = Geo(P, F, N, uv, layer='hay', color=(1.25, 1.1, .8))
         for x in (-.3, .3): b.add(tube([(x, y * (h / 2 - .005), z * (d / 2 - .005)) for y, z in ((1, 0), (1, .9), (.9, 1), (0, 1), (-.9, 1), (-1, .9), (-1, 0), (-1, -.9), (-.9, -1), (0, -1), (.9, -1), (1, -.9), (1, 0))], .012, 4, 'rope', (1.2, .7, .5), vscale=4))
-    g.add(b.move(0, h / 2 - .02, 0)); g.add(snow_pillow(w * .98, d * .98, .17, 5, 9, 8).move(0, h - .035, 0)); g.add(mound(.85, .62, .14, 5, 12 if lod == 0 else 6, 3 if lod == 0 else 2)); return finish(g, dist=.9)
+    g.add(b.move(0, h / 2 - .02, 0)); g.add(snow_pillow(w * .98, d * .98, .17, 5, 9, 8).move(0, h - .035, 0))
+    if not alone: return g
+    g.add(mound(.85, .62, .14, 5, 12 if lod == 0 else 6, 3 if lod == 0 else 2)); return finish(g, dist=.9)
+def hay_stack(lod):
+    """Two bales with a third one on top, the soft obstacle in the village street."""
+    g = Geo()
+    for x, y, z, a in ((-.70, 0, 0, .06), (.69, 0, .03, -.09), (.05, .68, .02, .16)): g.add(hay_bale(lod, False).scale(1.12).ry(a).move(x, y, z))
+    g.add(mound(1.75, .95, .20, 9, 20 if lod == 0 else 8, 3 if lod == 0 else 2)); return finish(g, dist=1.2)
 def hot_spring(lod):
     """Village onsen, about 10 m: boulder rim, milky turquoise water, wooden deck on the back (-Z) half for the crowd, bamboo spout, lanterns."""
     reseed(8); g, wat = Geo(), Geo(); R = 3.6; nst = 26 if lod == 0 else 14; r = np.random.default_rng(8)
@@ -327,7 +334,7 @@ FONTF = None
 if __name__ == '__main__':
     import glob
     FONTF = sys.argv[1] if len(sys.argv) > 1 and sys.argv[1] != '-' else None; only = sys.argv[2].split(',') if len(sys.argv) > 2 else None
-    S = dict(cabin_a=cabin_a, cabin_b=cabin_b, chalet=chalet, church=church, lantern_post=lantern_post, string_lights=string_lights, hay_bale=hay_bale, hot_spring_pool=hot_spring, grandstand=grandstand, podium=podium); X = dict(string_lights=dict(cull=260, attach=[[-3, 0, 0], [3, 0, 0]], sag=.75), hot_spring_pool=dict(water=.42, deck=.635, radius=3.6, vents=[[0, .5, 0], [1.6, .5, 1.1], [-1.5, .5, .8], [-.6, .5, -1.6], [1.2, .5, -1.4]]), podium=dict(stands=[[0, 1.05, 0], [-1.75, .75, 0], [1.75, .5, 0]]), grandstand=dict(rows=[[.48, 1.5], [.96, .65], [1.44, -.2], [1.92, -1.05]], width=6.4), lantern_post=dict(light=[0, 2.03, .66], cull=330), cabin_a=dict(cull=1000), cabin_b=dict(cull=1000), chalet=dict(cull=1100), church=dict(cull=1100, bell=[0, 12.3, 2.2]))
+    S = dict(cabin_a=cabin_a, cabin_b=cabin_b, chalet=chalet, church=church, lantern_post=lantern_post, string_lights=string_lights, hay_bale=hay_bale, hay_stack=hay_stack, hot_spring_pool=hot_spring, grandstand=grandstand, podium=podium); X = dict(string_lights=dict(cull=260, attach=[[-3, 0, 0], [3, 0, 0]], sag=.75), hot_spring_pool=dict(water=.42, deck=.635, radius=3.6, vents=[[0, .5, 0], [1.6, .5, 1.1], [-1.5, .5, .8], [-.6, .5, -1.6], [1.2, .5, -1.4]]), podium=dict(stands=[[0, 1.05, 0], [-1.75, .75, 0], [1.75, .5, 0]]), grandstand=dict(rows=[[.48, 1.5], [.96, .65], [1.44, -.2], [1.92, -1.05]], width=6.4), lantern_post=dict(light=[0, 2.03, .66], cull=330), cabin_a=dict(cull=1000), cabin_b=dict(cull=1000), chalet=dict(cull=1100), church=dict(cull=1100, bell=[0, 12.3, 2.2]))
     pr = {}
     for k, f in S.items():
         if only and k not in only: continue

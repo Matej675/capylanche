@@ -144,6 +144,9 @@ export const PEAK: TrackDef = {
     { s: 4418, d: 7.6, r: 1.8, kind: 'rock' },
     { s: 4524, d: -6.0, r: 1.7, kind: 'rock' }, { s: 4552, d: -0.5, r: 1.6, kind: 'rock' }, { s: 4580, d: 6.0, r: 1.8, kind: 'rock' },
     { s: 4632, d: -4.0, r: 1.6, kind: 'rock' },
+    // straw bales in the village street: soft, but in the way
+    { s: 4776, d: -3.4, r: 1.15, kind: 'hay', h: 1.7 }, { s: 4798, d: 3.6, r: 1.15, kind: 'hay', h: 1.7 }, { s: 4846, d: 4.2, r: 1.15, kind: 'hay', h: 1.7 },
+    { s: 4902, d: 2.4, r: 1.15, kind: 'hay', h: 1.7 }, { s: 4926, d: -4.0, r: 1.15, kind: 'hay', h: 1.7 }, { s: 5000, d: -6.0, r: 1.15, kind: 'hay', h: 1.7 }, { s: 5000, d: 6.0, r: 1.15, kind: 'hay', h: 1.7 },
   ],
   crates: [
     { s: 330, ds: [-6, -2, 2, 6] }, { s: 690, ds: [-5, -1.7, 1.7, 5] }, { s: 910, ds: [-5, -1.7, 1.7, 5] },

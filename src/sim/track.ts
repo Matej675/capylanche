@@ -54,7 +54,7 @@ export interface Gap {
 export interface Patch { s0: number; s1: number; d0: number; d1: number; surf: SurfaceId; }
 
 /** Solid round obstacle. */
-export interface Obstacle { s: number; d: number; r: number; kind: 'rock' | 'tree' | 'ice' | 'post' | 'cart' | 'house' | 'wedge' | 'groomer'; h?: number; }
+export interface Obstacle { s: number; d: number; r: number; kind: 'rock' | 'tree' | 'ice' | 'post' | 'cart' | 'house' | 'wedge' | 'groomer' | 'hay'; h?: number; }
 
 export interface CrateRow { s: number; ds: number[]; }
 

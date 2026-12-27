@@ -108,6 +108,7 @@ export function dress(track: Track, terrain: Terrain, lib: PropLibrary, density:
   for (const r of track.routes) for (const o of r.obstacles) {
     if (o.kind === 'groomer') continue;
     const p = P(r, o.s, o.d), y = track.ground(r, p.x, p.z, { s: o.s, d: o.d }), yy = y === -Infinity ? r.at(r.y, o.s) : y;
+    if (o.kind === 'hay') { put('hay_stack', p.x, yy - 0.05, p.z, m.at(m.yaw, o.s) + rng.range(-0.25, 0.25), 1); continue; }
     const n = o.kind === 'tree' ? 'pine_b' : o.kind === 'rock' ? (o.r > 1.6 ? 'rock_c' : 'rock_b') : o.kind === 'ice' ? 'ice_boulder' : o.kind === 'cart' ? 'minecart' : 'rock_a';
     const sc = o.kind === 'tree' ? 1.05 : lib.has(n) ? o.r * 1.12 / lib.bounds(n).radius : 1; put(n, p.x, yy - (o.kind === 'tree' ? 0.1 : 0.15 * o.r), p.z, rng.range(0, 6.28), sc);
   }

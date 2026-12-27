@@ -342,7 +342,7 @@ export class Session {
       }
       case 'trick': { const s = S[e.id]; A.playAt('trick', e.x, e.y, e.z); say(s, 'trick'); if (mine(e.id)) { this.stats.tricks++; link.haptic(25); } break; }
       case 'wobble': { const s = S[e.id]; A.playAt('wobble', s.x, s.y, s.z); break; }
-      case 'wall': fx.wallHit(e.x, e.y, e.z, e.strength, e.surf); A.playAt(e.strength > 0.4 ? 'wallHit' : 'wallScrape', e.x, e.y, e.z, { volume: 0.4 + e.strength * 0.6 }); if (mine(e.id) && e.strength > 0.25) { cam.shake(e.strength * 0.5); link.haptic(20 + Math.round(e.strength * 50)); } break;
+      case 'wall': fx.wallHit(e.x, e.y, e.z, e.strength, e.surf); A.playAt(e.surf === 'hay' ? 'landHard' : e.strength > 0.4 ? 'wallHit' : 'wallScrape', e.x, e.y, e.z, { volume: 0.4 + e.strength * 0.6 }); if (mine(e.id) && e.strength > 0.25) { cam.shake(e.strength * 0.5); link.haptic(20 + Math.round(e.strength * 50)); } break;
       case 'bump': {
         const a = S[e.a], b = S[e.b], heavy = a.stats.weight > b.stats.weight ? a : b; fx.bump(e.x, e.y, e.z, e.slam ? 1 : 0.5); A.playAt(BUMP_SOUND[heavy.sledId], e.x, e.y, e.z, { volume: e.slam ? 1 : 0.6 });
         if (mine(e.a) || mine(e.b)) { cam.shake(e.slam ? 0.4 : 0.2); link.haptic(e.slam ? 60 : 25); } if (e.slam) say(e.slam > 0 ? b : a, 'grunt'); break;
