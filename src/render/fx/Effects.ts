@@ -48,6 +48,8 @@ export interface EffectsOptions {
 type RGB = readonly [number, number, number];
 /** charge colours: faint white, blue, orange, purple */
 const DRIFT: readonly RGB[] = [[1.0, 1.5, 2.0], [0.35, 1.9, 9.0], [9.5, 2.9, 0.25], [5.2, 0.75, 9.5]];
+/** The thrown snow takes on the colour of the charge: glowing sparks alone are lost on a white slope. */
+const DRIFT_SNOW: readonly RGB[] = [[1, 1, 1], [0.44, 0.84, 1.60], [1.55, 0.88, 0.42], [0.98, 0.58, 1.62]];
 const BOOST_COL: readonly RGB[] = [[8.0, 3.6, 0.8], [0.6, 2.4, 9.0], [9.5, 3.0, 0.35], [5.4, 0.9, 9.5]];
 const PARTY: readonly RGB[] = [[1.0, 0.18, 0.16], [1.0, 0.72, 0.10], [0.16, 0.62, 1.0], [0.25, 0.85, 0.35], [0.95, 0.30, 0.75], [1.0, 0.95, 0.85]];
 const TRACK_HALF: Record<string, number> = { classic: 0.115, bob: 0.13, ring: 0.34, skeleton: 0.085, log: 0.19, tub: 0.15 };
@@ -176,6 +178,7 @@ export class Effects {
     if (lod <= 0) return;
 
     // --- spray of the runners
+    const ds = DRIFT_SNOW[drifting ? Math.max(0, Math.min(3, s.driftLevel)) : 0], lit = drifting && s.driftLevel > 0;
     if (s.grounded && !s.grind && go > 0) for (let k = 0; k < 2; k++) {
       const r = k ? s.runnerR : s.runnerL, sd = k ? -1 : 1, outer = side !== 0 && sd === side;
       const px = (): number => r.x - s.vx * dt * rnd(), wild = drifting ? (outer ? 1 : 0.35) : 0.25 + 0.5 * clamp01(Math.abs(slip) / 6) * (outer ? 1.4 : 0.6);
@@ -184,15 +187,15 @@ export class Effects {
         const n = this.count(rate, dt); for (let j = 0; j < n; j++) { const u = rnd() * dt, v = rr(out0, out1) * (0.55 + 0.45 * s.speed01), kp = keep * rr(0.82, 1.1); P.spawn(p, r.x - s.vx * u + rs(0.07), r.y - s.vy * u + 0.06, r.z - s.vz * u + rs(0.07), s.vx * kp + dirx * v + rs(0.7), s.vy * kp + rr(up0, up1) * (0.5 + 0.5 * s.speed01), s.vz * kp + dirz * v + rs(0.7)); }
       }; void px;
       if (surf === 'powder') {
-        P.tint(1, 1, 1, 1, 1.15 * this.big, 1.1); emit(PRE.plume, (34 + 50 * wild) * c, 0.62, 1.5, 4.5 + 3 * wild, 1.8, 4 + 2.4 * wild); emit(PRE.grains, (30 + 50 * wild) * c, 0.6, 2, 6, 2.5, 6 + wild * 2);
+        P.tint(ds[0], ds[1], ds[2], 1, 1.15 * this.big, 1.1); emit(PRE.plume, (34 + 50 * wild) * c, 0.62, 1.5, 4.5 + 3 * wild, 1.8, 4 + 2.4 * wild); emit(PRE.grains, (30 + 50 * wild) * c, 0.6, 2, 6, 2.5, 6 + wild * 2);
         P.tint(1, 1, 1, 1, this.big); emit(PRE.mist, 14 * c, 0.4, 0.5, 2, 0.6, 1.8);
       } else if (surf === 'snow') {
-        P.tint(1, 1, 1, 0.55 + 0.45 * wild, (0.55 + 0.6 * wild) * this.big);
-        if (drifting && outer) { emit(PRE.plume, 62 * c, 0.64, 2.5, 6.5, 2.2, 5.6); emit(PRE.grains, 70 * c, 0.62, 3, 8, 2.8, 7.2); emit(PRE.lump, 14 * c, 0.6, 2, 6, 2, 5); }
+        P.tint(ds[0], ds[1], ds[2], 0.55 + 0.45 * wild, (0.55 + (lit ? 0.45 : 0.6) * wild) * this.big);
+        if (drifting && outer) { emit(PRE.plume, 56 * c, 0.64, 2.5, 6.5, 2.2, 5.6); emit(PRE.grains, 70 * c, 0.62, 3, 8, 2.8, 7.2); emit(PRE.lump, 14 * c, 0.6, 2, 6, 2, 5); }
         else { emit(PRE.powder, (26 + 24 * wild) * c, 0.6, 0.8, 2.6 + 2 * wild, 0.7, 2.2 + 2 * wild); emit(PRE.grains, (20 + 26 * wild) * c, 0.6, 1, 4, 1.4, 3.8 + 2 * wild); }
         P.tint(1, 1, 1, 1, this.big); if (drifting) emit(PRE.mist, 10 * c, 0.35, 0.5, 2, 0.5, 1.6);
       } else if (surf === 'ice') {
-        P.tint(); emit(PRE.iceChip, (16 + 60 * wild) * c, 0.6, 1, 4 + 3 * wild, 1.2, 4); P.tint(0.9, 1, 1.1, 0.5, 0.5); emit(PRE.powder, (8 + 26 * wild) * c, 0.6, 1, 3, 0.4, 1.8);
+        P.tint(ds[0], ds[1], ds[2]); emit(PRE.iceChip, (16 + 60 * wild) * c, 0.6, 1, 4 + 3 * wild, 1.2, 4); P.tint(0.9 * ds[0], ds[1], 1.1 * ds[2], lit ? 0.75 : 0.5, 0.5); emit(PRE.powder, (8 + 26 * wild) * c, 0.6, 1, 3, 0.4, 1.8);
       } else if (surf === 'rock') {
         P.tint(); emit(PRE.grit, 44 * c, 0.55, 1, 4, 1, 4); emit(PRE.dust, 16 * c, 0.4, 0.5, 2, 0.4, 1.5); emit(PRE.spark, 70 * c, 0.6, 1, 5, 0.8, 4.5);
       } else if (surf === 'wood') {

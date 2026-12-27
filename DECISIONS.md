@@ -46,6 +46,12 @@ Choices made without asking, because the brief says to choose what makes the gam
 - **The camera stays inside tunnels.** When a sled scrapes along the wall, the camera is held a metre away from the rock.
 - **The brake always wins over a boost**, so the button never seems broken.
 - **Tree edges use alpha-to-coverage** instead of hard cut-outs. It uses the smoothing samples that are paid for anyway.
+- **Rivals keep their places closer around the player.** Each has a wished place, from a little ahead to a little behind. Stronger help works only out of sight, and over the last third the places move back, so the end of the race is earned.
+- **The avalanche is one soft cloud wall.** Its clouds are sorted from back to front and blended. Hard edges looked like paper cut-outs.
+- **The half-pipe mirrors only things that stand on the ice.** A flat mirror cannot follow a curved wall and showed a straight edge.
+- **Poles and trees close to the camera fade out**, so nothing blocks the view of the player.
+- **Thrown snow takes on the colour of the drift charge.** Glowing sparks alone cannot be seen on a white slope.
+- **Straw bales in the village are soft.** They cost a little speed but never break a drift.
 - **Snow clouds are computed as volumes and stored as pictures** lit from three sides. Real volumetric clouds would be too slow for the tablet.
 
 ## Sources
