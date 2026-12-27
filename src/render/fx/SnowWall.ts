@@ -27,10 +27,13 @@ void guide(float part, float u, out vec4 p, out vec4 d) {
   int k0 = max(k - 1, k1), k3 = min(k + 2, k1 + ${WALL_PART - 1}); float f2 = f * f, f3 = f2 * f; vec4 w = vec4(-f + 2.0 * f2 - f3, 2.0 - 5.0 * f2 + 3.0 * f3, f + 4.0 * f2 - 3.0 * f3, f3 - f2) * 0.5;
   p = uP[k0] * w.x + uP[k] * w.y + uP[k + 1] * w.z + uP[k3] * w.w; d = uD[k0] * w.x + uD[k] * w.y + uD[k + 1] * w.z + uD[k3] * w.w;
 }`;
+// powder between the camera and the driver opens a little around them, so the sled can always be made out
+const WINDOW = 'uniform vec3 uHero; varying vec3 vH;\nvoid window(vec4 mv, float size) { vec3 hv = (viewMatrix * vec4(uHero, 1.0)).xyz; vH = vec3((mv.xy * (hv.z / min(mv.z, -0.1)) - hv.xy - vec2(0.0, 0.25)) / vec2(1.7, 1.7), hv.z < -1.0 ? smoothstep(-0.6 - 0.4 * size, 0.3, mv.z - hv.z) : 0.0); }\n';
+const SEEN = '(1.0 - vH.z * 0.80 * (1.0 - smoothstep(0.35, 1.25, length(vH.xy))))';
 const VERT = /* glsl */`
 precision highp float;
 ${GUIDE}
-varying vec3 vP; varying vec3 vN; varying vec3 vL; varying vec3 vQ;   // vL = place in the rolling snow itself; vQ = billow, height 0..1, end of the arms
+${WINDOW}varying vec3 vP; varying vec3 vN; varying vec3 vL; varying vec3 vQ;   // vL = place in the rolling snow itself; vQ = billow, height 0..1, end of the arms
 #include <fog_pars_vertex>
 ${NOISE}
 vec3 shape(float part, float u, float a, out float lump, out vec3 up, out vec3 loc) {
@@ -51,11 +54,11 @@ void main() {
   vec3 up, t, l3, o; float l, l1; vec3 p = shape(position.z, position.x, position.y, l, up, l3), pu = shape(position.z, position.x + 0.006, position.y, l1, t, o), pa = shape(position.z, position.x, position.y + 0.008, l1, t, o);
   vec3 n = cross(pa - p, pu - p); n = dot(n, n) > 1e-12 ? normalize(n) : up; if (dot(n, up) < 0.0) n = -n;
   vP = p; vN = normalize(mix(n, up, 0.2)); vL = l3; vQ = vec3(l, sin(position.y * 3.1416), position.z > 0.5 && position.z < 1.5 ? 1.0 : smoothstep(1.0, 0.85, position.x));
-  vec4 mvPosition = viewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mvPosition;
+  vec4 mvPosition = viewMatrix * vec4(p, 1.0); window(mvPosition, 0.0); gl_Position = projectionMatrix * mvPosition;
   #include <fog_vertex>
 }`;
 const FRAG = /* glsl */`
-precision highp float;
+precision highp float; varying vec3 vH;
 uniform vec3 uSunDir, uSun, uAmb; uniform float uFade; varying vec3 vP; varying vec3 vN; varying vec3 vL; varying vec3 vQ;
 #include <fog_pars_fragment>
 ${NOISE}
@@ -66,7 +69,7 @@ void main() {
   vec3 q = vL * 0.62; float g0 = dome(q), g1 = dome((TURN * q) * 2.6 + 5.0), g = g0 * 0.6 + g1 * 0.4;
   vec3 dx = dFdx(vP), dy = dFdy(vP); vec3 r1 = cross(dy, n), r2 = cross(n, dx); float det = dot(dx, r1), rough = 0.35, hh = (g0 * 0.75 + g1 * 0.24) * rough;
   vec3 gr = (dFdx(hh) * r1 + dFdy(hh) * r2) * sign(det); float ad = abs(det) + 1e-7; n = normalize(n - clamp(gr / ad, -1.6, 1.6) + 1e-5);
-  float al = mix(1.0, smoothstep(0.02, 0.55, rim + (g - 0.55) * 0.6), smoothstep(0.30, 0.85, vQ.y)) * smoothstep(0.0, 0.10, vQ.y) * uFade * vQ.z;
+  float al = mix(1.0, smoothstep(0.02, 0.55, rim + (g - 0.55) * 0.6), smoothstep(0.30, 0.85, vQ.y)) * smoothstep(0.0, 0.10, vQ.y) * uFade * vQ.z * ${SEEN};
 #ifdef SOFT
   if (al > 0.62 || al < 0.01) discard;
 #else
@@ -91,6 +94,7 @@ precision highp float;
 attribute vec4 c0, c1;   // piece, place along it, start of its way, size · turn, speed, picture, shade
 uniform vec3 uSunDir;
 ${GUIDE}
+${WINDOW}
 varying vec2 vUv; varying vec3 vW, vU; varying vec4 vC; flat varying vec2 vF;   // vF: picture, seen near the camera or not · light from the sun and from the sky from three sides · shade, back light, height above the ground, erosion · picture
 #include <fog_pars_vertex>
 void main() {
@@ -108,12 +112,12 @@ void main() {
   vec3 uv3 = mat3(viewMatrix) * vec3(0.0, 1.0, 0.0), k = normalize(vec3(dot(uv3.xy, r), dot(uv3.xy, u), uv3.z + 0.35)); vU = max(vec3(dot(k, vec3(0.7071, 0.4082, 0.5774)), dot(k, vec3(-0.7071, 0.4082, 0.5774)), dot(k, vec3(0.0, -0.8165, 0.5774))), 0.0); vU *= vU;   // the sky lights them from above, also against the sun
   float tow = max(dot(normalize(mv.xyz), sv), 0.0); tow *= tow;
   vUv = position.xy * 0.5 + 0.5; float up_ = smoothstep(0.35, 1.0, s) * (0.6 + 0.4 * c); vC = vec4(c1.w * mix(0.80, 1.0, max(foot, smoothstep(0.0, 0.85, s))), (0.10 + 0.80 * tow * tow) * up_, wp.y - p.y + foot * arm * max(in_ - 0.36, 0.0) * 0.5 * H, 1.0 - grow * uGrow); vF = vec2(mix(c1.z, c1.z + 7.0, t), near * smoothstep(0.0, 0.75, end));   // the ends of the arms are thin air
-  vec4 mvPosition = mv; gl_Position = projectionMatrix * mv; if (grow * near < 0.02 || H < 0.3) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+  vec4 mvPosition = mv; window(mv, size); gl_Position = projectionMatrix * mv; if (grow * near < 0.02 || H < 0.3) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
   #include <fog_vertex>
 }`.replace('uniform vec3 uSunDir;', 'uniform vec3 uSunDir; uniform float uGrow;');
 const CLOUD_FRAG = /* glsl */`
 precision highp float; precision highp sampler2DArray;
-uniform sampler2DArray tAtlas, tMotion; uniform vec3 uSun, uAmb;
+uniform sampler2DArray tAtlas, tMotion; uniform vec3 uSun, uAmb; varying vec3 vH;
 varying vec2 vUv; varying vec3 vW, vU; varying vec4 vC; flat varying vec2 vF;
 #include <fog_pars_fragment>
 vec4 cell(vec2 uv, float f) { uv = clamp(uv, vec2(0.006), vec2(0.994)); return texture(tAtlas, vec3((mod(f, 4.0) + uv.x) * 0.25, (floor(f * 0.25) + 1.0 - uv.y) * 0.25, ${LAYER.BILLOW}.0)); }
@@ -122,7 +126,7 @@ void main() {
   float f0 = floor(vF.x), k = vF.x - f0, f1 = min(f0 + 1.0, 15.0);
   vec4 t = mix(cell(vUv - motion(vUv, f0) * k, f0), cell(vUv + motion(vUv, f1) * (1.0 - k), f1), k);
   float al = clamp((t.a - vC.w * 0.95) / max(1.0 - vC.w * 0.95, 0.05), 0.0, 1.0) * smoothstep(-0.6, 0.9, vC.z);
-  al = smoothstep(0.0, 1.0, al * 1.15) * vF.y; if (al < 0.012) discard;
+  al = smoothstep(0.0, 1.0, al * 1.15) * vF.y * ${SEEN}; if (al < 0.012) discard;
   // the light of the sun, the glow that comes through the thin crest when it stands behind the cloud, and the sky from above
   float thin = 1.0 - t.a, sky = dot(t.rgb, vU), sun = dot(t.rgb, vW) * 1.05 + vC.y * (0.30 + 0.45 * thin + 0.35 * sky); sun = max(sun, 0.06) + 0.08 + 0.36 * sky * sky;
   // snow, not smoke: the shaded side is a clear cold blue, the lit side slightly warm
@@ -139,7 +143,7 @@ export class SnowWall {
   private readonly P = Array.from({ length: WALL_N }, () => new THREE.Vector4()); private readonly D = Array.from({ length: WALL_N }, () => new THREE.Vector4(0, 0, 1, 0));
   private readonly roll_ = { value: 0 }; private readonly fade_ = { value: 0 }; private fade = 0; private roll = 0; private want = false;
   private readonly c0: Float32Array; private readonly c1: Float32Array; private readonly order: { k: number; z: number }[]; private sorted = -1;
-  constructor(assets: FxAssets, light: FxLight, quality: 0 | 1 | 2) {
+  constructor(assets: FxAssets, light: FxLight, quality: 0 | 1 | 2, hero: THREE.Vector3) {
     const nu = [44, 66, 96][quality], na = [20, 30, 44][quality], pos: number[] = [], idx: number[] = [];
     for (let part = 0; part < 3; part++) {
     const base = pos.length / 3;
@@ -148,7 +152,7 @@ export class SnowWall {
     }
     const g = this.geo = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
     for (const soft of [false, true]) {
-      const m = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, defines: soft ? { SOFT: 1 } : {}, fog: true, toneMapped: false, side: THREE.DoubleSide, uniforms: { ...fogUniforms(), ...lightUniforms(light), uP: { value: this.P }, uD: { value: this.D }, uRoll: this.roll_, uFade: this.fade_ },
+      const m = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, defines: soft ? { SOFT: 1 } : {}, fog: true, toneMapped: false, side: THREE.DoubleSide, uniforms: { ...fogUniforms(), ...lightUniforms(light), uP: { value: this.P }, uD: { value: this.D }, uRoll: this.roll_, uHero: { value: hero }, uFade: this.fade_ },
         ...(soft ? { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor } : {}) }); m.name = soft ? 'fx-snowwall-rim' : 'fx-snowwall';
       const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.matrixAutoUpdate = false; o.name = m.name; o.renderOrder = soft ? 1 : 0; this.mats.push(m); this.mesh.add(o);
     }
@@ -162,7 +166,7 @@ export class SnowWall {
     this.c0 = new Float32Array(c0); this.c1 = new Float32Array(c1); this.order = Array.from({ length: all }, (_, k) => ({ k, z: 0 }));
     for (const n of ['c0', 'c1']) (q.getAttribute(n) as THREE.InstancedBufferAttribute).setUsage(THREE.DynamicDrawUsage);
     {
-      const m = new THREE.ShaderMaterial({ vertexShader: CLOUD_VERT, fragmentShader: CLOUD_FRAG, fog: true, toneMapped: false, side: THREE.DoubleSide, uniforms: { ...fogUniforms(), ...lightUniforms(light), uP: { value: this.P }, uD: { value: this.D }, uRoll: this.roll_, uGrow: this.fade_, tAtlas: { value: assets.atlas }, tMotion: { value: assets.motion } },
+      const m = new THREE.ShaderMaterial({ vertexShader: CLOUD_VERT, fragmentShader: CLOUD_FRAG, fog: true, toneMapped: false, side: THREE.DoubleSide, uniforms: { ...fogUniforms(), ...lightUniforms(light), uP: { value: this.P }, uD: { value: this.D }, uRoll: this.roll_, uHero: { value: hero }, uGrow: this.fade_, tAtlas: { value: assets.atlas }, tMotion: { value: assets.motion } },
         transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor }); m.name = 'fx-snowcloud';
       const o = new THREE.Mesh(q, m); o.frustumCulled = false; o.matrixAutoUpdate = false; o.name = m.name; o.renderOrder = 2; this.mats.push(m); this.mesh.add(o);
       o.onBeforeRender = (_r, _s, cam) => this.sort(cam);

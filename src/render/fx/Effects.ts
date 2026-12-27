@@ -85,7 +85,7 @@ export class Effects {
     this.particles = new Particles(assets, this.light, [600, 1200, 2500][q]);
     this.tracks = new Tracks(this.light, SLEDS * 2, [110, 190, 300][q], [5, 9, 14][q]);
     this.decals = new Decals(assets, this.light, [6, 10, 14][q], 10, opts.groundHeight);
-    this.jets = new Jets(this.light, 32); this.chunks = new Chunks(this.light, [40, 80, 150][q]); this.wall = new SnowWall(assets, this.light, q); this.weather = new Weather(this.light, [260, 620, 1300][q], [18, 30, 44][q]);
+    this.jets = new Jets(this.light, 32); this.chunks = new Chunks(this.light, [40, 80, 150][q]); this.wall = new SnowWall(assets, this.light, q, this.particles.hero); this.weather = new Weather(this.light, [260, 620, 1300][q], [18, 30, 44][q]);
     this.group.name = 'fx'; this.group.matrixAutoUpdate = false;
     this.group.add(this.tracks.mesh, this.decals.mesh, this.chunks.mesh, this.wall.mesh, this.particles.mesh, this.jets.mesh, this.weather.snow, this.weather.lines);
     const n = opts.lights ?? q;
