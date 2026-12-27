@@ -77,7 +77,7 @@ void main() {
   vW = max(vec3(dot(l, vec3(0.7071, 0.4082, 0.5774)), dot(l, vec3(-0.7071, 0.4082, 0.5774)), dot(l, vec3(0.0, -0.8165, 0.5774))), 0.0); vW *= vW;
   vec3 uv3 = mat3(viewMatrix) * vec3(0.0, 1.0, 0.0), k = normalize(vec3(dot(uv3.xy, r), dot(uv3.xy, u), uv3.z + 0.35)); vU = max(vec3(dot(k, vec3(0.7071, 0.4082, 0.5774)), dot(k, vec3(-0.7071, 0.4082, 0.5774)), dot(k, vec3(0.0, -0.8165, 0.5774))), 0.0); vU *= vU;   // light of the sky, from above
   // light shining through thin parts, strongest when looking towards the sun
-  float tow = max(dot(normalize(mv.xyz), sv), 0.0); float back = 0.22 + 0.9 * tow * tow * tow * tow;
+  float tow = max(dot(normalize(mv.xyz), sv), 0.0); float back = 0.20 + 0.42 * tow * tow * tow * tow;
   vUv = c * 0.5 + 0.5; vCol = vec4(a1.rgb, al); vF = vec4(layer, mode, grid, a2.z); vP = vec4(a3.w, a4.y, a2.w, back);
   vec4 mvPosition = mv; gl_Position = projectionMatrix * mv;
   // draw big soft puffs as if they were a little closer: hides hard cuts against the ground and sleds

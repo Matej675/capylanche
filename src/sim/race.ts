@@ -22,6 +22,8 @@ export interface RaceOptions {
   forceRoutes?: string[] | null;
   /** Autopilot for the player (debug, attract mode, after the finish). */
   autopilot?: boolean;
+  /** pace of the autopilot when it plays the player, to test how weaker drivers fare */
+  playerPace?: number;
   countdown?: number;
 }
 export interface Crate { index: number; route: Route; s: number; d: number; x: number; y: number; z: number; respawn: number; }
@@ -51,7 +53,7 @@ export class Race {
   private section = '';
   private rivalry = new Map<number, { who: number; t: number }>();
   /** When the player lets go of the phone after finishing (or in demos), an autopilot takes over. */
-  private autopilot: Rival | null = null;
+  private autopilot: Rival | null = null; private readonly playerPace: number;
   /** Seconds during which the sled steers itself, e.g. while the camera looks back at the avalanche. */
   handsOff = 0;
 
@@ -59,7 +61,7 @@ export class Race {
     this.track = new Track(opt.track);
     this.rng = new Rng(opt.seed);
     this.time = -(opt.countdown ?? 3.6);
-    this.assist = !!opt.assist;
+    this.assist = !!opt.assist; this.playerPace = opt.playerPace ?? 1;
     const emit = this.emit;
     opt.entrants.forEach((e, i) => {
       const sl = new Sled(i, e.capy, e.sled, !!e.player, this.track, emit);
@@ -96,7 +98,7 @@ export class Race {
     const p = this.player;
     for (const s of this.sleds) {
       const r = this.rivals[s.index];
-      if (r) { r.think(dt); s.pace = s.isPlayer ? 1 : r.pace(p); }
+      if (r) { r.think(dt); s.pace = s.isPlayer ? this.playerPace : r.pace(p); }
       else if (s.finished) { (this.autopilot ??= new Rival(this, s, 'normal', 5)).think(dt); s.pace = 0.9; }
       else if (this.handsOff > 0) { this.handsOff -= dt; (this.autopilot ??= new Rival(this, s, 'normal', 5)).think(dt); s.pace = 1; }
       else if (this.assist) this.help(s);

@@ -1,5 +1,6 @@
 // Everything you see of a mountain except racers and effects.
 import * as THREE from 'three';
+import { nearFade } from '../nearFade';
 import type { Race } from '../../sim/race';
 import { Track, type Route, type TrackDef } from '../../sim/track';
 import { fogUniforms } from '../fog';
@@ -32,7 +33,7 @@ function poleMesh(poles: Dressing['poles']): THREE.InstancedMesh {
   const g = new THREE.LatheGeometry(prof.map(([x, y]) => V(x, y)), 7), n = g.getAttribute('position').count, c = new Float32Array(n * 3), k = new THREE.Color();
   for (let i = 0; i < n; i++) { k.set(prof[i % prof.length][2]); c.set([k.r, k.g, k.b], i * 3); } g.setAttribute('color', new THREE.BufferAttribute(c, 3));
   const m = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55 }), poles.length), M = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(1.15, 1.1, 1.15), v = new THREE.Vector3(), e = new THREE.Euler();
-  poles.forEach((o, i) => { e.set(Math.sin(i * 12.9) * 0.07, 0, Math.sin(i * 7.7) * 0.07); m.setMatrixAt(i, M.compose(v.set(o.x, o.y, o.z), q.setFromEuler(e), s)); }); m.castShadow = true; m.computeBoundingSphere(); m.name = 'poles'; return m;
+  poles.forEach((o, i) => { e.set(Math.sin(i * 12.9) * 0.07, 0, Math.sin(i * 7.7) * 0.07); m.setMatrixAt(i, M.compose(v.set(o.x, o.y, o.z), q.setFromEuler(e), s)); }); m.castShadow = true; m.computeBoundingSphere(); m.name = 'poles'; nearFade(m, 1.75); return m;
 }
 
 export class World {

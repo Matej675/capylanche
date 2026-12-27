@@ -96,6 +96,7 @@ export const AIR = {
   wobbleAngle: 0.55,       // landing sideways beyond this angle wobbles
   wobbleTime: 0.65,
   wobbleSlow: 0.86,
+  trickFail: 0.88,         // speed kept when the sled touches down in the middle of a trick
 };
 
 export const SLIP = {
@@ -188,13 +189,14 @@ export const RIVALS: Record<Difficulty, {
   catchUp: number;         // biggest speed help when far behind the player
   holdBack: number;        // biggest speed reduction when far ahead of the player
   company: number[];       // metres ahead (+) or behind (-) of the player where the seven rivals like to be
+  settle: number;          // metres by which these places move back over the last third, so good driving is rewarded
 }> = {
-  easy:   { pace: 0.925, steerNoise: 1.0, driftSkill: 0.45, boostSkill: 0.3, itemDelay: [2.5, 7], aggression: 0.25, mistakes: 2.2, routeSkill: 0.25, catchUp: 0.05, holdBack: 0.085, company: [26, 10, -8, -20, -36, -55, -80] },
-  normal: { pace: 0.965, steerNoise: 0.6, driftSkill: 0.75, boostSkill: 0.6, itemDelay: [1.5, 5], aggression: 0.55, mistakes: 1.1, routeSkill: 0.5, catchUp: 0.065, holdBack: 0.07, company: [40, 24, 10, -6, -20, -40, -65] },
-  hard:   { pace: 1.0, steerNoise: 0.3, driftSkill: 0.97, boostSkill: 0.9, itemDelay: [0.7, 3], aggression: 0.85, mistakes: 0.4, routeSkill: 0.8, catchUp: 0.07, holdBack: 0.05, company: [60, 40, 24, 10, -6, -22, -45] },
+  easy:   { pace: 0.925, steerNoise: 1.0, driftSkill: 0.45, boostSkill: 0.3, itemDelay: [2.5, 7], aggression: 0.25, mistakes: 2.2, routeSkill: 0.25, catchUp: 0.07, holdBack: 0.10, company: [34, 22, 13, 5, -10, -24, -42], settle: 40 },
+  normal: { pace: 0.965, steerNoise: 0.6, driftSkill: 0.75, boostSkill: 0.6, itemDelay: [1.5, 5], aggression: 0.55, mistakes: 1.1, routeSkill: 0.5, catchUp: 0.08, holdBack: 0.09, company: [44, 32, 22, 13, 5, -12, -30], settle: 32 },
+  hard:   { pace: 1.0, steerNoise: 0.3, driftSkill: 0.97, boostSkill: 0.9, itemDelay: [0.7, 3], aggression: 0.85, mistakes: 0.4, routeSkill: 0.8, catchUp: 0.08, holdBack: 0.075, company: [58, 44, 32, 22, 12, 3, -16], settle: 12 },
 };
 /** Distance (m) from the wanted place at which this help is at its maximum. */
-export const CATCH_UP_DISTANCE = 70;
+export const CATCH_UP_DISTANCE = 50;
 
 /** Personal driving styles, multiplied with the difficulty values. */
 export const AI_STYLES: Record<string, { aggression: number; drift: number; routes: number; mistakes: number; line: number; items: number }> = {
