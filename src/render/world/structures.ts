@@ -69,7 +69,10 @@ export class Structures {
         for (let s = c[0] + 6; s < c[1]; s += 12) if (s < gap.s0 - 18 || s > gap.s1 + 14) for (const sd of [-3.2, 3.2]) { const p = P(r, s, sd), y = terrain.height(p.x, p.z), h = p.y - y; if (h > 1) this.posts.push({ x: p.x, y: y - 1, z: p.z, h: h + 0.6 }); }
       }
       if (look === 'cable') this.lift(r, rng, put);
-      if (look === 'icewall') for (const s of [r.sepS * 0.8, r.joinS + (r.length - r.joinS) * 0.25]) { const w = this.iceWall(r, s, mats.land); this.walls.push(w); g.add(w); }
+      if (look === 'icewall') for (const s of [r.sepS * 0.8, r.joinS + (r.length - r.joinS) * 0.25]) { const w = this.iceWall(r, s, mats.land); this.walls.push(w); g.add(w);
+        // broken blocks and spires close the wall off at both ends
+        const W = r.at(r.hw, s) + 6; for (const side of [-1, 1]) for (const [n, d, a, sc] of [['ice_spire_a', W - 0.6, 0.4, 1.25], ['ice_spire_b', W + 1.6, -1.4, 0.95], ['ice_boulder', W - 1.8, 2.4, 1.2], ['ice_boulder', W - 3.4, -2.6, 0.8]] as const) { const p = P(r, s + a, side * d); p.y = this.terrain.height(p.x, p.z) - 0.35; put(n, p, r.at(r.yaw, s) + d * 1.7 + side, sc); }
+      }
       if (look === 'lake') for (const q of r.gaps) { const m = this.lakeHole(r, (q.s0 + q.s1) / 2, ((q.d0 ?? -3) + (q.d1 ?? 3)) / 2, (q.s1 - q.s0) / 2 + 1, ((q.d1 ?? 3) - (q.d0 ?? -3)) / 2 + 0.8); m.visible = false; g.add(m); this.holes.push({ m, t: -1 }); }
     }
     if (this.posts.length) {
@@ -114,7 +117,7 @@ export class Structures {
 
   private iceWall(r: Route, s: number, mat: THREE.Material): THREE.Mesh {
     const o = P(r, s, 0), W = r.at(r.hw, s) + 6, H = 10, A = 26, B = 14, pos: number[] = [], w: number[] = [], idx: number[] = [], fx = r.at(r.fx, s), fz = r.at(r.fz, s), rx = -fz, rz = fx;
-    const face = (dir: number): void => { const b = pos.length / 3; for (let j = 0; j <= B; j++) for (let i = 0; i <= A; i++) { const u = i / A * 2 - 1, v = j / B, top = H * (1 - 0.35 * u * u) * (0.88 + 0.12 * noise2(i * 0.35, 1, 3)), d = u * W, h = v * top - 1.4, th = (1.9 * (1 - v * v * 0.8) + noise2(i * 0.42, j * 0.5 + dir * 9, 12) * 0.9 + noise2(i * 1.1, j * 1.2 + dir * 5, 13) * 0.3) * Math.sqrt(Math.max(0.02, 1 - Math.pow(Math.abs(u), 6))) * (v > 0.98 ? 0.1 : 1); pos.push(o.x + rx * d + fx * th * dir, o.y + h, o.z + rz * d + fz * th * dir); w.push(1, 0, v > 0.92 ? 0.8 : 0, 0); }
+    const face = (dir: number): void => { const b = pos.length / 3; for (let j = 0; j <= B; j++) for (let i = 0; i <= A; i++) { const u = i / A * 2 - 1, v = j / B, top = 1.0 + H * Math.max(0, 1 - 0.16 * u * u - 0.84 * u ** 8) * (0.80 + 0.26 * noise2(Math.floor(i * 0.55) * 1.7, 1, 3) + 0.08 * noise2(i * 0.9, 4, 5)), d = u * W, h = v * top - 1.4, th = (1.9 * (1 - v * v * 0.8) + noise2(i * 0.42, j * 0.5 + dir * 9, 12) * 0.9 + noise2(i * 1.1, j * 1.2 + dir * 5, 13) * 0.3) * Math.sqrt(Math.max(0.02, 1 - Math.pow(Math.abs(u), 6))) * (v > 0.98 ? 0.1 : 1); pos.push(o.x + rx * d + fx * th * dir, o.y + h, o.z + rz * d + fz * th * dir); w.push(1, 0, v > 0.92 ? 0.8 : 0, 0); }
       const n = A + 1; for (let j = 0; j < B; j++) for (let i = 0; i < A; i++) { const q = b + j * n + i; if (dir < 0) idx.push(q, q + n, q + 1, q + 1, q + n, q + n + 1); else idx.push(q, q + 1, q + n, q + 1, q + n + 1, q + n); } };
     face(-1); face(1);
     const g = this.geo(pos, w, idx), N = g.getAttribute('normal') as THREE.BufferAttribute, half = N.count / 2; let f = 0; for (let i = 0; i < half; i++) f += N.getX(i) * fx + N.getZ(i) * fz;

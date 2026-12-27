@@ -1,7 +1,7 @@
 // What you see while racing: place, item, line down the mountain, time, speed, warnings. Nothing else.
 // Everything is written only when it changes and moved with transforms, so a frame costs almost nothing.
 import type { HudState, RaceConfig } from '../game/types';
-import { ITEMS, type CapyId, type ItemId } from '../shared/roster';
+import { ITEMS, type CapyId, type ItemId, type Outfit } from '../shared/roster';
 import { formatTime, h, ordinal, raw, replay, setText, url } from './dom';
 import { head, icon } from './kit';
 import { ICON } from './icons';
@@ -63,7 +63,9 @@ export class Hud {
   }
 
   /** New race. */
+  private outfit?: Outfit;
   reset(cfg: RaceConfig): void {
+    this.outfit = cfg.player.outfit;
     this.lane.replaceChildren();
     this.heads.clear();
     this.s = { place: 0, item: null, spin: false, armed: false, count: -1, final: false, banner: '', boost: false, warn: false, kind: '' };
@@ -118,7 +120,7 @@ export class Hud {
     for (const r of h0.racers) {
       let e = this.heads.get(r.capy);
       if (!e) {
-        const el = h('div', `racer ${r.isPlayer ? 'me' : ''}`, head(r.capy));
+        const el = h('div', `racer ${r.isPlayer ? 'me' : ''}`, head(r.capy, '', r.isPlayer ? this.outfit : undefined));
         el.style.setProperty('--k', r.color);
         this.lane.append(el);
         this.heads.set(r.capy, e = { el, u: -1, z: -1 });
@@ -141,7 +143,7 @@ export class Hud {
       this.edge.style.opacity = (0.25 + h0.warn * 0.75).toFixed(2);
     }
 
-    if (h0.finalStretch !== s.final) { s.final = h0.finalStretch; if (s.final) replay(this.final, 'on'); else this.final.classList.remove('on'); }
+    if (h0.finalText !== s.final) { s.final = h0.finalText; if (s.final) replay(this.final, 'on'); else this.final.classList.remove('on'); }
     if (h0.banner !== s.banner) { s.banner = h0.banner; if (s.banner) { (this.banner.firstChild as HTMLElement).textContent = s.banner; replay(this.banner, 'on'); } else this.banner.classList.remove('on'); }
   }
 

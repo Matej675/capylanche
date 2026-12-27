@@ -41,6 +41,8 @@ export interface HudState {
   /** 3,2,1 during the countdown, 0 = GO flash, -1 = nothing. */
   countdown: number;
   finalStretch: boolean;
+  /** the banner, shown when the village comes into view */
+  finalText: boolean;
   finished: boolean;
   /** Time Trial: difference to the ghost in seconds, NaN when there is none. */
   ghostDelta: number;

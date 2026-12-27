@@ -1,7 +1,7 @@
 // The building blocks every screen is made of: signs, panels, buttons, hint line, wool-cord highlight.
 import { h, pic, raw, type Child } from './dom';
 import { ICON, capyHead, type IconName } from './icons';
-import { capy, type CapyId } from '../shared/roster';
+import { capy, type CapyId, type Outfit } from '../shared/roster';
 
 export const icon = (name: IconName, cls = ''): HTMLElement => raw(`ico ${cls}`, ICON[name]);
 
@@ -27,7 +27,8 @@ export function hints(...list: ['ok' | 'back' | 'move' | 'side', string][]): HTM
 }
 
 export const portrait = (id: CapyId, cls = ''): HTMLElement => pic(`icons/capys/${id}.webp`, `portrait ${cls}`, capyHead(capy(id)));
-export const head = (id: CapyId, cls = ''): HTMLElement => pic(`icons/heads/${id}.webp`, `head ${cls}`, capyHead(capy(id)));
+/** Face of a racer. With an outfit it wears exactly that hat in that colour. */
+export const head = (id: CapyId, cls = '', o?: Outfit): HTMLElement => pic(o ? `icons/mine/${id}_${o.hat}_${o.hat === 'none' || o.hat === 'yuzu' ? 'cherry' : o.color}.webp` : `icons/heads/${id}.webp`, `head ${cls}`, capyHead(capy(id)));
 
 // ---------------------------------------------------------------- wool cord
 

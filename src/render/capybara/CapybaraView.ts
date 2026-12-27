@@ -291,6 +291,8 @@ export class CapybaraView {
   /** Numbers for budgets. */
   stats(): { triangles: number; draws: number } { let tri = 0, draws = 0; this.root.traverseVisible(o => { const m = o as THREE.Mesh; if (!m.isMesh) return; draws++; const g = m.geometry as THREE.InstancedBufferGeometry; tri += (g.index ? g.index.count : g.attributes.position.count) / 3 * (m === this.shell ? this.shells : g.isInstancedBufferGeometry ? this.wear.fluffLayers : 1); }); return { triangles: Math.round(tri), draws }; }
 
+  /** 0 = no shadow, 1 = body only, 2 = body, hat and scarf */
+  setShadow(level: 0 | 1 | 2): void { this.skin.castShadow = level > 0; this.wear.shadows = level > 1; }
   dispose(): void { this.root.removeFromParent(); this.wear.dispose(); for (const m of this.mats) m.dispose(); this.rig.dispose(); }
 }
 const CP = new THREE.Vector3(), CQ = new THREE.Quaternion(), Q_ID = new THREE.Quaternion(), MI = new THREE.Matrix4();

@@ -41,6 +41,8 @@ export class OutfitView {
   private readonly pos = new Float32Array(TAIL_N * 6); private readonly old = new Float32Array(TAIL_N * 6); private settle = true;
   private readonly topRest = new THREE.Vector3();
 
+  /** Small woollen things only throw a shadow close to the camera. */
+  set shadows(on: boolean) { this.hat.castShadow = this.hatFur.castShadow = this.scarf.castShadow = on; }
   constructor(private readonly assets: CapybaraAssets, private readonly rig: Rig, parent: THREE.Object3D, private readonly fur: FurUniforms) {
     chart ??= makeChartTexture(); this.cloth = makeClothMaterial(assets.knit, chart, this.u); this.fluff = makeFluffMaterial(assets.tex.strand, this.u); this.u.uWind = fur.uWind; this.u.uSnow = fur.uSnow; this.u.uSinge = fur.uSinge;
     const mk = (m: THREE.Material, cast: boolean) => { const s = new THREE.SkinnedMesh(EMPTY, m); s.bind(rig.skeleton, ID); s.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, .8, 0), 1.9); s.castShadow = cast; s.receiveShadow = true; s.visible = false; parent.add(s); return s; };

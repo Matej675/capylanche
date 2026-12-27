@@ -22,7 +22,7 @@ const SHOTS = [
     window.yeti = () => { const R = game.session.race, l = R.player; R.items.yeti = { target: l.index, owner: 3, phase: 'chase', t: 6.2, gap: 26, side: 1, x: l.x, y: l.y - 50, z: l.z, px: l.x, py: l.y - 50, pz: l.z, yaw: 0, escaped: false }; };
   });
   for (const [name, steps] of SHOTS.filter(s => !only || only.split(',').includes(s[0]))) {
-    try { for (const s of steps) await p.evaluate(s => { typeof s === 'number' ? adv(s) : (0, eval)(s); }, s); await p.evaluate(() => { window.hold = null; window.camFree?.(); }); await p.screenshot({ path: `${dir}/${name}.jpg`, type: 'jpeg', quality: 88 }); } catch (e) { console.log(name, String(e).slice(0, 300)); }
+    try { for (const s of steps) await p.evaluate(s => { typeof s === 'number' ? adv(s) : (0, eval)(s); }, s); await p.evaluate(() => { window.hold = null; window.camFree?.(); }); if (process.env.STATS) console.log(name, await p.evaluate(() => { const i = game.pipe.renderer.info; return JSON.stringify({ calls: game.pipe.stats?.calls ?? i.render.calls, tris: game.pipe.stats?.triangles ?? i.render.triangles, geo: i.memory.geometries, tex: i.memory.textures }); })); await p.screenshot({ path: `${dir}/${name}.jpg`, type: 'jpeg', quality: 88 }); } catch (e) { console.log(name, String(e).slice(0, 300)); }
   }
   if (process.env.YETI) console.log(await p.evaluate(() => (window.YL ?? []).join(' | '))); console.log([...errs].slice(0, 6).join('\n')); await b.close();
 })();

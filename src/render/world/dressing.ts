@@ -50,7 +50,7 @@ export function dress(track: Track, terrain: Terrain, lib: PropLibrary, density:
   const v0 = at('village');
   if (v0 >= 0) {
     const houses = ['cabin_a', 'chalet', 'cabin_b', 'cabin_a', 'cabin_b', 'chalet']; let h = 0;
-    for (const side of [-1, 1]) for (let s = v0 + (side > 0 ? 34 : 18); s < track.finish - 26;) {
+    for (const side of [-1, 1]) for (let s = v0 + (side > 0 ? 34 : 18); s < track.finish - 40;) {
       const n = houses[h++ % houses.length]; if (!lib.has(n)) { s += 20; continue; }
       const b = lib.bounds(n), w = b.radius * 1.05, d = side * (m.at(m.hw, s) + b.radius * 0.82 + 3.4), p = P(m, s, d), sc = rng.range(0.94, 1.08);
       let lo = 1e9; for (const [ax, az] of [[0, 0], [4, 0], [-4, 0], [0, 4], [0, -4]]) lo = Math.min(lo, terrain.height(p.x + ax, p.z + az));
@@ -73,7 +73,7 @@ export function dress(track: Track, terrain: Terrain, lib: PropLibrary, density:
   for (const [n, s] of [['banner_arch_start', track.start + 3], ['banner_arch_finish', track.finish]] as const) { const p = P(m, s, 0); if (lib.has(n)) put(n, p.x, m.at(m.y, s) - 0.1, p.z, m.at(m.yaw, s) + Math.PI, clamp((m.at(m.hw, s) * 2 + 3) / 21, 0.9, 1.6)); }
   for (const [s0, s1, step] of [[2, track.start + 40, 9], [track.finish - 60, track.finish + 60, 11]] as const) for (let s = s0; s < s1; s += step) for (const side of [-1, 1]) beside('flag_a', s, side * (m.at(m.hw, s) + 2.6), rng.range(-0.4, 0.4), rng.range(0.9, 1.15));
   // --- finish: hot spring for the crowd, stands
-  { const p = springAt(track); put('hot_spring_pool', p.x, p.y, p.z, p.yaw + Math.PI / 2, 1.15); keep.push({ x: p.x, z: p.z, r: 16 }); const s = track.finish + 30; for (const k of [-32, 0, 22]) beside('grandstand', s + k, -(m.at(m.hw, s) + 6.5), Math.PI / 2, 1, 0.1); }
+  { const p = springAt(track); put('hot_spring_pool', p.x, p.y, p.z, p.yaw + Math.PI / 2, 1.15); keep.push({ x: p.x, z: p.z, r: 16 }); for (const [k, side] of [[-22, -1], [-13.5, -1], [-5, -1], [12, -1], [34, -1], [-19, 1], [-10.5, 1]]) { const s = track.finish + k; beside('grandstand', s, side * (m.at(m.hw, s) + 6.6), side * Math.PI / 2, 1, 0.1); } }
 
   // --- fences, nets, arrows by edge kind and bend
   for (const [side, edge] of [[-1, m.left], [1, m.right]] as const) {
@@ -82,7 +82,7 @@ export function dress(track: Track, terrain: Terrain, lib: PropLibrary, density:
       const i = m.idx(s), hw = m.hw[i], k = m.k[i], outer = k * side < -0.004;
       if (track.partner(m, s) || track.gapAt(m, s, side * hw)) continue;
       const near = Math.min(...track.routes.filter(r => r !== m && r.side?.entry === 'fork').map(r => Math.min(Math.abs(s - r.forkS0), Math.abs(s - r.forkS1)))) ;
-      if (edge[i] === 'fence') beside('fence', s, side * (hw + 1.1), Math.PI / 2);
+      if (edge[i] === 'fence' || (edge[i] === 'street' && s < track.finish - 66)) beside('fence', s, side * (hw + 1.1), Math.PI / 2);
       if (outer && Math.abs(k) > 0.0085 && edge[i] !== 'ice' && edge[i] !== 'rock' && edge[i] !== 'street' && near > 30 && i % 2 === 0) { if (Math.floor(s / 4) !== Math.floor((s - 3) / 4)) beside('net_fence', s, side * (hw + 4.3), Math.PI / 2); }
       // the arrow stands where you look when the bend starts
       if (outer && Math.abs(k) > 0.009 && Math.abs(m.at(m.k, s - 24)) < 0.006 && s - lastSign > 60) { lastSign = s; for (const o of [14, 30]) beside(k > 0 ? 'sign_arrow_right' : 'sign_arrow_left', s + o, side * (hw + 3.2), Math.PI, 1.15); }

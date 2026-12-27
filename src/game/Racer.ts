@@ -51,6 +51,9 @@ export class RacerView {
   }
 
   /** Detail by distance; the player always gets everything. */
+  private shade = -1;
+  /** Cheaper shadows with distance. d = metres to the camera. */
+  setShadow(d: number): void { const k = d < 16 ? 2 : d < 75 ? 1 : 0; if (k === this.shade) return; this.shade = k; this.capy.setShadow(k); this.sled.root.traverse(o => { if ((o as THREE.Mesh).isMesh && o.name === 'body') o.castShadow = k > 0; }); }
   setDetail(near: boolean, shells: number): void { if (near === this.near) return; this.near = near; this.sled.setLod(near ? 0 : 1); this.capy.setQuality(near ? shells : 0, near ? 0 : 1); }
 
   // ---- reactions to simulation events

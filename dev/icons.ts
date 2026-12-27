@@ -1,7 +1,7 @@
 // Icon studio: renders the real models on a transparent background. tools/icons.cjs calls window.icon() for every picture.
 // window.yeti() is a turntable for the yeti on snow.
 import * as THREE from 'three';
-import { capy as capyDef, type CapyId, type HatId, type ItemId, type ScarfId, type SledId } from '../src/shared/roster';
+import { capy as capyDef, type CapyId, type ColorId, type HatId, type ItemId, type ScarfId, type SledId } from '../src/shared/roster';
 import { CapybaraView, loadCapybaras } from '../src/render/capybara/CapybaraView';
 import { defaultPose } from '../src/render/capybara/types';
 import { loadSleds, SledView } from '../src/render/sled/SledView';
@@ -10,7 +10,7 @@ import { tickHotWater } from '../src/render/items/hotWater';
 import { loadYeti, YetiView, type YetiPose } from '../src/render/yeti/YetiView';
 
 type V3 = [number, number, number];
-interface Shot { kind: 'item' | 'sled' | 'capy' | 'head' | 'hat' | 'scarf' | 'none'; id: string; w: number; h: number }
+interface Shot { kind: 'item' | 'sled' | 'capy' | 'head' | 'hat' | 'scarf' | 'none'; id: string; w: number; h: number; hat?: HatId; color?: ColorId }
 interface YetiShot { phase: YetiPose['phase']; t: number; speed?: number; yaw?: number; w?: number; h?: number; level?: 0 | 1 | 2; dist?: number; look?: number; up?: number; fov?: number; cells?: number; step?: number }
 declare global { interface Window { ready: boolean; icon: (s: Shot) => string; yeti: (s: YetiShot) => string } }
 window.ready = false;
@@ -66,7 +66,7 @@ function over(w: number, h: number, id: string): void {
 
 const views = new Map<string, CapybaraView>();
 function capyOn(id: CapyId, hat: HatId, scarf: ScarfId, col = capyDef(id).outfit.color): CapybaraView {
-  const k = `${id}${hat}${scarf}${col}`; let v = views.get(k); if (!v) { v = new CapybaraView(capyA, id, { hat, scarf, color: col }, { lod: 0, shells: 11 }); views.set(k, v); const p = { ...defaultPose(), mode: 'stand' as const }; for (let i = 0; i < 50; i++) { v.root.updateMatrixWorld(true); v.update(1 / 60, p); } }
+  const k = `${id}${hat}${scarf}${col}`; let v = views.get(k); if (!v) { if (views.size > 24) { for (const o of views.values()) o.dispose(); views.clear(); } v = new CapybaraView(capyA, id, { hat, scarf, color: col }, { lod: 0, shells: 11 }); views.set(k, v); const p = { ...defaultPose(), mode: 'stand' as const }; for (let i = 0; i < 50; i++) { v.root.updateMatrixWorld(true); v.update(1 / 60, p); } }
   stage.add(v.root); v.root.updateMatrixWorld(true); return v;
 }
 
@@ -86,7 +86,7 @@ window.icon = s => {
   } else if (s.kind === 'sled') {
     const v = new SledView(sledA, s.id as SledId, { lod: 0 }), p = { speed: 0, steer: .0, drift: 0, air: 0, bounce: 0, boosters: 0, time: 1.5 }; for (let i = 0; i < 40; i++) v.update(1 / 60, p); stage.add(v.root); const k = centre(v.root); aim(k.c, 48, 22, k.r * 5, k.r); fit(w, h);
   } else {
-    const wear = s.kind === 'hat' || s.kind === 'scarf', id = (wear ? 'miso' : s.id) as CapyId, d = capyDef(id), v = s.kind === 'hat' ? capyOn(id, s.id as HatId, 'none') : s.kind === 'scarf' ? capyOn(id, 'none', s.id as ScarfId) : capyOn(id, d.outfit.hat, s.kind === 'head' ? 'none' : d.outfit.scarf), S = d.scale;
+    const wear = s.kind === 'hat' || s.kind === 'scarf', id = (wear ? 'miso' : s.id) as CapyId, d = capyDef(id), v = s.kind === 'hat' ? capyOn(id, s.id as HatId, 'none') : s.kind === 'scarf' ? capyOn(id, 'none', s.id as ScarfId) : capyOn(id, s.hat ?? d.outfit.hat, s.kind === 'head' ? 'none' : d.outfit.scarf, s.color), S = d.scale;
     const t = v.headTop.parent!.getWorldPosition(new THREE.Vector3()); t.y += .28 * S;  renderer.toneMappingExposure = 1.75; scene.environmentIntensity = 1.15; const at = (y: number, z: number, size: number, yaw: number, pitch: number): void => { const c = new THREE.Vector3(t.x, t.y + y * S, t.z + z * S); aim(c, yaw, pitch, 4, .8); cam.fov = 2 * Math.atan(size * S / 2 / 4) * 180 / Math.PI; };
     if (s.kind === 'capy') { at(-.25, .10, 1.06, 32, 8); mask = 'bust'; }
     else if (s.kind === 'head') { renderer.clippingPlanes = [new THREE.Plane(new THREE.Vector3(0, 1, .42).normalize(), -(new THREE.Vector3(0, 1, .42).normalize().dot(new THREE.Vector3(t.x, t.y - .30 * S, t.z))))]; at(-.1, .12, 1, 34, 7); fit(w, h, .05); }

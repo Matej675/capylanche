@@ -24,10 +24,13 @@ export interface WorldOptions { base: string; level: 0 | 1 | 2; renderer: THREE.
 const TIP = 0xff5a1f;
 /** Piste poles: one instanced mesh for the whole mountain. */
 function poleMesh(poles: Dressing['poles']): THREE.InstancedMesh {
-  const g = new THREE.CylinderGeometry(0.045, 0.055, 1.9, 6, 6); g.translate(0, 0.85, 0); const c = new Float32Array(g.getAttribute('position').count * 3), p = g.getAttribute('position'), k = new THREE.Color();
-  for (let i = 0; i < p.count; i++) { const y = p.getY(i); k.set(y > 1.45 ? 0xffffff : y > 1.1 ? 0x222222 : 0xffffff); c.set([k.r, k.g, k.b], i * 3); } g.setAttribute('color', new THREE.BufferAttribute(c, 3));
-  const m = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5 }), poles.length), M = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(1.25, 1.1, 1.25), v = new THREE.Vector3(), e = new THREE.Euler(), L = new THREE.Color(TIP), R = new THREE.Color(0xff5a1f);
-  poles.forEach((o, i) => { e.set(Math.sin(i * 12.9) * 0.07, 0, Math.sin(i * 7.7) * 0.07); m.setMatrixAt(i, M.compose(v.set(o.x, o.y - 0.15, o.z), q.setFromEuler(e), s)); m.setColorAt(i, o.right ? R : L); }); m.castShadow = true; m.computeBoundingSphere(); m.name = 'poles'; return m;
+  // one profile turned round: snow heaped at the foot, orange pole with a dark and a reflecting band, a cap of snow
+  const V = (x: number, y: number): THREE.Vector2 => new THREE.Vector2(x, y), O = 0xf2551c, W = 0xf4f8ff, K = 0x20242c, B = 0xfff6dc;
+  const prof: [number, number, number][] = [[0.52, -0.12, W], [0.36, 0.10, W], [0.20, 0.24, W], [0.075, 0.30, W], [0.062, 0.30, O], [0.060, 1.02, O], [0.061, 1.02, K], [0.060, 1.16, K], [0.064, 1.16, B], [0.064, 1.36, B], [0.059, 1.36, O], [0.057, 1.80, O], [0.088, 1.80, W], [0.082, 1.87, W], [0.0, 1.93, W]];
+  const g = new THREE.LatheGeometry(prof.map(([x, y]) => V(x, y)), 7), n = g.getAttribute('position').count, c = new Float32Array(n * 3), k = new THREE.Color();
+  for (let i = 0; i < n; i++) { k.set(prof[i % prof.length][2]); c.set([k.r, k.g, k.b], i * 3); } g.setAttribute('color', new THREE.BufferAttribute(c, 3));
+  const m = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55 }), poles.length), M = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(1.15, 1.1, 1.15), v = new THREE.Vector3(), e = new THREE.Euler();
+  poles.forEach((o, i) => { e.set(Math.sin(i * 12.9) * 0.07, 0, Math.sin(i * 7.7) * 0.07); m.setMatrixAt(i, M.compose(v.set(o.x, o.y, o.z), q.setFromEuler(e), s)); }); m.castShadow = true; m.computeBoundingSphere(); m.name = 'poles'; return m;
 }
 
 export class World {

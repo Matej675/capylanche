@@ -32,7 +32,7 @@ export class LoadingScreen extends Screen {
   constructor(ui: Ui, cfg: RaceConfig) {
     super(ui, 'loading');
     this.stage = null;
-    this.rider = h('div', 'rider', head(cfg.player.capy));
+    this.rider = h('div', 'rider', head(cfg.player.capy, '', cfg.player.outfit));
     const tip = TIPS[next++ % TIPS.length];
     const scene = raw('hills', `<svg viewBox="0 0 1400 876" preserveAspectRatio="xMidYMax slice"><path d="M-50 640L180 330c18-24 46-24 64 0l120 150 110-190c20-34 60-34 80 0l150 240 120-150c16-20 44-20 60 0l130 170 120-130c16-18 40-18 56 0L1450 660v300H-50z" fill="#2d5478"/><path d="M212 312c12 0 24 6 32 18l58 72-40-10-34 44-30-38-52 22 34-90c8-12 20-18 32-18zM514 266c16 0 31 8 40 24l76 122-50-20-40 60-38-46-56 26 28-142c9-16 24-24 40-24z" fill="#a9cfe4"/><path d="M-50 700c200-90 420-120 640-60s420 80 860-40v300H-50z" fill="#79a9c9"/><path d="M-50 560C240 610 520 760 800 786s460 0 650-20v200H-50z" fill="#eaf4fa"/><path d="M-50 640c300 40 560 160 850 180s450-6 650-26v120H-50z" fill="#c9e0ee"/></svg>`, 'div');
     const flakes = h('div', 'flakes');

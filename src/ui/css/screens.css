@@ -132,9 +132,9 @@
 .results::before, .pause::before, .reconnect::before, .settings::before, .offer::before { content: ''; position: absolute; inset: -5%; background: radial-gradient(ellipse at 50% 45%, rgba(14, 26, 48, .35), rgba(10, 18, 36, .74)); animation: none; }
 .table { position: absolute; left: var(--m); top: 13rem; width: 72rem; padding: 2.4rem 2.8rem; }
 .table ol, .points ol { display: grid; gap: .5rem; }
-.res { display: grid; grid-template-columns: 5rem 5.6rem 1fr auto 15rem; align-items: center; gap: 1.8rem; height: 6.4rem; padding: 0 2.2rem 0 1.4rem; border-radius: 1.6rem; font-size: 2.8rem; background: rgba(30, 14, 5, .34); animation: resin .3s var(--ease) both; animation-delay: calc(var(--i) * 55ms); }
+.res { display: grid; grid-template-columns: 5rem 5.6rem 1fr auto 11rem 14rem; align-items: center; gap: 1.8rem; height: 6.4rem; padding: 0 2.2rem 0 1.4rem; border-radius: 1.6rem; font-size: 2.8rem; background: rgba(30, 14, 5, .34); animation: resin .3s var(--ease) both; animation-delay: calc(var(--i) * 55ms); }
 @keyframes resin { from { opacity: 0; transform: translateX(-4rem); } }
-.res .pl { font: 400 3.4rem/1 Capy; text-align: center; color: var(--pc, #e7c899); } .res .head { width: 5.6rem; height: 5.6rem; } .res .tm { text-align: right; font-variant-numeric: tabular-nums; } .res .pts { color: var(--lantern); }
+.res .pl { font: 400 3.4rem/1 Capy; text-align: center; color: var(--pc, #e7c899); } .res .head { width: 5.6rem; height: 5.6rem; } .res .tm { text-align: right; font-variant-numeric: tabular-nums; } .res .pts { color: var(--lantern); } .res .gap { text-align: right; font-size: 2.3rem; opacity: .72; font-variant-numeric: tabular-nums; }
 .res.me, .points .me { background: var(--accent); color: var(--accent-ink); box-shadow: inset 0 .2rem 0 rgba(255, 255, 255, .35), 0 .3rem 0 rgba(30, 14, 5, .5); } .res.me .pl, .res.me .pts, .points .me .pts { color: inherit; }
 .side { position: absolute; right: var(--m); left: 81rem; top: 13rem; display: grid; gap: 3rem; }
 .mine { display: flex; align-items: center; gap: 3rem; padding: 3.4rem; }
@@ -142,7 +142,7 @@
 .myplace { font: 400 9rem/1 Capy; } .myplace b { font: inherit; } .myplace sup { font-size: .42em; vertical-align: 1em; } .mytime { font: 400 4rem/1.2 Capy; }
 .record { display: inline-flex; align-items: center; gap: 1rem; margin-top: .8rem; padding: .7rem 2rem .7rem 1.4rem; border-radius: 1.4rem; background: var(--lantern); color: #4a2606; animation: pop .5s .5s var(--spring) both; }
 .mybest { color: var(--cream2); font-size: 2.6rem; margin-top: .6rem; }
-.unlock { display: flex; align-items: center; gap: 2.6rem; padding: 2rem 3rem; color: #1c3350; } .unlock .art { width: 12rem; height: 12rem; } .unlock b { display: block; font: 400 3.8rem/1.1 Capy; } .unlock small { font-size: 2.4rem; }
+.unlock { position: relative; display: flex; align-items: center; gap: 2.6rem; padding: 2rem 3rem; color: #1c3350; } .unlock .art { width: 12rem; height: 12rem; } .unlock b { display: block; font: 400 3.8rem/1.1 Capy; } .unlock small { font-size: 2.4rem; }
 .actions { position: absolute; right: var(--m); bottom: 3.2rem; left: var(--m); display: flex; flex-direction: row; justify-content: flex-end; align-items: center; gap: 2.4rem; }
 .results .hints { display: none; }
 .trialcard { position: absolute; left: 22rem; right: 22rem; top: 17rem; display: flex; align-items: center; gap: 5rem; padding: 6rem; } .trialcard .large { width: 26rem; height: 26rem; } .huge { font: 400 11rem/1.1 Capy; }

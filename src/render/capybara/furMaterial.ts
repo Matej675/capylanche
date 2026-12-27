@@ -33,8 +33,8 @@ const SHAPE = /* glsl */`
 vec2 backShape(vec3 p) {
   float ax = abs(p.x), bk = smoothstep(.02, -.14, p.z);
   float a = distance(vec2(ax, p.y), vec2(.275, .150)) / .225, b = distance(vec2(ax * 1.15, p.y), vec2(.225, .640)) / .165;
-  float puff = max(smoothstep(1., .15, a), smoothstep(1., .1, b) * .7);
-  float cr = max(smoothstep(.26, .0, abs(a - 1.02)) * smoothstep(.02, .14, p.y) * smoothstep(.46, .30, p.y), smoothstep(.30, .0, abs(b - 1.05)) * .75 * smoothstep(.80, .70, p.y));
+  float puff = max(smoothstep(1., .15, a), smoothstep(1., .1, b) * .45);
+  float cr = max(smoothstep(.26, .0, abs(a - 1.02)) * smoothstep(.02, .14, p.y) * smoothstep(.46, .30, p.y), smoothstep(.30, .0, abs(b - 1.05)) * .42 * smoothstep(.80, .70, p.y));
   return vec2(puff, cr) * bk;
 }
 `;
@@ -117,7 +117,7 @@ const FRAG_COLOR = /* glsl */`
     c *= 1. + bk * (.10 * cl * cl - .11 * max(0., -cl) + .07 * cl);
     c = mix(c, c * vec3(.50, .47, .47), clamp(saddle * .85, 0., 1.));
     c = mix(c, c * vec3(1.42, 1.33, 1.14) + vec3(.012, .008, .003), clamp(bk * smoothstep(.10, .26, ax) * .38 + puff * .55, 0., 1.));
-    c *= 1. - .62 * clamp(crease, 0., 1.);
+    c *= 1. - .55 * clamp(crease, 0., 1.);
   }
   // agouti: every hair is banded, some run red, some run grey-yellow
   c *= mix(vec3(1.07, .97, .84), vec3(.94, 1.02, 1.12), smoothstep(.15, .85, hue)) * (.92 + .20 * smoothstep(.62, .95, hue));

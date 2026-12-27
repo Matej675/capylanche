@@ -82,7 +82,7 @@ export class Ui implements UiApi {
     this.hudView = new Hud(this);
     this.tutorial = new TutorialCard(this);
     this.confetti = new Confetti();
-    this.root.append(h('div', 'backdrop'), this.hudView.el, this.tutorial.el, this.layer, this.over, this.ring, this.confetti.el, this.wipe);
+    this.root.append(h('div', 'backdrop'), this.hudView.el, this.tutorial.el, this.confetti.el, this.layer, this.over, this.ring, this.wipe);
     this.applyAccent();
     onSettings(s => {
       this.audio.setVolumes({ music: s.music, sfx: s.effects, voice: s.voices });

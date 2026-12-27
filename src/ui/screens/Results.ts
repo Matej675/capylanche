@@ -37,8 +37,8 @@ export class ResultsScreen extends Screen {
     let table: HTMLElement;
     if (trial) table = this.trialCard(s, out);
     else {
-      const rows = s.results.map(r => h('li', `res ${r.isPlayer ? 'me' : ''}`, h('b', `pl p${r.place}`, String(r.place)), head(r.capy), h('span', 'nm', capy(r.capy).name),
-        gp ? h('span', 'pts', `+${[10, 8, 6, 5, 4, 3, 2, 1][r.place - 1] ?? 0}`) : false, h('span', 'tm', formatTime(r.time))));
+      const rows = s.results.map(r => h('li', `res ${r.isPlayer ? 'me' : ''}`, h('b', `pl p${r.place}`, String(r.place)), head(r.capy, '', r.isPlayer ? r.outfit : undefined), h('span', 'nm', capy(r.capy).name),
+        gp ? h('span', 'pts', `+${[10, 8, 6, 5, 4, 3, 2, 1][r.place - 1] ?? 0}`) : h('span', '', ''), h('span', 'gap', r.place > 1 ? `+${(r.time - s.results[0].time).toFixed(2)}` : ''), h('span', 'tm', formatTime(r.time))));
       table = panel('table', snow(), h('ol', '', ...rows));
       rows.forEach((r, i) => r.style.setProperty('--i', String(i + 2)));
     }
