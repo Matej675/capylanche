@@ -11,7 +11,7 @@ const list = [
   ...CAPYS.map(id => ({ file: `capys/${id}`, kind: 'capy', id, w: 256, h: 256 })), ...CAPYS.map(id => ({ file: `heads/${id}`, kind: 'head', id, w: 96, h: 96 })),
   ...HATS.map(id => ({ file: `wear/${id}`, kind: 'hat', id, w: 192, h: 192 })), ...SCARVES.map(id => ({ file: `wear/scarf_${id}`, kind: 'scarf', id, w: 192, h: 192 })), { file: 'wear/none', kind: 'none', id: 'none', w: 192, h: 192 },
   // the player's own face in every hat and colour (mine/<capy>_<hat>_<colour>)
-  ...CAPYS.flatMap(id => [...HATS, 'none'].flatMap(hat => (hat === 'none' || hat === 'yuzu' ? ['cherry'] : COLORS).map(color => ({ file: `mine/${id}_${hat}_${color}`, kind: 'head', id, hat, color, w: 96, h: 96 })))),
+  ...CAPYS.flatMap(id => [...HATS, 'none'].flatMap(hat => (hat === 'none' || hat === 'yuzu' ? ['cherry'] : COLORS).map(color => ({ file: `mine/${id}_${hat}_${color}`, kind: 'head', id, hat, color, w: 160, h: 160 })))),
 ];
 (async () => {
   const [, , a = '', file, json] = process.argv;

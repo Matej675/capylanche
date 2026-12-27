@@ -213,8 +213,8 @@ export const AVALANCHE = {
   speedMax: 33,            // when far behind the pack
   startBehind: 56,         // metres behind the player when it breaks loose
   catchUp: 0.12,           // extra speed per metre when further than wanted behind the last racer
-  wantGap: 40,
-  sight: 26,               // it follows the last racer, but never falls further behind the player than wantGap + sight
+  wantGap: 36,
+  sight: 20,               // it follows the last racer, but never falls further behind the player than wantGap + sight
   lookBack: 1.55,          // seconds the camera looks back when it breaks loose (the sled steers itself meanwhile)
   pushSpeed: 24,           // speed of a sled swallowed by the snow (you are carried along, never stopped)
 };

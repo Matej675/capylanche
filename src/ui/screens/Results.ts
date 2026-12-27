@@ -47,7 +47,7 @@ export class ResultsScreen extends Screen {
     const side = h('div', 'side');
     if (gp) side.append(this.standings());
     else if (!trial) {
-      side.append(panel('mine', snow(), portrait(me, 'large'), h('div', 'mytext', h('div', 'myplace', h('b', '', String(s.playerPlace)), h('sup', '', ordinal(s.playerPlace))), h('div', 'mytime', formatTime(s.playerTime)),
+      side.append(panel('mine', snow(), head(me, 'portrait large', c.player.outfit), h('div', 'mytext', h('div', 'myplace', h('b', '', String(s.playerPlace)), h('sup', '', ordinal(s.playerPlace))), h('div', 'mytime', formatTime(s.playerTime)),
         out.newRecord ? h('div', 'record', icon('star'), 'New record') : h('div', 'mybest', `Best ${formatTime(out.previous?.time ?? s.playerTime)}`))));
     }
     for (const u of out.unlocked) {
@@ -82,7 +82,7 @@ export class ResultsScreen extends Screen {
 
   private trialCard(s: RaceSummary, out: RaceOutcome): HTMLElement {
     const d = out.previous ? s.playerTime - out.previous.time : NaN;
-    return panel('trialcard', snow(), portrait(s.config.player.capy, 'large'), h('div', '', h('small', '', 'Your time'), h('div', 'huge', formatTime(s.playerTime)),
+    return panel('trialcard', snow(), head(s.config.player.capy, 'portrait large', s.config.player.outfit), h('div', '', h('small', '', 'Your time'), h('div', 'huge', formatTime(s.playerTime)),
       out.newRecord ? h('div', 'record', icon('star'), out.previous ? `New record, ${formatTime(-d)} faster` : 'First record') : h('div', 'mybest', `Best ${formatTime(out.previous?.time ?? 0)}, ${formatTime(d)} behind`)));
   }
 

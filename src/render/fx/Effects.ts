@@ -422,10 +422,10 @@ export class Effects {
 
   /** Powder blown past the camera on both sides while the avalanche is close. fx fz = driving direction, v = speed of the sled. */
   avalancheAir(fx: number, fz: number, v: number, slope: number, amount: number, dt: number): void {
-    if (dt <= 0 || amount <= 0.02) return; const P = this.particles, c = this.cam, n = this.count(70 * amount, dt); P.plane(0, 0, -1e6);
+    if (dt <= 0 || amount <= 0.02) return; const P = this.particles, c = this.cam, n = this.count(120 * amount, dt); P.plane(0, 0, -1e6);
     for (let i = 0; i < n; i++) {
-      const side = rnd() < 0.5 ? -1 : 1, off = side * rr(9.5, 19), back = rr(-4, 14), q = v * rr(1.25, 1.7), y = rr(-2.2, 1.6);
-      P.tint(1, 1, 1, 0.45 + 0.4 * amount, rr(1.6, 3.2) * this.big); P.spawn(rnd() < 0.7 ? PRE.plume : PRE.powder, c.x - fz * off + fx * back, c.y + y + slope * back, c.z + fx * off + fz * back, fx * q, slope * q + rr(0.2, 2.5), fz * q);
+      const side = rnd() < 0.5 ? -1 : 1, off = side * rr(6.8, 14), back = rr(1, 24), q = v * rr(1.25, 1.7), y = rr(-2.2, 1.6);
+      P.tint(1, 1, 1, 0.6 + 0.4 * amount, rr(1.8, 3.4) * this.big); P.spawn(rnd() < 0.7 ? PRE.plume : PRE.powder, c.x - fz * off + fx * back, c.y + y + slope * back, c.z + fx * off + fz * back, fx * q, slope * q + rr(0.2, 2.5), fz * q);
     }
     P.tint();
   }
