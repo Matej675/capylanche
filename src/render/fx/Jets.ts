@@ -16,6 +16,8 @@ void main() {
   vec3 p = o + r * position.x * j0.w + up * (position.y * 1.12 - 0.12) * l;
   vUv = vec2(position.x, position.y); vC = j2; vS = j1.w; vSee = s;
   vec4 mvPosition = vec4(p, 1.0); gl_Position = projectionMatrix * mvPosition;
+  // depth of a point a little nearer: otherwise the snow cuts the flame off in a straight line
+  { vec4 q = projectionMatrix * vec4(p * (1.0 - min(0.6, 2.6 / max(length(p), 0.1)) * smoothstep(0.0, 0.8, position.y)), 1.0); gl_Position.z = q.z / q.w * gl_Position.w; }
   #include <fog_vertex>
 }`;
 const FRAG = /* glsl */`
