@@ -21,8 +21,13 @@ The account's 5-hour limit was hit at about 02:35 UTC with seven workers running
 | Loop | Handling | Track | Snow+ice | Capybaras | Effects | Menus | Controller | Sound | Overall | Three worst problems |
 |---|---|---|---|---|---|---|---|---|---|---|
 | 1 (08:00) | 7 | 6 | 7 | 6 | 5* | 8 | 7 | 8 (unheard) | 6 | avalanche never seen; race and village feel deserted; capybara is a limbless egg from behind |
+| 2 (08:20) | 7.5 | 7 | 8 | 7 | 6.5 | 8 | 8 | 8 (unheard) | 7 | avalanche clouds cut off in straight lines and too small; bobble hat turns into a bald pink skull from behind; road wide, white and empty |
 
 *Loop 1: five effect pictures were taken with a stuck camera (fault of the picture tool), so effects were scored provisionally.
 
 ## Known problems
 - none noted
+
+## What each loop changed
+- **Loop 1:** camera looks back at the avalanche, more powder, rivals stay closer, filled stands, lanterns, spectators and bathers, capybara backs with shoulders and arms, snow sprays repainted, exact hats on all portraits.
+- **Loop 2:** every cloud fades into the ground, the avalanche is one towering front that the camera frames, knitted hats keep their colour and pattern, road 10 to 15% narrower with trees, rocks, flag strings and village fences close by, a lodge closes the view after the finish, new podium view, side view of the yeti's blow, soft contact shadows, phone symbols deeper in colour.

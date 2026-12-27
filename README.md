@@ -1,1 +1,59 @@
-# capylanche
+# Capylanche
+
+A 3D arcade race for the tablet: capybaras on sleds, from the summit of Thunder Peak down to the village. **The tablet is the screen, the phone is the controller.** Scan the code on the tablet with the phone and race.
+
+**Just want to play it? Read [FINISH.md](FINISH.md).** It explains every tap and needs no computer.
+
+## What is in it
+- One long downhill track with seven sections, six side routes, an avalanche, falling snow slabs, breaking ice and weather that turns
+- Eight capybaras, six sleds, seven hat and four scarf choices, eight colours
+- Eight items, from a cup of mate to a real rocket launcher
+- Seven rivals with their own driving styles, three difficulties
+- Quick race, time trial against your own best run, a short playable lesson
+- Music and sound that follow the race
+
+## Controls (on the phone, held sideways)
+| Control | In a race | In the menus |
+|---|---|---|
+| Joystick, left thumb | Steer | Move the selection |
+| Big button | Hold with the stick to a side: drift. Let go: boost. In the air: trick | Confirm |
+| Button above it | Use the item. Swipe down: use it backwards | Back |
+| Small button | Brake | |
+| Top corner | Pause | |
+
+## For developers
+Node 22 or newer.
+
+```
+npm ci
+npm run dev          # http://127.0.0.1:5173
+npm run build        # type check + production build into dist/
+```
+
+The build is fully static and uses relative paths, so it runs under any subpath. Two pages: `index.html` (tablet) and `controller.html` (phone).
+
+| Folder | Content |
+|---|---|
+| `src/tuning.ts` | Every gameplay number, with comments |
+| `src/sim` | The race itself: sleds, track, rivals, items, mountain events. No graphics |
+| `src/game` | Connects a race to picture, sound and camera |
+| `src/render` | World, capybaras, sleds, effects |
+| `src/ui`, `src/stage` | Menus, HUD and the 3D scenes behind them |
+| `src/net`, `src/controller` | Pairing, and the phone page |
+| `src/audio` | Sound engine and list of sounds |
+| `tools` | Blender and sound scripts, race simulations, screenshot tools |
+| `tests` | Automated browser checks |
+
+`docs/ARCHITECTURE.md` goes deeper. Adding `?debug=1` to the address opens a hidden panel with a frame-time graph, autopilot, any item, teleport to a section and a fixed random seed.
+
+### Checks
+```
+npx tsx tools/simulate.ts 60 peak normal     # fast races without graphics
+npx tsx tools/routes.ts peak hard            # what each side route gains
+npx tsx tools/open.ts                        # a way down is always open
+NODE_PATH=$(npm root -g) node tests/pairing.cjs     # also: controller, cosmetics, e2e, soak
+```
+The browser checks need Playwright. `pairing`, `controller` and `e2e` start their own server on the built game; `cosmetics`, `soak` and the picture tools need `npm run dev` running.
+
+## Notes
+[PROGRESS.md](PROGRESS.md) has the measurements and critique scores, [DECISIONS.md](DECISIONS.md) the choices and why, [CREDITS.md](CREDITS.md) every outside asset with its licence.

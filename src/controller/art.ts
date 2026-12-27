@@ -25,6 +25,13 @@ export function load(path: string): Promise<HTMLImageElement | null> {
 
 const scratch = document.createElement('canvas');
 
+/** The inlay sits on pale ice, so light scarf colours are deepened until the symbol stands out. */
+function deep(hex: string): string {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim()); if (!m) return hex;
+  const n = parseInt(m[1], 16), c = [n >> 16 & 255, n >> 8 & 255, n & 255], lum = (c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11) / 255, k = Math.min(0.86, 0.4 / Math.max(lum, 0.01));
+  return `rgb(${c.map(v => Math.round(v * k)).join(',')})`;
+}
+
 /** Draws `controller/<name>.webp`; if it has a tint sheet, colours the inlay. */
 export async function paint(canvas: HTMLCanvasElement, name: string, cssSize: number, accent: string, tinted: boolean): Promise<void> {
   const job = `${name}|${Math.round(cssSize)}|${accent}`;
@@ -46,7 +53,7 @@ export async function paint(canvas: HTMLCanvasElement, name: string, cssSize: nu
   s.imageSmoothingQuality = 'high';
   s.drawImage(sheet, 0, 0, half, half, 0, 0, px, px);
   s.globalCompositeOperation = 'multiply';
-  s.fillStyle = accent;
+  s.fillStyle = deep(accent);
   s.fillRect(0, 0, px, px);
   // Multiply also fills the transparent area: cut it back to the inlay.
   s.globalCompositeOperation = 'destination-in';

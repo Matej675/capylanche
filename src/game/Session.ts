@@ -16,6 +16,7 @@ import type { Assets } from './assets';
 import type { HudState, RaceConfig, RaceSummary, UiApi } from './types';
 import { RacerView } from './Racer';
 import { springAt } from '../render/world/dressing';
+import { Contact } from './Contact';
 import { Crowd } from './Crowd';
 import { ChaseCamera } from './ChaseCamera';
 import { Projectiles } from './Projectiles';
@@ -73,7 +74,7 @@ export class Session {
     }
     this.fx = new Effects(d.assets.fx, scene, { quality: d.level, groundHeight: (x, z, y) => this.ground(x, z, y) });
     const th = w.theme; this.fx.setLight(w.sun.dir, _c.set(th.sunColor).multiplyScalar(th.sunPower * 0.3), new THREE.Color(0.42, 0.55, 0.78));
-    this.items = new Projectiles(this.race, scene, this.fx, d.audio); this.yeti = new YetiView(d.level); scene.add(this.yeti.root); this.yeti.root.visible = false;
+    this.contact = new Contact(scene, this.race.sleds.length); this.items = new Projectiles(this.race, scene, this.fx, d.audio); this.yeti = new YetiView(d.level); scene.add(this.yeti.root); this.yeti.root.visible = false;
     this.camera.shakeOn = d.shake; this.look = { ...th.look };
     this.hud = { visible: false, place: me.place, total: this.race.sleds.length, item: null, roulette: 0, itemArmed: false, time: 0, kmh: 0, boosting: false, driftLevel: 0, driftCharge: 0, racers: this.race.sleds.map(s => ({ capy: s.capyId, color: color((s.isPlayer ? cfg.player.outfit : CAPYS.find(c => c.id === s.capyId)!.outfit).color).ui, u: 0, isPlayer: s.isPlayer, place: s.place })), warn: 0, warnSide: 0, warnKind: 'rocket', countdown: -1, finalStretch: false, finalText: false, finished: false, ghostDelta: NaN, banner: '' };
     if (cfg.mode === 'trial') { this.rec = new GhostRecorder(); if (cfg.ghost) this.ghost = new GhostPlayer(cfg.ghost, d.assets, scene); }
@@ -93,6 +94,7 @@ export class Session {
   }
 
   private many: Crowd | null = null;
+  private readonly contact: Contact;
   /** Capybaras along the finish straight and in the village spring. */
   private spectators(): void {
     this.many = new Crowd(this.d.world, this.d.assets, [0.45, 0.75, 1][this.d.level]);
@@ -179,7 +181,9 @@ export class Session {
       v.update(vdt, this.time, this.alpha, race);
       if (s.rescueT > 0) this.rescueArc(v);
       this.fx.sled(s.index, v.fx, vdt);
+      this.contact.set(s.index, v.pos.x, v.pos.y, v.pos.z, v.yaw, s.grounded ? v.pos.y : this.ground(v.pos.x, v.pos.z, v.pos.y), s.nx, s.ny, s.nz, v.root.visible && cd < 120 && !s.onRail);
     }
+    this.contact.flush();
     if (this.phase !== 'intro') {
       const v = this.views[this.watch]; this.focus.copy(v.pos);
       if (this.phase === 'finish') this.finishCam(dt); else this.camera.update(this.stop > 0 ? dt * 0.25 : dt, me, v.pos, v.yaw, (x, z, y) => this.ground(x, z, y), 2.75 + 2 * (1 - this.d.world.inside));
@@ -201,6 +205,7 @@ export class Session {
     const y = this.race.items.yeti; this.camera.pull = y && y.target === this.watch && (y.phase === 'swat' || (y.phase === 'chase' && y.gap < 16)) ? 3.6 : 0;
     if (!y || y.phase === 'horn') { this.yeti.root.visible = false; this.yetiKind = ''; return; }
     const r = this.yeti.root, a = this.alpha; r.visible = true; r.position.set(lerp(y.px, y.x, a), lerp(y.py, y.y, a), lerp(y.pz, y.z, a)); r.rotation.y = y.yaw; r.scale.x = y.side > 0 ? -1 : 1;   // it swings the arm that is nearer to the sled
+    if (this.camera.aside > 0) this.camera.beast.copy(r.position);
     const step = this.yeti.update(dt, { phase: y.phase, t: y.t, speed: clamp01(this.race.sleds[y.target].speed / 30) });
     if (step) { this.fx.yetiStomp(r.position.x, r.position.y, r.position.z); this.d.audio.playAt('yetiStep', r.position.x, r.position.y, r.position.z); if (r.position.distanceTo(this.focus) < 30) this.camera.shake(0.28); }
     if (this.yetiKind !== y.phase) this.yetiKind = y.phase;
@@ -209,7 +214,7 @@ export class Session {
   private world(vdt: number, dt: number): void {
     const race = this.race, me = race.sleds[this.watch], cam = this.camera.cam, a = race.mountain.avalanche, m = race.track.main, w = this.d.world;
     if (a.active && !a.stopped && vdt > 0) {
-      const hw = m.at(m.hw, a.front) + 9; for (let i = 0; i < 13; i++) { const d = (i / 12 * 2 - 1) * hw, p = race.track.pointOn(m, a.front + 6 * (1 - (d / hw) ** 2), d, 0), f = this.front[i]; f.x = p.x; f.y = p.y; f.z = p.z; }
+      { const q = this.front[6]; this.camera.behind.set(q.x, q.y, q.z); } const hw = m.at(m.hw, a.front) + 9; for (let i = 0; i < 13; i++) { const d = (i / 12 * 2 - 1) * hw, p = race.track.pointOn(m, a.front + 6 * (1 - (d / hw) ** 2), d, 0), f = this.front[i]; f.x = p.x; f.y = p.y; f.z = p.z; }
       this.fx.avalancheFront(this.front, hw * 2, clamp01(0.35 + a.t / 1.2), vdt); const gap = me.progress - a.front, near = gap > -10 ? clamp01(1.25 - gap / 88) : 0; if (near > 0) this.camera.shake(0.18 * near + 0.05);
       if (near > 0 && this.camera.rear <= 0) { const sp = Math.max(14, me.speed); this.fx.avalancheAir(this.camera.fwd.x, this.camera.fwd.z, sp, me.vy / sp, near, vdt); }
       this.gloom += (near - this.gloom) * Math.min(1, 2 * vdt);
@@ -253,7 +258,7 @@ export class Session {
     // danger from behind
     let warn = 0, side = 0; h.warnKind = 'rocket';
     for (const r of race.items.rockets) if (r.target === me.index && r.owner !== me.index) { const dx = r.x - me.x, dz = r.z - me.z, l = Math.hypot(dx, dz), v = clamp01(1.15 - l / 75); if (v > warn) { warn = v; side = -Math.sin(wrapPi(Math.atan2(dx, dz) - this.views[me.index].yaw + Math.PI)); } }
-    const y = race.items.yeti; if (y && y.target === me.index && y.phase !== 'leave') { warn = Math.max(warn, y.phase === 'horn' ? 0.45 : clamp01(1.1 - y.gap / 34)); h.warnKind = 'yeti'; side = y.side * 0.4; }
+    const y = race.items.yeti; if (y && y.target === me.index && (y.phase === 'horn' || y.phase === 'chase')) { warn = Math.max(warn, y.phase === 'horn' ? 0.45 : clamp01(1.1 - y.gap / 34)); h.warnKind = 'yeti'; side = y.side * 0.4; }
     h.warn = warn; h.warnSide = side; for (const v of this.views) v.warned = race.items.rockets.some(r => r.target === v.s.index && (r.x - v.s.x) ** 2 + (r.z - v.s.z) ** 2 < 1600);
     if (warn > 0 && !this.paused) { this.warnBeep -= dt * (1.5 + warn * 6.5); if (this.warnBeep <= 0) { this.warnBeep = 1; this.d.audio.play('rocketWarning', { volume: 0.6 + warn * 0.4 }); } } else this.warnBeep = 0;
     if (h.roulette > 0 && !this.paused) { this.roulTick -= dt * lerp(17, 7, h.roulette); if (this.roulTick <= 0) { this.roulTick = 1; this.d.audio.play('rouletteTick', { rate: 0.95 + h.roulette * 0.25 }); } }
@@ -323,7 +328,7 @@ export class Session {
       case 'sling': { const s = S[e.id]; A.playAt('harpoonSnap', s.x, s.y, s.z); say(s, 'happy'); break; }
       case 'splash': fx.splash(e.x, e.y, e.z); A.playAt('splash', e.x, e.y, e.z); break;
       case 'yetiAppear': A.playAt('yetiRoar', e.x, e.y, e.z); if (near(e.x, e.z, 50) > 0) cam.shake(0.5); if (mine(e.target)) link.haptic([120, 60, 120]); break;
-      case 'yetiSwat': A.playAt('yetiSwat', e.x, e.y, e.z); fx.yetiStomp(e.x, e.y, e.z); if (mine(e.target)) cam.shake(e.hit ? 1 : 0.4); break;
+      case 'yetiSwat': A.playAt('yetiSwat', e.x, e.y, e.z); fx.yetiStomp(e.x, e.y, e.z); if (mine(e.target)) { cam.shake(e.hit ? 1 : 0.4); if (e.hit && this.phase === 'race') { cam.beast.set(e.x, e.y, e.z); cam.aside = 0.95; } } break;
       case 'event': this.event(e); break;
       case 'iceCrack': fx.iceCrack(e.x, e.y, e.z, e.level); A.playAt(e.level > 2 ? 'iceCrackBig' : 'iceCrackSmall', e.x, e.y, e.z); if (near(e.x, e.z, 25) > 0) { cam.shake(0.2); link.haptic(30); } break;
       case 'section': { const n = SECTION_NAMES[e.section]; if (n && race.time > 1) this.say(n); break; }
@@ -414,7 +419,7 @@ export class Session {
   teleport(s: number): void { const me = this.race.player!; if (this.race.time < 0) this.race.time = 0; for (const q of this.race.sleds) if (q !== me && q.progress < s - 90) q.place0(Math.max(20, s - 30 - q.index * 7), (q.index % 3 - 1) * 3); me.place0(s, 0); me.speed = 26; me.vx = Math.sin(me.yaw) * 26; me.vz = Math.cos(me.yaw) * 26; this.camera.snap(); }
 
   dispose(): void {
-    for (const v of this.views) v.dispose(); for (const c of this.crowd) { c.v.dispose(); c.o.removeFromParent(); } this.many?.dispose(); this.podium?.dispose(); this.ghost?.dispose(); this.items.dispose(); this.yeti.dispose(); this.fx.dispose();
+    for (const v of this.views) v.dispose(); for (const c of this.crowd) { c.v.dispose(); c.o.removeFromParent(); } this.many?.dispose(); this.contact.dispose(); this.podium?.dispose(); this.ghost?.dispose(); this.items.dispose(); this.yeti.dispose(); this.fx.dispose();
     for (const s of this.sounds) s.dispose(); for (const l of this.loops.values()) l.stop(0.1); this.loops.clear(); this.mark.map?.dispose(); this.mark.dispose(); this.d.world.reset();
   }
 }

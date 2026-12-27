@@ -394,8 +394,14 @@ export class Effects {
   geyser(x: number, y: number, z: number): void { const g = this.planeFrom(x, y, z); this.emitter(E_GEYSER, 1.45, x, g > -1e5 ? g : y, z, 0, 0, 0, 1); this.splash(x, y, z); }
   /** Shell that climbs and bursts, x y z = place of the burst. color linear 0..1 */
   firework(x: number, y: number, z: number, color: THREE.Color): void { this.particles.plane(0, 0, -1e6); this.emitter(E_SHELL, 0.7, x, y, z, 0, 0, 0, 1, color.r, color.g, color.b); }
-  confetti(x: number, y: number, z: number): void {
-    const P = this.particles; this.planeFrom(x, y, z); const n = this.many(90); for (let i = 0; i < n; i++) { const c = PARTY[(rnd() * PARTY.length) | 0], a = rnd() * 6.28, v = rnd() ** 0.5 * 7; P.tint(c[0], c[1], c[2], 1, rr(0.8, 1.3)); P.spawn(PRE.confetti, x, y + 0.3, z, Math.cos(a) * v, rr(8, 17), Math.sin(a) * v); } P.tint();
+  /** Paper from a cannon beside the picture. dx dz = direction on the ground; it starts already spread along the shot. */
+  confetti(x: number, y: number, z: number, dx = 0, dz = 0): void {
+    const P = this.particles; this.planeFrom(x, y, z); const n = this.many(90);
+    for (let i = 0; i < n; i++) {
+      const c = PARTY[(rnd() * PARTY.length) | 0], a = rnd() * 6.28, v = rnd() ** 0.5 * 3.2, f = rr(1, 9.5), up = rr(8, 16), t = rnd() * 0.45, vx = dx * f + Math.cos(a) * v, vz = dz * f + Math.sin(a) * v;
+      P.tint(c[0], c[1], c[2], 1, rr(0.8, 1.3)); P.spawn(PRE.confetti, x + vx * t, y + 0.3 + up * t * 0.8, z + vz * t, vx, up * (1 - t), vz);
+    }
+    P.tint();
   }
   /** Soft rising steam. amount 0..1, radius of the water surface */
   steam(x: number, y: number, z: number, radius: number, amount: number, dt: number): void {
@@ -409,10 +415,13 @@ export class Effects {
     const N = points.length; if (!N || dt <= 0 || strength <= 0.01) return; const P = this.particles, a = this.av; let cx = 0, cy = 0, cz = 0; for (const p of points) { cx += p.x; cy += p.y; cz += p.z; } cx /= N; cy /= N; cz /= N;
     let vx = 0, vy = 0, vz = 0; if (this.now - a[3] < 0.25 && this.now > a[3]) { const t = 1 / (this.now - a[3]); vx = (cx - a[0]) * t; vy = (cy - a[1]) * t; vz = (cz - a[2]) * t; } a[0] = cx; a[1] = cy; a[2] = cz; a[3] = this.now;
     const sp = Math.hypot(vx, vz); if (sp > 60 || sp < 0.5) return; const fx = vx / sp, fz = vz / sp, d = Math.hypot(cx - this.cam.x, cy - this.cam.y, cz - this.cam.z), k = strength, w = width / N, dens = Math.min(1.6, width / 26) * k;
-    const at = (): number => (rnd() * N) | 0; let n = this.count(52 * dens, dt);
-    // the wall: dense boiling puffs that move with the front and fall behind while they rise
-    for (let i = 0; i < n; i++) { const p = points[at()], u = rnd(), s = rr(0.75, 1.25) * k * this.big; P.plane(0, 0, -1e6); const h = u * u * 12 * k; P.tint(1, 1, 1, 1, s * (0.9 + 0.9 * u)); P.spawn(PRE.billow, p.x + rs(w * 0.6) - fx * u * 5, p.y + 0.8 + h, p.z + rs(w * 0.6) - fz * u * 5, vx * rr(0.92, 1.12) + rs(2), vy * 0.8 + rr(1, 5.5) * (1 - u * 0.4), vz * rr(0.92, 1.12) + rs(2)); }
-    n = this.count(15 * dens, dt); for (let i = 0; i < n; i++) { const p = points[at()]; P.tint(1, 1, 1, 1, rr(1.1, 1.9) * k * this.big); P.spawn(PRE.cloud, p.x - fx * rr(4, 12), p.y + rr(5, 15) * k, p.z - fz * rr(4, 12), vx * 0.75, vy * 0.6 + rr(1.5, 5), vz * 0.75); }
+    const at = (): number => (rnd() * N) | 0; let n = this.count(66 * dens, dt);
+    // every puff knows the slope it rolls over, so it sinks into the snow softly instead of being cut off by it
+    const pa = vy / Math.max(sp, 1) * fx, pb = vy / Math.max(sp, 1) * fz, lie = (p: { x: number; y: number; z: number }): void => P.plane(pa, pb, p.y - pa * p.x - pb * p.z - 0.3);
+    // the wall: dense boiling puffs that move with the front and fall behind while they rise. The foot is darker and dirtier
+    for (let i = 0; i < n; i++) { const p = points[at()], u = rnd(), s = rr(0.8, 1.35) * k * this.big, q = mixN(0.70, 1, clamp01(u * 1.7)); lie(p); const h = u * u * 17 * k; P.tint(q, q * 1.015, q * 1.05, 1, s * (0.95 + 1.15 * u)); P.spawn(PRE.billow, p.x + rs(w * 0.95) - fx * u * 7, p.y + 1.2 + h, p.z + rs(w * 0.95) - fz * u * 7, vx * rr(0.92, 1.12) + rs(2), vy * 0.8 + rr(1, 6.5) * (1 - u * 0.4), vz * rr(0.92, 1.12) + rs(2)); }
+    // one soft cloud of powder in front of and above the lumps ties them together
+    n = this.count(34 * dens, dt); for (let i = 0; i < n; i++) { const p = points[at()], up = rnd(); lie(p); P.tint(1, 1, 1, 1.25, rr(1.2, 2.2) * k * this.big); const b = up < 0.45 ? rr(-3, 2) : rr(3, 13); P.spawn(PRE.cloud, p.x - fx * b + rs(w), p.y + (up < 0.45 ? rr(2, 7) : rr(8, 24)) * k, p.z - fz * b + rs(w), vx * (up < 0.45 ? 0.98 : 0.8), vy * 0.7 + rr(1.5, 5), vz * (up < 0.45 ? 0.98 : 0.8)); }
     // fast powder tongues along the ground in front
     const near = clamp01(1.6 - d / 110); n = this.count(58 * dens * near, dt); for (let i = 0; i < n; i++) { const p = points[at()]; P.tint(1, 1, 1, 1, 1.25 * this.big); P.planeAt(p.x, p.y, p.z, 0, 1, 0); P.pa = vy / Math.max(sp, 1) * fx; P.pb = vy / Math.max(sp, 1) * fz; P.pc = p.y - P.pa * p.x - P.pb * p.z; P.spawn(PRE.burst, p.x + rs(w * 0.6) + fx * 1.5, p.y + 0.3, p.z + rs(w * 0.6) + fz * 1.5, vx * rr(1.05, 1.4), vy * 1.1 + rr(0.3, 3), vz * rr(1.05, 1.4)); }
     n = this.count(34 * dens * near, dt); for (let i = 0; i < n; i++) { const p = points[at()]; P.tint(1, 1, 1, 1, 2.0); P.spawn(PRE.grains, p.x + rs(w * 0.6), p.y + 0.5 + rnd() * 2, p.z + rs(w * 0.6), vx * rr(1.05, 1.45), vy + rr(2, 8), vz * rr(1.05, 1.45)); }
@@ -422,10 +431,11 @@ export class Effects {
 
   /** Powder blown past the camera on both sides while the avalanche is close. fx fz = driving direction, v = speed of the sled. */
   avalancheAir(fx: number, fz: number, v: number, slope: number, amount: number, dt: number): void {
-    if (dt <= 0 || amount <= 0.02) return; const P = this.particles, c = this.cam, n = this.count(120 * amount, dt); P.plane(0, 0, -1e6);
+    if (dt <= 0 || amount <= 0.02) return; const P = this.particles, c = this.cam, n = this.count(105 * amount, dt);
     for (let i = 0; i < n; i++) {
-      const side = rnd() < 0.5 ? -1 : 1, off = side * rr(6.8, 14), back = rr(1, 24), q = v * rr(1.25, 1.7), y = rr(-2.2, 1.6);
-      P.tint(1, 1, 1, 0.6 + 0.4 * amount, rr(1.8, 3.4) * this.big); P.spawn(rnd() < 0.7 ? PRE.plume : PRE.powder, c.x - fz * off + fx * back, c.y + y + slope * back, c.z + fx * off + fz * back, fx * q, slope * q + rr(0.2, 2.5), fz * q);
+      const side = rnd() < 0.5 ? -1 : 1, off = side * rr(6.2, 15), back = rr(1, 24), q = v * rr(1.25, 1.7), x = c.x - fz * off + fx * back, z = c.z + fx * off + fz * back, g = this.planeFrom(x, c.y, z); if (g < -1e5) continue;
+      // the ground plane follows the slope of the run, the puff travels along it
+      const f = fx * P.pa + fz * P.pb, e = (f + slope) * 0.5; P.plane(e * fx, e * fz, g - e * (fx * x + fz * z)); P.tint(1, 1, 1, 0.55 + 0.35 * amount, rr(1.7, 3.2) * this.big); P.spawn(rnd() < 0.6 ? PRE.haze : PRE.airPuff, x, g + rr(0.6, 2.8), z, fx * q, e * q + rr(0.4, 2.2), fz * q);
     }
     P.tint();
   }

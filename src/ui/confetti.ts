@@ -14,7 +14,7 @@ export class Confetti {
     const w = innerWidth, H = innerHeight, u = Math.min(w / 1400, H / 876);
     if (this.el.width !== w || this.el.height !== H) { this.el.width = w; this.el.height = H; }
     for (let i = 0; i < n; i++) {
-      const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.6, v = (380 + Math.random() * 620) * u * power;
+      const out = x < 0 ? 0.62 : x > 1 ? -0.62 : 0, a = -Math.PI / 2 + out + (Math.random() - 0.5) * (out ? 1.1 : 2.6), v = (out ? 1.35 : 1) * (380 + Math.random() * 620) * u * power;
       this.bits.push({ x: x * w, y: y * H, vx: Math.cos(a) * v, vy: Math.sin(a) * v, w: (9 + Math.random() * 11) * u, h: (6 + Math.random() * 8) * u, a: Math.random() * 6, va: (Math.random() - 0.5) * 9, f: Math.random() * 6, vf: 5 + Math.random() * 8, c: colors[i % colors.length], life: 2.6 + Math.random() * 1.4 });
     }
     if (!this.running) { this.running = true; this.last = performance.now(); requestAnimationFrame(this.step); }

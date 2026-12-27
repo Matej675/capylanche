@@ -20,10 +20,10 @@ export class Podium {
     const stands = (props.extra('podium').stands as number[][] | undefined) ?? [[0, 1.05, 0], [-1.75, 0.75, 0], [1.75, 0.5, 0]];
     sum.results.forEach((r, i) => {
       const o = new THREE.Group(), top = i < 3, v = new CapybaraView(assets.capys, r.capy, r.outfit, { lod: top ? 0 : 1, shells: top ? [4, 8, 11][level] : 0 }), pose = defaultPose(); pose.mode = 'stand'; o.add(v.root); this.root.add(o);
-      if (top) o.position.set(stands[i][0], stands[i][1], stands[i][2]);
-      else { const k = i - 3, side = k % 2 ? 1 : -1, row = Math.floor(k / 2); o.position.set(side * (3.4 + row * 1.15), 0, -0.2 - row * 0.75); o.rotation.y = -side * (0.5 + row * 0.12); }
+      if (top) { o.position.set(stands[i][0], stands[i][1], stands[i][2]); if (i === 0) o.scale.setScalar(1.1); }
+      else { const k = i - 3, side = k % 2 ? 1 : -1, row = Math.floor(k / 2); o.position.set(side * (3.5 + row * 1.2), 0, -0.9 - row * 0.8); o.rotation.y = -side * (0.5 + row * 0.12); }
       this.people.push({ v, p: pose, place: i + 1, t: i * 0.31, o, y: o.position.y });
-      if (top) { const sl = new SledView(assets.sleds, r.sled, { lod: 1 }); sl.root.position.set([0, -2.6, 2.6][i], 0, [2.15, 1.7, 1.7][i]); sl.root.rotation.y = [0.5, 0.9, -0.9][i]; if (i > 0) { this.root.add(sl.root); this.sleds.push(sl); } void SLEDS; }
+      if (top) { const sl = new SledView(assets.sleds, r.sled, { lod: 1 }); sl.root.position.set([0, -4.9, 4.9][i], 0, [2.15, 1.35, 1.35][i]); sl.root.rotation.y = [0.5, 0.75, -0.75][i]; if (i > 0) { this.root.add(sl.root); this.sleds.push(sl); } void SLEDS; }
     });
     this.root.updateMatrixWorld(true); this.focus.copy(this.root.position);
   }
@@ -34,9 +34,9 @@ export class Podium {
       q.p.celebrate = q.place <= 3 ? 1 : 0.35 + 0.35 * Math.sin(q.t * 1.5); q.p.wave = q.place === 2 ? 0.8 : q.place > 3 ? Math.max(0, Math.sin(q.t * 0.7)) : 0; q.p.lookYaw = q.place > 3 ? 0 : Math.sin(q.t * 0.5) * 0.3; q.p.lookPitch = q.place > 3 ? 0.2 : 0.1; q.v.update(dt, q.p);
     }
     for (const s of this.sleds) s.update(dt, { speed: 0, steer: 0, drift: 0, air: 0, bounce: 0, boosters: 0, time });
-    this.fireworks(dt); this.party -= dt; if (this.party <= 0) { this.party = 1.6; for (const a of [-3.6, 3.6]) this.fx.confetti(r.position.x + Math.cos(yaw) * a, r.position.y + 2.6, r.position.z - Math.sin(yaw) * a); }
+    this.fireworks(dt); this.party -= dt; if (this.party <= 0) { this.party = 1.6; for (const a of [-6.6, 6.6]) this.fx.confetti(r.position.x + Math.cos(yaw) * a + Math.sin(yaw) * 1.5, r.position.y + 0.8, r.position.z - Math.sin(yaw) * a + Math.cos(yaw) * 1.5, -Math.sign(a) * Math.cos(yaw), Math.sign(a) * Math.sin(yaw)); }
     // starts wide, drifts in on the winner, then circles slowly
-    const k = smooth(clamp01(T / 3)), a = yaw + 0.55 - k * 0.5 + Math.sin(T * 0.16) * 0.32, d = 12 - k * 4.2, c = this.camera.cam; c.up.set(0, 1, 0); c.position.set(r.position.x + Math.sin(a) * d, r.position.y + 2.7 - k * 0.95, r.position.z + Math.cos(a) * d); c.lookAt(r.position.x, r.position.y + 2.0, r.position.z); if (Math.abs(c.fov - 42) > 0.1) { c.fov = 42; c.updateProjectionMatrix(); }
+    const k = smooth(clamp01(T / 3)), a = yaw + 0.55 - k * 0.5 + Math.sin(T * 0.16) * 0.32, d = 12 - k * 4.0, c = this.camera.cam; c.up.set(0, 1, 0); c.position.set(r.position.x + Math.sin(a) * d, r.position.y + 2.5 - k * 0.95, r.position.z + Math.cos(a) * d); c.lookAt(r.position.x, r.position.y + 1.62, r.position.z); if (Math.abs(c.fov - 42) > 0.1) { c.fov = 42; c.updateProjectionMatrix(); }
     this.camera.fwd.set(-Math.sin(a), 0, -Math.cos(a));
   }
   dispose(): void { for (const q of this.people) q.v.dispose(); for (const s of this.sleds) s.dispose(); this.root.removeFromParent(); }

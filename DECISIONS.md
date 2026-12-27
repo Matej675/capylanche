@@ -1,8 +1,31 @@
 # DECISIONS
 
-Choices made without asking, newest at the bottom.
+Choices made without asking, because the brief says to choose what makes the game more fun and write it down.
 
-- **Blender 5.3.1 through the `bpy` Python package** (in the scratch folder, not in the repo) for all custom models. Scripts live in `tools/blender/`.
+## Scope
+- **One track, polished.** Aurora Ridge and Smoking Summit are left out. The brief prefers one brilliant track to three average ones, and the account's usage limit stopped all work for four of the ten hours. Nothing in the game mentions the missing tracks. Grand Prix needs more than one track, so it does not appear in the menu.
+- **Six side routes** instead of five: the cracked ice wall that an explosion opens is a route of its own.
+- **Unlocks are tiny**, as asked: ushanka (finish 3 races), balanced yuzu (win a race), hot tub (three different side routes, or top 3 on Normal). Everything else is open from the start.
+
+## Technology
+- **Shared simulation core.** All race logic (`src/sim`) has no Three.js or browser dependency, so the same code runs in the game and in fast races without graphics. Fixed 120 steps per second, drawn with interpolation.
+- **PeerJS for pairing**, the same approach as the owner's Mario project (ideas reused, that repo was not touched). Its free public server only introduces the two devices to each other. The game itself runs directly between tablet and phone.
+- **WebGL2, not WebGPU**, as the brief prefers reliability.
+- **Images are WebP, not GPU-compressed (KTX2).** The transcoder would add a download, a worker and a new way to fail, and texture memory stays under the budget without it (figures in `PROGRESS.md`).
+- **Dynamic resolution** draws at most a capped share of the tablet's 2800 x 1752 pixels and adjusts to the measured frame time.
+
+## Look
+- **Own models from Blender scripts** (`tools/blender/`), through the `bpy` Python package in a temporary folder. No suitable capybara with a clear licence was found, so capybaras, sleds, items, hats, scarves, yeti and village are all made for this game. `tools/fx/pack.py` still names a helper script (`sprites.py`) that was only in the temporary folder; the finished pictures it made are in `public/textures/fx`.
+- **Capybaras share one body** and are bent into eight characters by smooth functions, so every hat and scarf fits all of them.
+- **The finish crowd is one simplified, baked model drawn as copies**, with plain capsules for the shadows. That gives full stands for a handful of draw calls.
+- **Sunset over the last quarter** of the mountain, so the lantern-lit village has a mood of its own.
+
+## Play
+- **The avalanche gets a 1.5 second look back.** When it breaks loose behind the player, the camera cuts to the front of the sled and the sled steers itself. Without it nobody would ever see the avalanche.
+- **The avalanche carries you along** instead of stopping you, because no hit may make the player stand still.
+- **The yeti runs beside the sled**, not between the camera and the sled, where it filled the whole screen.
+- **Rivals stay closer to the player.** Catch-up help is at most 5.5% and works within 95 metres. Before that change the player was often alone on the mountain.
+- **"Final stretch!" appears at the village**, 345 metres before the line. The faster music already starts earlier.
+
+## Sources
 - **Kenney.nl refuses automated downloads**, so it is not used. See `BLOCKED.md`.
-- **PeerJS** for WebRTC pairing, the same approach as the owner's Mario project (ideas reused, repo untouched).
-- **Shared simulation core**: all race logic (`src/sim`) has no Three.js or DOM dependency, so the same code runs in the browser and in fast Node simulations.

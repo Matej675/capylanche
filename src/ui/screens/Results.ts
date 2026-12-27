@@ -20,7 +20,7 @@ export class PodiumScreen extends Screen {
       trial ? h('div', 'bigplace time', h('b', '', formatTime(s.playerTime))) : h('div', 'bigplace', h('b', '', String(s.playerPlace)), h('sup', '', ordinal(s.playerPlace))),
       h('div', 'ribbon', h('span', '', `${name}: ${words}`)),
       hints(['ok', 'Continue']));
-    if (s.playerPlace <= 3 || trial) setTimeout(() => { if (this.el.isConnected) { ui.confetti.burst(0.2, 0.7, COLORS, 70, 1.2); ui.confetti.burst(0.8, 0.7, COLORS, 70, 1.2); } }, 350);
+    if (s.playerPlace <= 3 || trial) setTimeout(() => { if (this.el.isConnected) { ui.confetti.burst(-0.02, 0.8, COLORS, 80, 1.3); ui.confetti.burst(1.02, 0.8, COLORS, 80, 1.3); } }, 350);
   }
   override confirm(): boolean { this.ui.sfx('uiConfirm'); this.ui.game.skip(); return true; }
 }

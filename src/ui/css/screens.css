@@ -122,11 +122,11 @@
 
 /* ---------- podium + results ---------- */
 .podium { text-align: center; }
-.bigplace { position: absolute; left: 0; right: 0; top: 4rem; font: 400 24rem/1 Capy; color: var(--pc, #fff3dc); }
+.bigplace { position: absolute; left: 0; right: 0; top: 1.6rem; font: 400 17rem/1 Capy; color: var(--pc, #fff3dc); }
 .bigplace b { font: inherit; } .bigplace sup { font-size: .4em; vertical-align: 1.05em; margin-left: .06em; }
 .bigplace.time { font-size: 13rem; top: 7rem; }
 .p1 { --pc: #ffd257; } .p2 { --pc: #d5e8f4; } .p3 { --pc: #f0a468; }
-.ribbon { position: absolute; left: 50%; bottom: 10rem; transform: translateX(-50%); padding: 2rem 5rem; font: 400 3.8rem/1.1 Capy; white-space: nowrap; }
+.ribbon { position: absolute; left: 50%; bottom: 6rem; transform: translateX(-50%); padding: 2rem 5rem; font: 400 3.8rem/1.1 Capy; white-space: nowrap; }
 .podium .ribbon { margin: 0; }
 .screen.in > .ribbon { animation-name: riseC; } @keyframes riseC { from { opacity: 0; transform: translate(-50%, 3rem); } }
 .results::before, .pause::before, .reconnect::before, .settings::before, .offer::before { content: ''; position: absolute; inset: -5%; background: radial-gradient(ellipse at 50% 45%, rgba(14, 26, 48, .35), rgba(10, 18, 36, .74)); animation: none; }

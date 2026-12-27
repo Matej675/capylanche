@@ -22,6 +22,7 @@ for (const side of def.sides) {
   for (const mate of side.id === 'bridge' ? [true, false] : [false]) {
     let g = 0, n = 0, fell = 0, took = 0; const list: string[] = [];
     for (let i = 0; i < N; i++) { const a = run(null, i, p0, p1, mate, false), b = run(side.id, i, p0, p1, mate, !!side.closed); if (b.took) { took++; g += a.t - b.t; n++; fell += b.fell; list.push((a.t - b.t).toFixed(1) + (b.fell ? '*' : '')); } }
-    console.log(`${track}/${side.id}${mate ? '+mate' : ''}: gain ${(g / Math.max(1, n)).toFixed(2)}s  taken ${took}/${N}  falls ${fell}  [${list.join(' ')}]`);
+    const mid = list.map(q => parseFloat(q)).sort((x, y) => x - y)[Math.floor(list.length / 2)] ?? 0;
+    console.log(`${track}/${side.id}${mate ? '+mate' : ''}: gain ${(g / Math.max(1, n)).toFixed(2)}s  middle ${mid.toFixed(1)}s  taken ${took}/${N}  falls ${fell}  [${list.join(' ')}]`);
   }
 }

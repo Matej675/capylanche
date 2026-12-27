@@ -47,7 +47,11 @@ const FRAG_COLOR = /* glsl */`
     vec2 cell = vec2(st.x, st.y + .22 - max(abs(fract(st.x) - .5) - .125, 0.) * 4.6 + .5);
     float p = 0.; if (pat > .5) { if (pat > 1.5 && pat < 2.5) cell.y += 16.; else if (pat > 5.5) cell.y = -cell.y; else if (pat < 1.5) cell.y = min(cell.y, 31.); if (pat > 2.5 && pat < 3.5) p = 1.; else p = chart(pat, cell); }
     // far away the chart melts into its average instead of flickering
-    float px = max(length(dFdx(st)), length(dFdy(st))); p = mix(p, pat < 1.5 ? .16 : pat < 2.5 ? .30 : pat < 3.5 ? 1. : .38, smoothstep(.40, .95, px) * step(.5, pat) * step(pat, 2.5));
+    float px = max(length(dFdx(st)), length(dFdy(st))); 
+    if (pat > .5 && pat < 2.5) {
+      // first into plain bands, much further away into the main colour with one bright band
+      float y0 = pat < 1.5 ? st.y - 5.5 : st.y - 16.; float band = pat < 1.5 ? .85 * exp(-y0 * y0 / 5.) : .8 * exp(-y0 * y0 / 14.); p = mix(p, band, smoothstep(.55, 1.6, px));
+    }
     c = mix(uMain, uLight, p); float near = 1. - smoothstep(.35, 1.1, px);
     c *= mix(.86, (.46 + .62 * k.b) * (.80 + .40 * k.g), near); clAO *= mix(.92, .35 + .65 * k.b, near); clN.xy *= mix(.15, 1., near);
     if (id > .5) { float r = cos(st.x * 1.5707963); clN.x += sin(st.x * 1.5707963) * .75; clAO *= .55 + .45 * smoothstep(-1., .4, r); c *= .62 + .38 * smoothstep(-1., .3, r); }
@@ -85,7 +89,8 @@ const FRAG_NORMAL = /* glsl */`
   }
   #endif
   vec3 wn = inverseTransformDirection(normal, viewMatrix); float fr = uSnow * smoothstep(.35, 1., wn.y * .8 + texture2D(tDetail, vUvF * .6).r * .45) * (1. - .6 * clMetal);
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.82, .88, .95), clamp(fr, 0., .9));
+  // snow sticks in small clumps, it must not tint the wool
+  fr = smoothstep(.42, .62, fr) * smoothstep(.40, .62, texture2D(tDetail, vUvF * 1.7).r); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.82, .88, .95), clamp(fr, 0., .9));
 }
 `;
 
@@ -93,7 +98,7 @@ const FRAG_LIGHT = /* glsl */`
 {
   float nv = saturate(dot(geometryNormal, geometryViewDir)); reflectedLight.indirectDiffuse *= clAO; reflectedLight.directDiffuse *= mix(1., clAO, .5); reflectedLight.indirectSpecular *= mix(clAO, 1., clMetal);
   // halo of loose wool fibres
-  reflectedLight.directDiffuse += (reflectedLight.directDiffuse + reflectedLight.indirectDiffuse) * pow(1. - nv, 2.6) * .42 * clFuzz;
+  reflectedLight.directDiffuse += (reflectedLight.directDiffuse + reflectedLight.indirectDiffuse) * pow(1. - nv, 2.6) * .30 * clFuzz;
 }
 `;
 

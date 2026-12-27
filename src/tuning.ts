@@ -35,9 +35,9 @@ export const DRIFT = {
   stickNeeded: 0.3,        // how far the stick must be pushed to choose a direction
   hopSpeed: 3.1,           // small hop when DRIFT is pressed
   graceTime: 0.24,         // after the hop, time left to choose a direction
-  rateOut: 0.36,           // turn rate when steering out of the drift (wide)
-  rateMid: 0.94,           // turn rate with the stick in the middle
-  rateIn: 1.46,            // turn rate when steering into the drift (tight)
+  rateOut: 0.42,           // turn rate when steering out of the drift (wide)
+  rateMid: 1.05,           // turn rate with the stick in the middle
+  rateIn: 1.52,            // turn rate when steering into the drift (tight)
   response: 9.5,           // 1/s, how quickly the drift radius follows the stick
   slip: 0.52,              // how far the tail hangs out
   slipIn: 0.2,             // extra tail when steering in

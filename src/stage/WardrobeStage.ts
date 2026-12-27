@@ -23,7 +23,7 @@ export async function createWardrobeStage(onProgress: (p: number) => void): Prom
   // ---- turntable: a drum of packed snow in a timber ring
   const table = new THREE.Group(); d.scene.add(table); const prof = [[0, 0], [1.72, 0], [1.86, -0.03], [1.93, -0.1], [1.95, -0.2], [1.95, -0.7]].map(([x, y]) => new THREE.Vector2(x, y)).reverse();
   const snow = new THREE.Mesh(new THREE.LatheGeometry(prof, 72), new THREE.MeshStandardMaterial({ color: 0xe9f1fa, roughness: 0.82 })); snow.position.y = TOP; snow.receiveShadow = snow.castShadow = true; table.add(snow);
-  const wood = new THREE.MeshStandardMaterial({ color: 0x7a4b28, roughness: 0.75 }), ring = new THREE.Group(); for (let i = 0; i < 26; i++) { const a = i / 26 * Math.PI * 2, m = new THREE.Mesh(LOG, wood); m.position.set(Math.sin(a) * 2.04, TOP - 0.24 + (i % 3) * 0.012, Math.cos(a) * 2.04); m.rotation.y = a; m.castShadow = m.receiveShadow = true; ring.add(m); } table.add(ring);
+  const wood = new THREE.MeshStandardMaterial({ map: grain(), roughness: 0.85 }), cap = new THREE.MeshStandardMaterial({ color: 0xeaf2fb, roughness: 0.85 }), ring = new THREE.Group(); for (let i = 0; i < 26; i++) { const a = i / 26 * Math.PI * 2, m = new THREE.Mesh(LOG, wood); m.position.set(Math.sin(a) * 2.04, TOP - 0.24 + (i % 3) * 0.012, Math.cos(a) * 2.04); m.rotation.y = a; m.castShadow = m.receiveShadow = true; const c = new THREE.Mesh(LOG, cap); c.scale.set(0.9 - (i * 0.37 % 0.3), 0.42, 0.82); c.position.set((i * 0.61 % 0.1) - 0.05, 0.078, 0); c.receiveShadow = true; m.add(c); ring.add(m); } table.add(ring);
   const start = save().choice, shells = 11, capy = new CapybaraView(d.assets.capys, start.capy, start.outfit, { lod: 0, shells }), sled = new SledView(d.assets.sleds, start.sled, { lod: 0 }), pose = defaultPose(), holder = new THREE.Group(); table.add(holder); holder.add(sled.root);
   const fill = new THREE.DirectionalLight(0x9fc4ff, 0.7); fill.position.set(-4, 3, 6); d.scene.add(fill);
   d.focus.set(0, 0.8, 0); d.snowing(0.16); onProgress(1);
@@ -54,4 +54,11 @@ export async function createWardrobeStage(onProgress: (p: number) => void): Prom
     dispose() { capy.dispose(); sled.dispose(); wood.dispose(); snow.geometry.dispose(); (snow.material as THREE.Material).dispose(); d.dispose(); },
   };
 }
-const LOG = new THREE.CapsuleGeometry(0.11, 0.42, 4, 10); LOG.rotateZ(Math.PI / 2);
+const LOG = new THREE.CapsuleGeometry(0.11, 0.42, 5, 16); LOG.rotateZ(Math.PI / 2);
+/** Dark bark with long cracks. */
+function grain(): THREE.CanvasTexture {
+  const c = document.createElement('canvas'), W = c.width = 256, H = c.height = 256, g = c.getContext('2d') as CanvasRenderingContext2D; let q = 7; const r = (): number => (q = (q * 16807) % 2147483647) / 2147483647;
+  g.fillStyle = '#5b3820'; g.fillRect(0, 0, W, H);
+  for (let i = 0; i < 520; i++) { const x = r() * W, y = r() * H, l = 20 + r() * 90, w = 0.8 + r() * 2.6, v = r(); g.strokeStyle = v < 0.45 ? `rgba(28,15,8,${0.25 + r() * 0.5})` : v < 0.8 ? `rgba(122,82,50,${0.2 + r() * 0.4})` : `rgba(168,128,88,${0.12 + r() * 0.25})`; g.lineWidth = w; for (const o of [0, -H, H]) { g.beginPath(); g.moveTo(x + r() * 3, y + o); g.bezierCurveTo(x + r() * 8 - 4, y + o + l * 0.3, x + r() * 8 - 4, y + o + l * 0.7, x + r() * 6 - 3, y + o + l); g.stroke(); } }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(2, 1); t.anisotropy = 4; return t;
+}

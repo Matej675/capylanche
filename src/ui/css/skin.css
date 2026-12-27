@@ -12,7 +12,7 @@
 :is(.level.sel, .best, .locknote, .lockbar, .unlock)::before { inset: -.7rem -1rem -1.3rem; border-width: 2.8rem 3.4rem; border-image: url('/ui/button_ice.webp') 74 90 fill / 2.8rem 3.4rem; }
 .level.sel, .best, .locknote, .lockbar, .unlock { color: #1c3350; } .level.sel .peaks { color: #d57a16; } .level.sel small { color: #35557a; }
 .tile::before { inset: 0; border-width: 2.4rem; border-image: url('/ui/slot.webp') 100 fill / 2.4rem; filter: brightness(.72) saturate(.75); }
-.tile.sel::before { inset: -.5rem; border-image: url('/ui/ice_panel.webp') 64 fill / 1.8rem; filter: none; }
+.tile.sel::before { inset: -.5rem; border: 0; border-image: none; background: url('/ui/ice_panel.webp') center / 100% 100% no-repeat; border-radius: 1.4rem; filter: none; }
 .chip, .set { background: linear-gradient(rgba(28, 13, 5, .78), rgba(44, 22, 9, .62)); border-radius: 1.6rem; box-shadow: inset 0 .35rem .6rem rgba(0, 0, 0, .6), 0 .15rem 0 rgba(255, 215, 160, .22); }
 .chip.sel { background: linear-gradient(#f4fbff, #a9d3e8); box-shadow: inset 0 0 0 .35rem #fff, 0 .3rem .8rem rgba(140, 210, 255, .35); }
 .snow { height: 4.2rem !important; top: -2.6rem !important; left: .3rem !important; right: .3rem !important; background: none; border: solid transparent; border-width: 0 5rem; border-image: url('/ui/snow_cap.webp') 0 150 fill / 0 5rem; }

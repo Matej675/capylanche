@@ -117,6 +117,28 @@ export function dress(track: Track, terrain: Terrain, lib: PropLibrary, density:
     const i = m.idx(s); if (edge[i] === 'street' || edge[i] === 'fence' || track.partner(m, s) || track.gapAt(m, s, side * m.hw[i]) || (edge[i] === 'rock')) continue;
     const p = P(m, s, side * (m.hw[i] + 0.75)); poles.push({ ...p, y: terrain.height(p.x, p.z), right: side > 0 });
   }
+  // --- things close to the edge: they rush past and make the speed readable
+  for (const side of [-1, 1]) for (let s = 80; s < m.length - 60; s += 5.5) {
+    const i = m.idx(s), e = (side < 0 ? m.left : m.right)[i], id = track.sectionAt(s).id; if ((e !== 'bank' && e !== 'drop') || track.partner(m, s) || track.gapAt(m, s, side * m.hw[i])) continue;
+    const c = fbm(s * 0.021, side * 7.3, 2, 17) + 0.5, p = P(m, s + rng.range(-1.5, 1.5), side * (m.hw[i] + rng.range(1.9, 3.7))); if (!free(p.x, p.z)) continue;
+    const near = track.routes.some(r => r !== m && r.side?.entry === 'fork' && (Math.abs(s - r.forkS0) < 34 || Math.abs(s - r.forkS1) < 34)); if (near) continue;
+    const y = terrain.height(p.x, p.z), wood = id === 'forest' ? 0.62 : id === 'lake' || id === 'split' ? 0.42 : id === 'avalanche' ? 0.16 : 0.06, q = rng.next(), a = rng.range(0, 6.28);
+    if (e === 'bank' && q < wood * clamp(c * 1.5, 0.35, 1.2)) put(id === 'avalanche' ? 'pine_dead' : rng.next() < 0.7 ? 'pine_small' : 'pine_b', p.x, y - 0.15, p.z, a, rng.range(0.55, 1.0), rng.range(-0.05, 0.05), tintOf(rng.next()));
+    else if (q > 0.86) put(choose(ROCKS, rng.next()), p.x, y - 0.25, p.z, a, rng.range(0.45, 0.95), rng.range(-0.15, 0.15));
+  }
+  // --- strings of flags over the road, where it runs straight
+  for (let s = 250, last = 0; s < (v0 > 0 ? v0 - 40 : m.length - 80); s += 6) {
+    const hw = m.at(m.hw, s) + 1.7, id = track.sectionAt(s).id; if (s - last < (id === 'forest' ? 95 : 150) || Math.abs(m.at(m.k, s)) > 0.006 || track.partner(m, s) || m.gaps.some(g => s > g.s0 - 40 && s < g.s1 + 70) || m.ramps.some(r => s > r.s0 - 6 && s < r.s1 + (r.height > 3 ? 110 : 40)) || id === 'waterfall') continue;
+    if (track.routes.some(r => r.side?.look === 'cable' && s > r.forkS0 - 30 && s < r.forkS1 + 20)) continue;
+    const a = P(m, s, hw), b = P(m, s, -hw); if (!free(a.x, a.z) || !free(b.x, b.z)) continue; last = s;
+    const ya = terrain.height(a.x, a.z), yb = terrain.height(b.x, b.z), yaw = m.at(m.yaw, s), y = Math.max((ya + yb) / 2 + 6.2, m.at(m.y, s) + 6.4);
+    put('flag_a', a.x, ya, a.z, yaw, 1.25); put('flag_a', b.x, yb, b.z, yaw + Math.PI, 1.25); put('prayer_flags', (a.x + b.x) / 2, y + 0.4, (a.z + b.z) / 2, yaw, hw / 3);
+  }
+  // --- the end of the valley: a big lodge closes the view behind the finish
+  if (v0 >= 0) for (const [n, back, d, k] of [['chalet', 16, 0, 1.5], ['cabin_a', 4, -21, 1.15], ['cabin_b', 6, 21, 1.15]] as const) if (lib.has(n)) {
+    const e = m.length - 2, p = P(m, e, d), x = p.x + m.at(m.fx, e) * back, z = p.z + m.at(m.fz, e) * back, r = lib.bounds(n).radius * k; let lo = 1e9; for (const [ax, az] of [[0, 0], [5, 0], [-5, 0], [0, 5], [0, -5]]) lo = Math.min(lo, terrain.height(x + ax, z + az));
+    put(n, x, lo - 0.1, z, m.at(m.yaw, e) + Math.PI, k); keep.push({ x, z, r: r + 3 }); lanterns.push({ x: x - m.at(m.fx, e) * (r * 0.8), y: lo + 3.2, z: z - m.at(m.fz, e) * (r * 0.8) });
+  }
   // --- woods and rocks everywhere else
   const CELL = 5.2, done = new Set<number>(), R = 170;
   for (let i = 0; i < m.n; i += 2) {
@@ -141,6 +163,6 @@ export function dress(track: Track, terrain: Terrain, lib: PropLibrary, density:
   void noise2; return { items, poles, lanterns };
 }
 /** Walls push the trees further out. */
-function edgeStart(m: Route, s: number, d: number, e: number): number { const i = m.idx(s), k = d > 0 ? m.right[i] : m.left[i]; return k === 'rock' || k === 'ice' ? Math.max(e, 7) : k === 'bank' ? Math.max(e, 4.6) : e; }
+function edgeStart(m: Route, s: number, d: number, e: number): number { const i = m.idx(s), k = d > 0 ? m.right[i] : m.left[i]; return k === 'rock' || k === 'ice' ? Math.max(e, 7) : k === 'bank' ? Math.max(e, 3.6) : e; }
 function tintOf(q: number): number { const v = 0.86 + q * 0.14, w = 0.94 + (1 - q) * 0.06; return (Math.round(v * 255) << 16) | (Math.round(255 * Math.min(1, v + 0.05)) << 8) | Math.round(255 * w); }
 function hash(x: number, y: number, k: number): number { let h = Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(k, 1274126177); h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16; return (h >>> 0) / 4294967296; }
