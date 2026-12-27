@@ -182,6 +182,15 @@ def _(i):
 @lp('rescueWinch')
 def _(i):
     x = loopify(F(187681, .2, 4.6), .4); c = grains(F(376195), len(x) / SR, 11, (.04, .09), (.7, .9), (-5, 0)); return circ(lambda y: eq(y, ('hp', 90), ('lp', 7000)), norm(x, -5) + norm(pad(c, len(x)), -6))
+@lp('groomer', -18)
+def _(i):   # a big lazy diesel: uneven firing strokes through the exhaust, clatter of the injectors, links of the crawler track
+    n = n_(4.0); t = np.arange(n) / SR; x = np.zeros(n); k = np.zeros(n); fire = 4 * 62; amp = (1, .72, .9, .66, .95, .78)
+    for q in range(fire):
+        a = int((q + .10 * math.sin(q * 2.4)) * n / fire) % n; g = amp[q % 6] * u(.86, 1.1); m = min(n_(.05), n); e = np.exp(-np.arange(m) / SR / .011) * np.sin(2 * np.pi * 92 * np.arange(m) / SR + .5) * g; c = np.exp(-np.arange(n_(.006)) / SR / .0014) * white(.006) * g
+        x[(a + np.arange(m)) % n] += e; k[(a + 90 + np.arange(len(c))) % n] += c
+    r = circ(lambda y: eq(sat(y, 7), ('hp', 40), ('pk', 118, 1.1, 5), ('pk', 410, 1.4, 5), ('pk', 980, 1.2, 3), ('lp', 2600)), norm(x, -3)); r = r * (1 + .10 * np.sin(2 * np.pi * 2 * t / 4 * 3))
+    clat = circ(lambda y: eq(y, ('hp', 1500), ('pk', 3100, 1.5, 6), ('lp', 7500)), norm(k, -3)); links = grains(F(376195), 4.0, 9, (.05, .12), (.45, .7), (-8, 0)); snow_ = texture([(F(593623), 0), (F(480042, 3, 40), -2)], 4.0, rate=8, gl=(.3, .7), pitch=(.4, .55))
+    return circ(lambda y: eq(y, ('hp', 38), ('lp', 7800)), norm(r, -3) + norm(clat, -19) + norm(eq(links[:n], ('hp', 250)), -13) + norm(snow_[:n], -11))
 @lp('avalanche', -15, 3)
 def _(i):
     D = 9.0; a = fit(F(438683, 3, 14, 'stereo'), n_(D), 2); b = texture([(F(810962, 1, 9), 0), (F(810962, 13, 18), 0), (F(162674, .5, 4), -4)], D, rate=8, gl=(.5, 1.4), pitch=(.55, .9), ch=2)

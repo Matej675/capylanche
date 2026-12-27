@@ -54,7 +54,7 @@ export interface Gap {
 export interface Patch { s0: number; s1: number; d0: number; d1: number; surf: SurfaceId; }
 
 /** Solid round obstacle. */
-export interface Obstacle { s: number; d: number; r: number; kind: 'rock' | 'tree' | 'ice' | 'post' | 'cart' | 'house' | 'wedge'; h?: number; }
+export interface Obstacle { s: number; d: number; r: number; kind: 'rock' | 'tree' | 'ice' | 'post' | 'cart' | 'house' | 'wedge' | 'groomer'; h?: number; }
 
 export interface CrateRow { s: number; ds: number[]; }
 
@@ -95,13 +95,15 @@ export interface SideDef {
 
 export interface EventDef {
   id: string;
-  kind: 'slab' | 'icewall' | 'bridge' | 'lake' | 'avalanche' | 'weather' | 'geyser' | 'icicles';
+  kind: 'slab' | 'icewall' | 'bridge' | 'lake' | 'avalanche' | 'weather' | 'geyser' | 'icicles' | 'groomer';
   route: string;
   s: number;
   d?: number;
   r?: number;
   /** When it triggers: leader passes main metre `at`. */
   at?: number;
+  /** Things that drive: where they stop. */
+  to?: number;
 }
 
 export interface TrackDef {
@@ -115,6 +117,8 @@ export interface TrackDef {
   finish: number;
   /** Wooden avalanche galleries over the main road: narrower, with posts on both sides. */
   sheds?: { s0: number; s1: number; hw: number }[];
+  /** Tight spots: the road pinches to this half width. */
+  narrows?: { s0: number; s1: number; hw: number }[];
   /** Crests (amp > 0: first flat, then steep) and dips (amp < 0) between s0 and s1. */
   rolls?: { s0: number; s1: number; amp: number }[];
   main: Segment[];
@@ -241,6 +245,7 @@ function buildMain(def: TrackDef): { route: Route; sections: Section[] } {
   }
   hwRaw[n - 1] = hw; gRaw[n - 1] = gRaw[n - 2]; r.surf[n - 1] = surf; r.left[n - 1] = left; r.right[n - 1] = right; bankMul[n - 1] = 1;
   for (const q of def.sheds ?? []) for (let i = 0; i < n; i++) { const at = i * STEP; if (at > q.s0 - 26 && at < q.s1 + 26) hwRaw[i] = q.hw; if (at > q.s0 - 3 && at < q.s1 + 3) r.left[i] = r.right[i] = 'shed'; }
+  for (const q of def.narrows ?? []) for (let i = Math.ceil(q.s0 / STEP); i < n && i * STEP <= q.s1; i++) hwRaw[i] = q.hw;
   // crests and dips: the road runs flatter, then drops away (or the other way round). Heights at both ends stay the same
   const roll = new Float32Array(n); for (const q of def.rolls ?? []) for (let i = Math.ceil(q.s0 / STEP); i < n && i * STEP < q.s1; i++) roll[i] += q.amp * Math.sin(2 * Math.PI * (i * STEP - q.s0) / (q.s1 - q.s0));
   const k = gaussBlur(kRaw, 5), gr = gaussBlur(gRaw, 11), rl = gaussBlur(roll, 3);
@@ -550,7 +555,7 @@ export class Track {
 
   // --------------------------------------------------------------------------------------------- racing line
 
-  /** Relaxed elastic band inside the road: cuts corners like a good driver, stays clear of obstacles. */
+  /** The line of a good driver: as little bending as the road allows, clear of obstacles. */
   private racingLine(r: Route): void {
     const n = r.n, off = r.line;
     const lo = new Float32Array(n), hi = new Float32Array(n);
@@ -568,10 +573,15 @@ export class Track {
     const px = new Float32Array(n), pz = new Float32Array(n);
     const set = (i: number): void => { px[i] = r.x[i] - r.fz[i] * off[i]; pz[i] = r.z[i] + r.fx[i] * off[i]; };
     for (let i = 0; i < n; i++) { off[i] = clamp(0, lo[i], hi[i]); set(i); }
-    for (const span of [16, 8, 4, 2]) for (let it = 0; it < 120; it++) for (let i = span; i < n - span; i++) {
-      const mx = (px[i - span] + px[i + span]) / 2, mz = (pz[i - span] + pz[i + span]) / 2;
+    // first pull it taut (shortest way), then relax the bending: wide in, touch the inside, wide out
+    for (const [span, bend, runs] of [[16, 0, 60], [16, 0.98, 400], [8, 1, 500], [4, 1, 300], [2, 1, 60]]) for (let it = 0; it < runs; it++) for (let i = span; i < n - span; i++) {
+      let mx = (px[i - span] + px[i + span]) / 2, mz = (pz[i - span] + pz[i + span]) / 2;
+      if (bend && i >= 2 * span && i < n - 2 * span) {
+        mx = lerp(mx, (4 * (px[i - span] + px[i + span]) - px[i - 2 * span] - px[i + 2 * span]) / 6, bend);
+        mz = lerp(mz, (4 * (pz[i - span] + pz[i + span]) - pz[i - 2 * span] - pz[i + 2 * span]) / 6, bend);
+      }
       const t = ((mx - r.x[i]) * -r.fz[i] + (mz - r.z[i]) * r.fx[i]);
-      off[i] = clamp(lerp(off[i], t, 0.6), lo[i], hi[i]); set(i);
+      off[i] = clamp(lerp(off[i], t, bend ? 1.5 : 0.6), lo[i], hi[i]); set(i);
     }
     off.set(gaussBlur(off, 5));
   }

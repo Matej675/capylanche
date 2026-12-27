@@ -104,6 +104,7 @@ export function dress(track: Track, terrain: Terrain, lib: PropLibrary, density:
   for (const q of m.ramps) for (const side of [-1, 1]) { const hw = m.at(m.hw, q.s1), e = side < 0 ? q.d0 ?? -99 : q.d1 ?? 99; if (Math.abs(e) < hw - 2.5) continue; const p = P(m, q.s1 - 0.5, side * (hw + 1.1)); if (!track.partner(m, q.s1)) put('flag_a', p.x, terrain.height(p.x, p.z), p.z, m.at(m.yaw, q.s1) + (side > 0 ? 0 : Math.PI), 0.85); }
   // --- obstacles in the road
   for (const r of track.routes) for (const o of r.obstacles) {
+    if (o.kind === 'groomer') continue;
     const p = P(r, o.s, o.d), y = track.ground(r, p.x, p.z, { s: o.s, d: o.d }), yy = y === -Infinity ? r.at(r.y, o.s) : y;
     const n = o.kind === 'tree' ? 'pine_b' : o.kind === 'rock' ? (o.r > 1.6 ? 'rock_c' : 'rock_b') : o.kind === 'ice' ? 'ice_boulder' : o.kind === 'cart' ? 'minecart' : 'rock_a';
     const sc = o.kind === 'tree' ? 1.05 : lib.has(n) ? o.r * 1.12 / lib.bounds(n).radius : 1; put(n, p.x, yy - (o.kind === 'tree' ? 0.1 : 0.15 * o.r), p.z, rng.range(0, 6.28), sc);

@@ -49,6 +49,7 @@ export class Sled {
   boostT = 0;
   boostMax = 1;
   boostPower = 1;
+  private restT = 0; private restPower = 1;
   boosterT = 0;           // rocket boosters strapped on
   slipT = 0;              // slipstream charge 0..1
   slipOn = false;
@@ -117,18 +118,28 @@ export class Sled {
 
   boost(b: { time: number; power: number; kick: number }, source: string, level = 0): void {
     if (this.busy) return;
-    if (b.power >= this.boostPower || this.boostT < 0.15) this.boostPower = b.power;
-    this.boostT = Math.max(this.boostT, b.time); this.boostMax = Math.max(this.boostT, 0.01);
+    // the strongest boost counts; a weaker one that lasts longer takes over when it ends
+    if (this.boostT <= 0 || b.power >= this.boostPower) {
+      if (this.boostT > b.time) { this.restT = this.boostT; this.restPower = this.boostPower; }
+      this.boostPower = b.power; this.boostT = b.time;
+    } else if (b.time > this.boostT && b.time > this.restT) { this.restT = b.time; this.restPower = b.power; }
+    this.boostMax = Math.max(this.boostT, 0.01);
     const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw);
     this.vx += fx * b.kick; this.vz += fz * b.kick;
     this.emit({ type: 'boost', id: this.index, source, level, x: this.x, y: this.y, z: this.z });
+  }
+
+  /** The avalanche breaks over the sled: it tumbles along slowly for a moment. */
+  swallow(time: number, share: number): void {
+    this.endDrift(false); this.boostT = 0; this.restT = 0; this.boostPower = 1; this.boosterT = 0; this.slipT = 0; this.trick = -1; this.slowT = time; this.slowMul = share; this.wobble(time * 0.8, 1);
+    this.vx *= 0.6; this.vz *= 0.6;
   }
 
   /** Slapstick only: spin on the spot or fly through the air. */
   takeHit(kind: HitKind, fromX: number, fromZ: number, by: number): boolean {
     if (this.protectT > 0 || this.rescueT > 0 || this.finished) return false;
     if (this.shieldT > 0) { this.shieldT = 0; this.protectT = 0.6; this.emit({ type: 'shieldBlock', id: this.index, by, x: this.x, y: this.y, z: this.z }); return false; }
-    this.endDrift(false); this.trick = -1; this.boostT = 0; this.boosterT = 0; this.onRail = false; this.slipT = 0;
+    this.endDrift(false); this.trick = -1; this.boostT = 0; this.restT = 0; this.boosterT = 0; this.onRail = false; this.slipT = 0;
     this.hit = kind; this.hitT = 0;
     this.hitLen = kind === 'spin' ? HIT.spinTime : HIT.tumbleTime;
     const keep = kind === 'spin' ? HIT.spinKeep : HIT.tumbleKeep;
@@ -154,7 +165,7 @@ export class Sled {
 
   startRescue(reason: 'fall' | 'stuck'): void {
     if (this.rescueT > 0) return;
-    this.endDrift(false); this.trick = -1; this.boostT = 0; this.boosterT = 0; this.hit = null; this.onRail = false;
+    this.endDrift(false); this.trick = -1; this.boostT = 0; this.restT = 0; this.boosterT = 0; this.hit = null; this.onRail = false;
     this.rescueT = RESCUE.time;
     // back onto the road, after the hole
     let r = this.route, s = this.p.s;
@@ -233,7 +244,8 @@ export class Sled {
   }
 
   private tickTimers(dt: number): void {
-    if (this.boostT > 0) { this.boostT -= dt; if (this.boostT <= 0) { this.boostT = 0; this.boostPower = 1; } }
+    if (this.restT > 0) this.restT -= dt;
+    if (this.boostT > 0) { this.boostT -= dt; if (this.boostT <= 0) { if (this.restT > 0) { this.boostT = this.restT; this.boostPower = this.restPower; this.restT = 0; } else { this.boostT = 0; this.boostPower = 1; } } }
     if (this.boosterT > 0) this.boosterT = Math.max(0, this.boosterT - dt);
     if (this.protectT > 0) this.protectT -= dt;
     if (this.wobbleT > 0) this.wobbleT -= dt;
@@ -297,7 +309,7 @@ export class Sled {
     // --- target speed: gravity does the work, the slope sets how fast
     const r = this.route, slope = -r.at(r.grade, this.p.s);
     const slopeMul = clamp(1 + (slope - SPEED.slopeRef) * SPEED.slopeGain, SPEED.slopeMin, SPEED.slopeMax);
-    const boosted = this.boostT > 0;
+    const boosted = this.boostT > 0 && !c.brake;     // the brake always wins
     let surfMul = surf.speed;
     if (boosted) surfMul = Math.max(surfMul, lerp(surfMul, 1, 0.75));
     let target = SPEED.base * st.top * surfMul * slopeMul * this.pace * (this.route.side?.flow ?? 1);
@@ -559,7 +571,7 @@ export class Sled {
     const mul = lerp(RAIL.leanGood, RAIL.leanBad, err);
     let target = SPEED.base * st.top * SURFACE.rail.speed * mul * this.pace * (r.side!.flow ?? 1);
     if (this.boostT > 0) target *= this.boostPower;
-    sp = this.approach(sp, target, dt, st.accel, this.boostT > 0, this.ctl.brake);
+    sp = this.approach(sp, target, dt, st.accel, this.boostT > 0 && !this.ctl.brake, this.ctl.brake);
     p.s += sp * dt; p.d = damp(p.d, 0, RAIL.centre, dt);
     const end = r.side!.rail ? r.side!.rail[1] : r.length - 2;
     const fx = r.at(r.fx, p.s), fz = r.at(r.fz, p.s), fl = Math.hypot(fx, fz);

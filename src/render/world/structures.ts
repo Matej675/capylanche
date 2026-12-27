@@ -23,6 +23,7 @@ export class Structures {
   readonly glows: { p: THREE.Vector3; mine: boolean }[] = [];
   private falls: Fall[] = []; private walls: THREE.Mesh[] = []; private bridgeT = -1;
   private holes: { m: THREE.Mesh; t: number }[] = []; private slabs: { o: THREE.Object3D; x: number; y: number; z: number; r: number }[] = []; private icicles: THREE.Object3D[] = [];
+  private groomers: { near: THREE.Object3D; far: THREE.Object3D }[] = [];
   private readonly own: THREE.BufferGeometry[] = []; private readonly ownMat: THREE.Material[] = [];
   readonly tunnels: { r: Route; a: number; b: number; kind: 'cave' | 'mine' }[] = [];
 
@@ -83,6 +84,7 @@ export class Structures {
     for (const e of track.def.events) {
       const r = track.route(e.route), p = P(r, e.s, e.d ?? 0), y = track.ground(r, p.x, p.z, { s: e.s, d: e.d ?? 0 }); if (y !== -Infinity) p.y = y;
       if (e.kind === 'slab') { const o = this.slab(e.r ?? 3, mats.land, e.s); o.position.copy(p); o.visible = false; g.add(o); this.slabs.push({ o, x: p.x, y: p.y, z: p.z, r: e.r ?? 3 }); }
+      if (e.kind === 'groomer' && lib.has('groomer')) { const near = lib.make('groomer', 0), far = lib.make('groomer', 1); g.add(near, far); this.groomers.push({ near, far }); }
       if (e.kind === 'icicles') { const o = lib.has('icicles_b') ? lib.make('icicles_b', 1) : new THREE.Group(); o.position.set(p.x, p.y + 5.4, p.z); o.scale.setScalar(0.95); g.add(o); this.icicles.push(o); }
     }
     this.buildDeck();
@@ -164,7 +166,7 @@ export class Structures {
   }
 
   /** Mirrors the state of the simulation. */
-  update(dt: number, time: number, race: Race | null): void {
+  update(dt: number, time: number, race: Race | null, eye: THREE.Vector3): void {
     if (!race) return; const m = race.mountain;
     for (const w of this.walls) w.visible = !m.wallOpen;
     if (m.bridgeDown && this.bridgeT < 0) this.bridgeT = 0;
@@ -173,6 +175,12 @@ export class Structures {
     for (let i = 0; i < this.slabs.length && i < m.slabs.length; i++) {
       const s = this.slabs[i], q = m.slabs[i]; s.o.visible = q.state !== 'wait';
       if (q.state === 'falling') { const t = clamp01(q.t / 1.25); s.o.position.set(s.x, s.y + 30 * (1 - t * t), s.z); s.o.rotation.set((1 - t) * 1.2, 0, (1 - t) * 0.8); } else if (q.state === 'down') { s.o.position.set(s.x, s.y, s.z); s.o.rotation.set(0, 0, 0); }
+    }
+    for (let i = 0; i < this.groomers.length && i < m.groomers.length; i++) {
+      const o = this.groomers[i], q = m.groomers[i], r = q.route, at = (ds: number, dd: number): number => { const p = r.at(r.fx, q.s), z = r.at(r.fz, q.s), y = race.track.ground(r, q.x + p * ds - z * dd, q.z + z * ds + p * dd, { s: q.s + ds, d: q.d + dd }); return y === -Infinity ? q.y : y; };
+      const d = Math.hypot(q.x - eye.x, q.z - eye.z), shake = q.speed > 0.3 ? Math.sin(time * 31) * 0.006 : 0; o.near.visible = d < 46; o.far.visible = d >= 46 && d < 420; const m0 = o.near.visible ? o.near : o.far; if (d >= 420) continue;
+      const f = at(2, 0), b = at(-2, 0), l = at(0, -1.5), rr = at(0, 1.5); m0.position.set(q.x, (f + b + l + rr) / 4 + shake, q.z);
+      m0.rotation.set(-Math.atan2(f - b, 4), q.yaw, Math.atan2(l - rr, 3), 'YXZ');
     }
     for (let i = 0; i < this.icicles.length && i < m.icicles.length; i++) {
       const o = this.icicles[i], q = m.icicles[i], y = q.y + 5.4; o.visible = q.state !== 'broken' || q.t > 5;

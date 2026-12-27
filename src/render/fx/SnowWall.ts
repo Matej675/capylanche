@@ -1,7 +1,10 @@
 // The body of the avalanche: a rolling wall of snow. One piece lies across the valley behind the player, two arms run down both
 // sides of the valley past the player; the pieces push into each other, so there is no corner. Billows are pushed out of the surface by moving noise. Particles only dress its rim.
 // Drawn twice: a solid core first, then only the powdery outline, blended. That keeps every billow in front of the one behind it.
+// Its skin is made of clouds: pictures of real volumes of powder that well up at the foot, roll over the crest and sink in again behind. They write depth like
+// solid things (core first, soft outline second), so they need no sorting and cost little.
 import * as THREE from 'three';
+import { LAYER, type FxAssets } from './assets';
 import { FOG_APPLY, fogUniforms, lightUniforms, type FxLight } from './common';
 
 /** Places along one piece, and in all: left arm, front, right arm. */
@@ -16,17 +19,22 @@ const mat3 TURN = mat3(0.36, 0.48, -0.8, -0.8, 0.6, 0.0, 0.48, 0.64, 0.6);   // 
 float dome(vec3 p) { p = TURN * p; vec3 i = floor(p), f = fract(p); float d = 1.0;
   for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) for (int z = -1; z <= 1; z++) { vec3 g = vec3(x, y, z), r = g + 0.05 + 0.9 * h33(i + g) - f; float e = dot(r, r); float h = clamp(0.5 + 0.5 * (d - e) / 0.10, 0.0, 1.0); d = mix(d, e, h) - 0.10 * h * (1.0 - h); }
   return clamp(1.0 - d, 0.0, 1.0); }`;
+const GUIDE = /* glsl */`
+uniform vec4 uP[${WALL_N}]; uniform vec4 uD[${WALL_N}]; uniform float uRoll;   // place + height, inward direction + metres along the line
+// smooth curve through the guide places of one piece
+void guide(float part, float u, out vec4 p, out vec4 d) {
+  float f = clamp(u, 0.0, 1.0) * ${(WALL_PART - 1).toFixed(1)}, i = min(floor(f), ${(WALL_PART - 2).toFixed(1)}); f -= i; int k1 = int(part + 0.5) * ${WALL_PART}, k = k1 + int(i);
+  int k0 = max(k - 1, k1), k3 = min(k + 2, k1 + ${WALL_PART - 1}); float f2 = f * f, f3 = f2 * f; vec4 w = vec4(-f + 2.0 * f2 - f3, 2.0 - 5.0 * f2 + 3.0 * f3, f + 4.0 * f2 - 3.0 * f3, f3 - f2) * 0.5;
+  p = uP[k0] * w.x + uP[k] * w.y + uP[k + 1] * w.z + uP[k3] * w.w; d = uD[k0] * w.x + uD[k] * w.y + uD[k + 1] * w.z + uD[k3] * w.w;
+}`;
 const VERT = /* glsl */`
 precision highp float;
-uniform vec4 uP[${WALL_N}]; uniform vec4 uD[${WALL_N}]; uniform float uRoll;   // place + height, inward direction + metres along the line
+${GUIDE}
 varying vec3 vP; varying vec3 vN; varying vec3 vL; varying vec3 vQ;   // vL = place in the rolling snow itself; vQ = billow, height 0..1, end of the arms
 #include <fog_pars_vertex>
 ${NOISE}
 vec3 shape(float part, float u, float a, out float lump, out vec3 up, out vec3 loc) {
-  float f = clamp(u, 0.0, 1.0) * ${(WALL_PART - 1).toFixed(1)}, i = min(floor(f), ${(WALL_PART - 2).toFixed(1)}); f -= i; int k1 = int(part) * ${WALL_PART}, k = k1 + int(i);
-  // smooth curve through the guide places
-  int k0 = max(k - 1, k1), k3 = min(k + 2, k1 + ${WALL_PART - 1}); float f2 = f * f, f3 = f2 * f; vec4 w = vec4(-f + 2.0 * f2 - f3, 2.0 - 5.0 * f2 + 3.0 * f3, f + 4.0 * f2 - 3.0 * f3, f3 - f2) * 0.5;
-  vec4 p = uP[k0] * w.x + uP[k] * w.y + uP[k + 1] * w.z + uP[k3] * w.w, d = uD[k0] * w.x + uD[k] * w.y + uD[k + 1] * w.z + uD[k3] * w.w; vec2 dir = normalize(d.xz + 1e-5); float H = p.w, th = a * 3.1416;
+  vec4 p, d; guide(part, u, p, d); vec2 dir = normalize(d.xz + 1e-5); float H = p.w, th = a * 3.1416;
   // a breaking wave: steep and slightly overhanging towards the racers, long and flat behind
   float c = cos(th), s = sin(th); float in_ = (c > 0.0 ? c * 0.34 : c * 1.15) + 0.36 * s * s;
   vec3 n = normalize(vec3(dir.x * (c + 0.25 * s), s * 0.9 + 0.12, dir.y * (c + 0.25 * s))); up = n;
@@ -37,7 +45,7 @@ vec3 shape(float part, float u, float a, out float lump, out vec3 up, out vec3 l
   float b0 = dome(q), b1 = dome((TURN * q) * 2.4 + 3.1); lump = b0 * 0.62 + b1 * 0.38;
   lump = lump * lump * (3.0 - 2.0 * lump) * 0.5 + lump * 0.5;
   float big = 0.80 + 0.42 * n3(vec3(d.w * 0.05, uRoll * 0.22, 4.0));
-  return p.xyz + (vec3(dir.x * in_, s, dir.y * in_) * big + n * (lump - 0.5) * 0.55) * H - vec3(0.0, 0.5 + 0.06 * H, 0.0);
+  return p.xyz + (vec3(dir.x * in_, s, dir.y * in_) * big + n * ((lump - 0.5) * 0.30 - 0.20)) * H - vec3(0.0, 0.5 + 0.06 * H, 0.0);
 }
 void main() {
   vec3 up, t, l3, o; float l, l1; vec3 p = shape(position.z, position.x, position.y, l, up, l3), pu = shape(position.z, position.x + 0.006, position.y, l1, t, o), pa = shape(position.z, position.x, position.y + 0.008, l1, t, o);
@@ -56,9 +64,9 @@ void main() {
   float rim = abs(dot(n, v));
   // small billows on the big ones: three more sizes, from the height of the noise around this point
   vec3 q = vL * 0.62; float g0 = dome(q), g1 = dome((TURN * q) * 2.6 + 5.0), g = g0 * 0.6 + g1 * 0.4;
-  vec3 dx = dFdx(vP), dy = dFdy(vP); vec3 r1 = cross(dy, n), r2 = cross(n, dx); float det = dot(dx, r1), rough = 0.25 + n3(vL * 0.16 + 7.0), hh = (g0 * 0.75 + g1 * 0.24) * rough;
+  vec3 dx = dFdx(vP), dy = dFdy(vP); vec3 r1 = cross(dy, n), r2 = cross(n, dx); float det = dot(dx, r1), rough = 0.35, hh = (g0 * 0.75 + g1 * 0.24) * rough;
   vec3 gr = (dFdx(hh) * r1 + dFdy(hh) * r2) * sign(det); float ad = abs(det) + 1e-7; n = normalize(n - clamp(gr / ad, -1.6, 1.6) + 1e-5);
-  float al = mix(1.0, smoothstep(0.02, 0.30, rim + (g - 0.55) * 0.5), smoothstep(0.55, 0.9, vQ.y)) * smoothstep(0.0, 0.10, vQ.y) * uFade * vQ.z;
+  float al = mix(1.0, smoothstep(0.02, 0.55, rim + (g - 0.55) * 0.6), smoothstep(0.30, 0.85, vQ.y)) * smoothstep(0.0, 0.10, vQ.y) * uFade * vQ.z;
 #ifdef SOFT
   if (al > 0.62 || al < 0.01) discard;
 #else
@@ -66,8 +74,8 @@ void main() {
 #endif
   float d = clamp(dot(n, uSunDir) * 0.55 + 0.45, 0.0, 1.0), h = clamp(vQ.y, 0.0, 1.0);
   // creases and the foot are darker, the crest is bright
-  float ao = mix(0.30, 1.0, smoothstep(0.30, 0.84, vQ.x)) * mix(0.84, 1.04, smoothstep(0.2, 0.85, g)) * mix(0.50, 1.0, smoothstep(0.0, 0.85, h));
-  vec3 alb = mix(vec3(0.66, 0.74, 0.88), vec3(0.97, 0.98, 1.0), smoothstep(0.25, 0.9, ao));
+  float ao = mix(0.78, 1.0, smoothstep(0.30, 0.84, vQ.x)) * mix(0.92, 1.02, smoothstep(0.2, 0.85, g)) * mix(0.62, 1.0, smoothstep(0.0, 0.85, h));
+  vec3 alb = mix(vec3(0.80, 0.86, 0.94), vec3(0.97, 0.98, 1.0), smoothstep(0.25, 0.9, ao));
   float thin = pow(1.0 - rim, 2.0) * max(dot(-v, uSunDir), 0.0);
   vec3 col = alb * (uSun * (d * d * 1.35 + thin * 0.9) + uAmb * (0.80 + 0.30 * n.y)) * ao;
   gl_FragColor = vec4(col, 1.0);
@@ -77,13 +85,64 @@ void main() {
 #endif
 }`;
 
+// ---- the skin of clouds
+const CLOUD_VERT = /* glsl */`
+precision highp float;
+attribute vec4 c0, c1;   // piece, place along it, start of its way, size · turn, speed, picture, shade
+uniform vec3 uSunDir;
+${GUIDE}
+varying vec2 vUv; varying vec3 vW, vU; varying vec4 vC; flat varying vec2 vF;   // light from the sun and from the sky from three sides · shade, back light, height above the ground, erosion · picture
+#include <fog_pars_vertex>
+void main() {
+  float t = fract(c0.z + uRoll * 0.085 * c1.y), cycle = floor(c0.z + uRoll * 0.085 * c1.y); vec4 p, d; float along = fract(c0.y + cycle * 0.381);
+  guide(c0.x, along, p, d); vec2 dir = normalize(d.xz + 1e-5); float H = p.w, a = mix(-0.02, 0.66, t), th = a * 3.1416, c = cos(th), s = max(sin(th), 0.0), in_ = (c > 0.0 ? c * 0.40 : c * 1.0) + 0.38 * s * s;
+  float grow = smoothstep(0.0, 0.22, t) * smoothstep(1.0, 0.80, t), size = H * mix(0.24, 0.46, c0.w) * (0.35 + 0.65 * grow) * step(0.001, grow);
+  // the ends of the arms run out into small, thin puffs
+  size *= c0.x > 0.5 && c0.x < 1.5 ? 1.0 : smoothstep(1.02, 0.80, along) * 0.7 + 0.3;
+  vec3 w = p.xyz + vec3(dir.x * in_, s * (0.96 + 0.16 * c0.w), dir.y * in_) * H;
+  vec4 mv = viewMatrix * vec4(w, 1.0); float turn = c1.x + (t - 0.5) * 0.9 * sign(c1.x - 3.14), S = sin(turn), K = cos(turn); vec2 r = vec2(K, S), u = vec2(-S, K);
+  float near = smoothstep(size * 0.9, size * 2.4, -mv.z);
+  mv.xy += (r * position.x + u * position.y) * size * 1.28; vec3 wp = transpose(mat3(viewMatrix)) * mv.xyz + cameraPosition;
+  vec3 sv = mat3(viewMatrix) * uSunDir, l = vec3(dot(sv.xy, r), dot(sv.xy, u), sv.z);
+  vW = max(vec3(dot(l, vec3(0.7071, 0.4082, 0.5774)), dot(l, vec3(-0.7071, 0.4082, 0.5774)), dot(l, vec3(0.0, -0.8165, 0.5774))), 0.0); vW *= vW;
+  vec3 uv3 = mat3(viewMatrix) * vec3(0.0, 1.0, 0.0), k = normalize(vec3(dot(uv3.xy, r), dot(uv3.xy, u), uv3.z + 0.35)); vU = max(vec3(dot(k, vec3(0.7071, 0.4082, 0.5774)), dot(k, vec3(-0.7071, 0.4082, 0.5774)), dot(k, vec3(0.0, -0.8165, 0.5774))), 0.0); vU *= vU;   // the sky lights them from above, also against the sun
+  float tow = max(dot(normalize(mv.xyz), sv), 0.0); tow *= tow;
+  vUv = position.xy * 0.5 + 0.5; vC = vec4(c1.w * mix(0.62, 1.0, smoothstep(0.0, 0.75, s)), 0.22 + 0.75 * tow * tow, wp.y - p.y, 1.0 - grow * near * uGrow); vF = vec2(mix(c1.z, c1.z + 7.0, t), 0.0);
+  vec4 mvPosition = mv; gl_Position = projectionMatrix * mv; if (grow * near < 0.02 || H < 0.3) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+  #include <fog_vertex>
+}`.replace('uniform vec3 uSunDir;', 'uniform vec3 uSunDir; uniform float uGrow;');
+const CLOUD_FRAG = /* glsl */`
+precision highp float; precision highp sampler2DArray;
+uniform sampler2DArray tAtlas, tMotion; uniform vec3 uSun, uAmb;
+varying vec2 vUv; varying vec3 vW, vU; varying vec4 vC; flat varying vec2 vF;
+#include <fog_pars_fragment>
+vec4 cell(vec2 uv, float f) { uv = clamp(uv, vec2(0.006), vec2(0.994)); return texture(tAtlas, vec3((mod(f, 4.0) + uv.x) * 0.25, (floor(f * 0.25) + 1.0 - uv.y) * 0.25, ${LAYER.BILLOW}.0)); }
+vec2 motion(vec2 uv, float f) { uv = clamp(uv, vec2(0.02), vec2(0.98)); return (texture(tMotion, vec3((mod(f, 4.0) + uv.x) * 0.25, (floor(f * 0.25) + 1.0 - uv.y) * 0.25, ${LAYER.BILLOW}.0)).rg - 0.50196) * vec2(0.5, -0.5); }
+void main() {
+  float f0 = floor(vF.x), k = vF.x - f0, f1 = min(f0 + 1.0, 15.0);
+  vec4 t = mix(cell(vUv - motion(vUv, f0) * k, f0), cell(vUv + motion(vUv, f1) * (1.0 - k), f1), k);
+  float al = clamp((t.a - vC.w * 0.95) / max(1.0 - vC.w * 0.95, 0.05), 0.0, 1.0) * smoothstep(-0.6, 0.9, vC.z);
+#ifdef SOFT
+  if (al > 0.62 || al < 0.012) discard;
+#else
+  if (al <= 0.62) discard;
+#endif
+  float thin = 1.0 - t.a, sun = dot(t.rgb, vW) + vC.y * thin * (0.35 + 0.65 * thin); sun = max(sun, 0.10) + 0.13 + 0.10 * vC.y;
+  float sky = dot(t.rgb, vU), amb = 0.30 + 0.95 * sky; sun += 0.34 * sky * sky;
+  gl_FragColor = vec4(vec3(0.965, 0.98, 1.0) * (uSun * sun + uAmb * amb) * mix(vC.x, 1.0, 0.25), 1.0);
+  ${FOG_APPLY}
+#ifdef SOFT
+  gl_FragColor *= al / 0.62;
+#endif
+}`;
+
 export class SnowWall {
-  readonly mesh = new THREE.Group(); private readonly mats: THREE.ShaderMaterial[] = []; private readonly geo: THREE.BufferGeometry;
+  readonly mesh = new THREE.Group(); private readonly mats: THREE.ShaderMaterial[] = []; private readonly geo: THREE.BufferGeometry; private readonly puffs: THREE.InstancedBufferGeometry;
   /** Set these before every frame: place on the ground, height there, direction towards the racers. */
   readonly points = Array.from({ length: WALL_N }, () => ({ x: 0, y: 0, z: 0, h: 0, dx: 0, dz: 1 }));
   private readonly P = Array.from({ length: WALL_N }, () => new THREE.Vector4()); private readonly D = Array.from({ length: WALL_N }, () => new THREE.Vector4(0, 0, 1, 0));
   private readonly roll_ = { value: 0 }; private readonly fade_ = { value: 0 }; private fade = 0; private roll = 0; private want = false;
-  constructor(light: FxLight, quality: 0 | 1 | 2) {
+  constructor(assets: FxAssets, light: FxLight, quality: 0 | 1 | 2) {
     const nu = [44, 66, 96][quality], na = [20, 30, 44][quality], pos: number[] = [], idx: number[] = [];
     for (let part = 0; part < 3; part++) {
     const base = pos.length / 3;
@@ -95,6 +154,16 @@ export class SnowWall {
       const m = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, defines: soft ? { SOFT: 1 } : {}, fog: true, toneMapped: false, side: THREE.DoubleSide, uniforms: { ...fogUniforms(), ...lightUniforms(light), uP: { value: this.P }, uD: { value: this.D }, uRoll: this.roll_, uFade: this.fade_ },
         ...(soft ? { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor } : {}) }); m.name = soft ? 'fx-snowwall-rim' : 'fx-snowwall';
       const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.matrixAutoUpdate = false; o.name = m.name; o.renderOrder = soft ? 1 : 0; this.mats.push(m); this.mesh.add(o);
+    }
+    // clouds: evenly spread over each piece and over their way up, so there is never a bald spot
+    const per = [40, 70, 120][quality], c0: number[] = [], c1: number[] = [], h = (n: number): number => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
+    for (let part = 0; part < 3; part++) for (let i = 0; i < per; i++) { const n = part * 100 + i; c0.push(part, (i * 0.7549 + h(n) * 0.02) % 1, (i * 0.5698 + h(n + 7)* 0.03) % 1, h(n + 13)); c1.push(h(n + 19) * 6.283, 0.8 + 0.45 * h(n + 23), 1 + 6 * h(n + 29), 0.90 + 0.12 * h(n + 31)); }
+    const q = this.puffs = new THREE.InstancedBufferGeometry(); q.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); q.setIndex([0, 1, 2, 0, 2, 3]);
+    q.setAttribute('c0', new THREE.InstancedBufferAttribute(new Float32Array(c0), 4)); q.setAttribute('c1', new THREE.InstancedBufferAttribute(new Float32Array(c1), 4)); q.instanceCount = per * 3;
+    for (const soft of [false, true]) {
+      const m = new THREE.ShaderMaterial({ vertexShader: CLOUD_VERT, fragmentShader: CLOUD_FRAG, defines: soft ? { SOFT: 1 } : {}, fog: true, toneMapped: false, side: THREE.DoubleSide, uniforms: { ...fogUniforms(), ...lightUniforms(light), uP: { value: this.P }, uD: { value: this.D }, uRoll: this.roll_, uGrow: this.fade_, tAtlas: { value: assets.atlas }, tMotion: { value: assets.motion } },
+        ...(soft ? { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor } : {}) }); m.name = soft ? 'fx-snowcloud-rim' : 'fx-snowcloud';
+      const o = new THREE.Mesh(q, m); o.frustumCulled = false; o.matrixAutoUpdate = false; o.name = m.name; o.renderOrder = soft ? 2 : 0; this.mats.push(m); this.mesh.add(o);
     }
     this.mesh.matrixAutoUpdate = false; this.mesh.visible = false; this.mesh.name = 'fx-snowwall';
   }
@@ -111,5 +180,5 @@ export class SnowWall {
     this.roll_.value = this.roll % 256; this.fade_.value = this.fade; this.mesh.visible = this.fade > 0.01;
   }
   clear(): void { this.fade = 0; this.want = false; this.mesh.visible = false; }
-  dispose(): void { this.geo.dispose(); for (const m of this.mats) m.dispose(); }
+  dispose(): void { this.geo.dispose(); this.puffs.dispose(); for (const m of this.mats) m.dispose(); }
 }

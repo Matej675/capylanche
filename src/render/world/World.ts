@@ -109,7 +109,7 @@ export class World {
     const cp = camera.position; for (const b of this.land) if (b.near && b.far) { const dx = Math.max(b.x0 - cp.x, 0, cp.x - b.x1), dz = Math.max(b.z0 - cp.z, 0, cp.z - b.z1), n = dx * dx + dz * dz < 190 * 190; b.near.visible = n; b.far.visible = !n; }
     for (const m of this.roads) { const b = m.geometry.boundingSphere!; m.visible = Math.hypot(b.center.x - cp.x, b.center.z - cp.z) - b.radius < 760; }
     for (const p of this.poles) { const b = p.boundingSphere!; p.visible = Math.hypot(b.center.x - cp.x, b.center.z - cp.z) - b.radius < 330; }
-    this.structures.update(dt, time, race); this.sun.update(focus, forward);
+    this.structures.update(dt, time, race, camera.position); this.sun.update(focus, forward);
     this.props.updateWind(time, 0.45 + 0.4 * w); this.field.update(camera.position, this.opt.level, camera);
   }
   dispose(): void { this.nets.traverse(o => { const q = o as THREE.Mesh; if (!q.isMesh) return; q.geometry.dispose(); const mt = q.material as THREE.MeshStandardMaterial; mt.map?.dispose(); mt.dispose(); }); if (this.paint) { const m = this.paint.material as THREE.MeshStandardMaterial; m.map?.dispose(); m.dispose(); this.paint.geometry.dispose(); } this.field.dispose(); this.structures.dispose(); for (const p of this.poles) { p.geometry.dispose(); (p.material as THREE.Material).dispose(); p.dispose(); } this.sun.dispose(); this.sky.dispose(); this.scene.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh && (m.name.startsWith('road') || m.name.startsWith('terrain'))) m.geometry.dispose(); if (m.name === 'far') { m.geometry.dispose(); (m.material as THREE.Material).dispose(); } }); for (const m of this.mats) m.dispose(); this.scene.clear(); }

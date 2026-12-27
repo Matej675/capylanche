@@ -1,14 +1,18 @@
 // The mountain that changes: ice wall, weak bridge, falling snow slabs, cracking lake, icicles, geysers, avalanche.
-import { AVALANCHE } from '../tuning';
+import { AVALANCHE, GROOMER } from '../tuning';
 import { clamp } from './math';
-import type { EventDef, Gap, Route } from './track';
+import type { EventDef, Gap, Obstacle, Route } from './track';
 import type { Race } from './race';
 
 export interface Slab { def: EventDef; state: 'wait' | 'falling' | 'down'; t: number; x: number; y: number; z: number; r: number; route: Route }
 export interface Icicle { route: Route; s: number; d: number; x: number; y: number; z: number; state: 'hang' | 'shake' | 'fall' | 'broken'; t: number }
 export interface Geyser { route: Route; s: number; d: number; r: number; x: number; y: number; z: number; t: number; period: number; active: number }
 
+/** The piste machine: crawls down the road from side to side while everyone races past. Solid. */
+export interface Groomer { def: EventDef; route: Route; s: number; d: number; yaw: number; x: number; y: number; z: number; speed: number; t: number; o: Obstacle[] }
+
 export class Mountain {
+  groomers: Groomer[] = [];
   slabs: Slab[] = [];
   icicles: Icicle[] = [];
   geysers: Geyser[] = [];
@@ -17,7 +21,7 @@ export class Mountain {
   lakeBroken = false;
   bridgeDown = false;
   wallOpen = false;
-  avalanche = { active: false, front: 0, speed: 0, stopped: false, t: 0 };
+  avalanche = { active: false, front: 0, speed: 0, stopped: false, t: 0, rest: 0 };
   /** 0 clear .. 1 heavy snowfall */
   weather = 0;
   private lakeSeen = new Set<number>();
@@ -28,6 +32,7 @@ export class Mountain {
       const r = t.route(e.route);
       const q = t.pointOn(r, e.s, e.d ?? 0, 0);
       if (e.kind === 'slab') this.slabs.push({ def: e, state: 'wait', t: 0, ...q, r: e.r ?? 3, route: r });
+      if (e.kind === 'groomer') { const o: Obstacle[] = [-1.5, 1.5].map(k => ({ s: e.s + k, d: e.d ?? 0, r: 1.75, kind: 'groomer', h: 3 })); r.obstacles.push(...o); this.groomers.push({ def: e, route: r, s: e.s, d: e.d ?? 0, yaw: r.at(r.yaw, e.s), ...q, speed: 0, t: 0, o }); }
       if (e.kind === 'icicles') this.icicles.push({ route: r, s: e.s, d: e.d ?? 0, ...q, state: 'hang', t: 0 });
       if (e.kind === 'geyser') this.geysers.push({ route: r, s: e.s, d: e.d ?? 0, r: e.r ?? 2.4, ...q, t: race.rng.range(0, 4), period: 4.2, active: 0 });
     }
@@ -94,6 +99,7 @@ export class Mountain {
         }
       }
     }
+    for (const g of this.groomers) this.drive(g, lead.progress, dt);
     for (const c of this.icicles) {
       if (c.state === 'hang') { for (const q of race.sleds) if (q.route === c.route && c.s - q.p.s > 4 && c.s - q.p.s < 30) { c.state = 'shake'; c.t = 0; break; } }
       else {
@@ -117,6 +123,17 @@ export class Mountain {
     this.stepAvalanche(dt);
   }
 
+  private drive(g: Groomer, lead: number, dt: number): void {
+    const r = g.route, going = lead > (g.def.at ?? 0) && g.s < (g.def.to ?? 0);
+    g.speed += ((going ? GROOMER.speed : 0) - g.speed) * Math.min(1, dt * 0.8);
+    if (g.speed < 0.02) return;
+    // from one side of the road to the other and back, always with room to pass
+    const room = Math.min(GROOMER.swing, r.at(r.hw, g.s) - GROOMER.pass), w = GROOMER.speed / GROOMER.wave, d0 = g.d;
+    g.t += dt * g.speed / GROOMER.speed; g.s += g.speed * dt; g.d += (Math.cos(g.t * w) * room - g.d) * Math.min(1, dt * 1.2);
+    const q = this.race.track.pointOn(r, g.s, g.d, 0); g.x = q.x; g.y = q.y; g.z = q.z; g.yaw = r.at(r.yaw, g.s) - Math.atan2((g.d - d0) / dt, Math.max(2, g.speed));
+    g.o[0]!.s = g.s - 1.5; g.o[1]!.s = g.s + 1.5; g.o[0]!.d = g.o[1]!.d = g.d;
+  }
+
   private stepAvalanche(dt: number): void {
     const race = this.race, def = race.track.def.avalanche, a = this.avalanche;
     if (!def || race.sleds.length < 1) return;
@@ -138,18 +155,26 @@ export class Mountain {
     const gap = last < 1e8 ? last - a.front : 60;
     let v = clamp(AVALANCHE.speed + (gap - AVALANCHE.wantGap) * AVALANCHE.catchUp, 20, AVALANCHE.speedMax + clamp(gap - 90, 0, 60) * 0.3);
     // on the player's heels: always close enough to be seen and heard, a fall lets it catch up
-    if (me && !me.finished) v = clamp(me.speed + (me.progress - a.front - AVALANCHE.heels) * 0.32, 21, AVALANCHE.heelsMax);
+    if (me && !me.finished) {
+      const far = me.progress - a.front - AVALANCHE.heels;
+      v = clamp(AVALANCHE.pace + far * (far > 0 ? AVALANCHE.gain : AVALANCHE.ease), AVALANCHE.paceMin, AVALANCHE.paceMax);
+      // it has just broken over the player: it falls back, then comes again
+      if (a.rest > 0) { a.rest -= dt; v = clamp(me.speed - 9 * clamp(1 - far / -20, 0, 1), 5, v); }
+    }
     v *= clamp((s1 - a.front) / 60, 0, 1);
     a.speed += (v - a.speed) * Math.min(1, 2 * dt); a.front += a.speed * dt;
     if (a.front > s1 - 2 || a.speed < 0.6) { a.stopped = true; }
     for (const q of race.sleds) {
       const inside = !q.finished && q.progress < a.front && q.progress > a.front - 90 && q.progress > s0 && q.route === race.track.main;
       if (inside && !q.busy) {
-        if (q.buried <= 0 && q.protectT <= 0) race.emit({ type: 'avalancheHit', id: q.index });
+        if (q.buried <= 0 && q.protectT <= 0) {
+          race.emit({ type: 'avalancheHit', id: q.index }); q.swallow(AVALANCHE.caughtTime * (q === me ? 1 : 0.6), AVALANCHE.caughtSlow);
+          if (q === me) a.rest = AVALANCHE.caughtRest;
+        }
         q.buried = Math.min(1, q.buried + dt * 3);
         // carried along: never stopped, but no faster than the snow
         const r = q.route, fx = r.at(r.fx, q.p.s), fz = r.at(r.fz, q.p.s), f = q.vx * fx + q.vz * fz, want = Math.max(AVALANCHE.pushSpeed, a.speed);
-        if (q.boostT <= 0) { const k = Math.min(1, 2.5 * dt); q.vx += fx * (want - f) * k; q.vz += fz * (want - f) * k; }
+        if (q.boostT <= 0 && q.slowT <= 0) { const k = Math.min(1, 2.5 * dt); q.vx += fx * (want - f) * k; q.vz += fz * (want - f) * k; }
       } else q.buried = Math.max(0, q.buried - dt * 1.5);
     }
   }

@@ -6,7 +6,7 @@ import { impostorDims, propDepthMaterial, propMaterial, propUniforms, setPropTex
 export { propUniforms, propMaterial, type MatKey } from './propMaterials';
 
 /** GLB packs in public/models/props. Node names are  prop|lod|material. */
-const PACKS = ['trees', 'nature', 'village', 'track', 'mine', 'shed'];
+const PACKS = ['trees', 'nature', 'village', 'track', 'mine', 'shed', 'groomer'];
 const IMPOSTOR_ROWS = ['pine_a', 'pine_b', 'pine_c', 'pine_small', 'pine_dead'];
 
 export interface PropItem { name: string; x: number; y: number; z: number; yaw: number; scale: number; tilt?: number; tint?: number }
@@ -186,7 +186,8 @@ export class PropField {
         for (let i = a; i < b; i++) {
           const o = i * F, x = src[o]!, y = src[o + 1]!, z = src[o + 2]!, s = src[o + 3]!; const ex = x - cx, ey = y + K.size * .5 * s - cy, ez = z - cz; const D = Math.sqrt(ex * ex + ey * ey + ez * ez); const sc = s < 1 ? s : 1 + (s - 1) * .7;
           if (shad && K.shadow && D < sd + K.size * s) push(K.shadow, src, o, 1, -1);
-          if (!vis) continue; const cull = K.cull * sc; if (D > cull) continue;
+          if (!vis) continue; if (camera && K.size > 3) { sp.center.set(x, y + K.def.height * .5 * s, z); sp.radius = K.size * s; if (!this.frustum.intersectsSphere(sp)) continue; }   // big things one by one, the rest as a whole group
+          const cull = K.cull * sc; if (D > cull) continue;
           const t0 = K.d0 * Q * sc, t1 = K.d1 * Q * sc, edge = cull * (1 - BAND); const fe = D > edge ? (cull - D) / (cull - edge) : 1;
           if (D < t0 || !L1) push(L0, src, o, !L1 ? fe : D > t0 * (1 - BAND) ? (t0 - D) / (t0 * BAND) : 1, -1);
           if (L1 && D >= t0 * (1 - BAND) && D < t1) push(L1, src, o, D < t0 ? -(t0 - D) / (t0 * BAND) : far && D > t1 * (1 - BAND) ? (t1 - D) / (t1 * BAND) : fe, -1);

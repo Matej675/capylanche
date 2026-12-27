@@ -47,8 +47,8 @@ export interface Preset {
 const VERT = /* glsl */`
 precision highp float;
 attribute vec4 a0, a1, a2, a3, a4;
-uniform vec3 uSunDir;
-varying vec2 vUv; varying vec4 vCol; varying vec3 vW; varying float vG;
+uniform vec3 uSunDir, uHero;
+varying vec2 vUv; varying vec4 vCol; varying vec3 vW, vU; varying float vG;
 flat varying vec4 vF;   // layer, mode, grid, frame
 flat varying vec4 vP;   // additive, heat, erode, back light
 #include <fog_pars_vertex>
@@ -59,6 +59,10 @@ void main() {
   float mode = floor(pack / 16.0), layer = mod(pack, 16.0);
   float near = clamp((dist - 0.45) / max(size * a4.w, 0.25) - 0.25, 0.0, 1.0);
   vec2 c = position.xy; float al = a1.a * near;
+  { // powder between the camera and the driver turns thin, so it never hides the sled
+    vec3 h = (viewMatrix * vec4(uHero, 1.0)).xyz; float gap = mv.z - h.z;
+    if (mode < 0.5 && gap > 0.2 && h.z < -1.0) al *= mix(0.22, 1.0, max(smoothstep(0.35, 1.5 + size * 0.45, distance(mv.xy * (h.z / min(mv.z, -0.1)), h.xy)), 1.0 - smoothstep(0.2, 0.9, gap)));
+  }
   vec2 r, u; vec3 axis = mat3(viewMatrix) * a3.xyz; float len = length(a3.xyz);
   float hu = size;
   if (len > 0.0) {
@@ -71,8 +75,9 @@ void main() {
   vG = a4.z > 0.0 ? (wp.y - a4.x) / a4.z : 9.0;
   vec3 sv = mat3(viewMatrix) * uSunDir; vec3 l = vec3(dot(sv.xy, r), dot(sv.xy, u), sv.z);
   vW = max(vec3(dot(l, vec3(0.7071, 0.4082, 0.5774)), dot(l, vec3(-0.7071, 0.4082, 0.5774)), dot(l, vec3(0.0, -0.8165, 0.5774))), 0.0); vW *= vW;
+  vec3 uv3 = mat3(viewMatrix) * vec3(0.0, 1.0, 0.0), k = normalize(vec3(dot(uv3.xy, r), dot(uv3.xy, u), uv3.z + 0.35)); vU = max(vec3(dot(k, vec3(0.7071, 0.4082, 0.5774)), dot(k, vec3(-0.7071, 0.4082, 0.5774)), dot(k, vec3(0.0, -0.8165, 0.5774))), 0.0); vU *= vU;   // light of the sky, from above
   // light shining through thin parts, strongest when looking towards the sun
-  float tow = max(dot(normalize(mv.xyz), sv), 0.0); float back = 0.22 + 1.5 * tow * tow * tow * tow;
+  float tow = max(dot(normalize(mv.xyz), sv), 0.0); float back = 0.22 + 0.9 * tow * tow * tow * tow;
   vUv = c * 0.5 + 0.5; vCol = vec4(a1.rgb, al); vF = vec4(layer, mode, grid, a2.z); vP = vec4(a3.w, a4.y, a2.w, back);
   vec4 mvPosition = mv; gl_Position = projectionMatrix * mv;
   // draw big soft puffs as if they were a little closer: hides hard cuts against the ground and sleds
@@ -84,7 +89,7 @@ void main() {
 const FRAG = /* glsl */`
 precision highp float; precision highp sampler2DArray;
 uniform sampler2DArray tAtlas, tMotion; uniform vec3 uSun, uAmb;
-varying vec2 vUv; varying vec4 vCol; varying vec3 vW; varying float vG;
+varying vec2 vUv; varying vec4 vCol; varying vec3 vW, vU; varying float vG;
 flat varying vec4 vF; flat varying vec4 vP;
 #include <fog_pars_fragment>
 vec4 cell(vec2 uv, float f) { vec2 q = vec2(mod(f, vF.z), floor(f / vF.z)); vec2 e = vec2(1.5 * vF.z / 1024.0); uv = clamp(uv, e, 1.0 - e);
@@ -103,7 +108,8 @@ void main() {
   vec3 col; float cover = a * vCol.a * g;
   if (vF.y < 0.5) {
     float thin = 1.0 - t.a; float sun = dot(t.rgb, vW) + vP.w * thin * (0.35 + 0.65 * thin);
-    float amb = 0.45 + 0.55 * dot(t.rgb, vec3(0.45, 0.45, 0.1));
+    sun = max(sun, 0.10) + (vF.x == ${LAYER.SNOW}.0 ? 0.26 + 0.16 * vP.w : 0.07) * (0.55 + 0.45 * t.a);   // light bouncing about inside: spray is never darker than the snow it came from
+    float sky = dot(t.rgb, vU), amb = 0.36 + 0.80 * sky; sun += 0.22 * sky * sky;
     col = vCol.rgb * (uSun * sun + uAmb * amb) * cover;
   } else if (vF.y < 1.5) {
     // fire: R = heat on a log scale, G = light on the soot. Ramp fitted to the simulated blackbody colours.
@@ -144,6 +150,8 @@ export class Particles {
   // multipliers for the next spawns, reset with tint()
   private tr = 1; private tg = 1; private tb = 1; private ta = 1; private ts = 1; private tl = 1; private th = 1;
   windX = 0; windZ = 0;
+  /** Middle of the watched driver, far below the ground when there is none. */
+  readonly hero = new THREE.Vector3(0, -1e5, 0);
 
   constructor(assets: FxAssets, light: FxLight, max: number) {
     this.max = max;
@@ -160,7 +168,7 @@ export class Particles {
     g.instanceCount = 0;
     this.mat = new THREE.ShaderMaterial({
       vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false, fog: true, premultipliedAlpha: true, side: THREE.DoubleSide, toneMapped: false,
-      uniforms: { ...fogUniforms(), ...lightUniforms(light), tAtlas: { value: assets.atlas }, tMotion: { value: assets.motion } },
+      uniforms: { ...fogUniforms(), ...lightUniforms(light), tAtlas: { value: assets.atlas }, tMotion: { value: assets.motion }, uHero: { value: this.hero } },
     });
     this.mat.name = 'fx-particles'; this.mat.forceSinglePass = true;
     const m = this.mesh = new THREE.Mesh(g, this.mat); m.frustumCulled = false; m.renderOrder = 30; m.matrixAutoUpdate = false; m.name = 'fx-particles';

@@ -1,6 +1,6 @@
 // One race from the camera sweep to the podium. Owns the simulation and everything on screen that belongs to it.
 import * as THREE from 'three';
-import { AVALANCHE, HIT, SIM, SPEED } from '../tuning';
+import { AVALANCHE, GROOMER, HIT, SIM, SPEED } from '../tuning';
 import { CAPYS, SLEDS, color, type ItemId, type SledId } from '../shared/roster';
 import { Race, type Entrant } from '../sim/race';
 import { Rng, clamp, clamp01, lerp, smooth, wrapPi } from '../sim/math';
@@ -249,6 +249,8 @@ export class Session {
     else if (vdt > 0) this.gloom *= Math.exp(-0.8 * vdt);
     const sp = me.speed / SPEED.base, boost = clamp01(me.boostT / 0.3), racing = this.phase === 'race' && !me.busy;
     this.fx.snowfall(race.mountain.weather * (1 - w.inside), 2.2, 1.2); this.fx.speedLines(racing ? clamp01((sp - 1.12) * 1.8) * 0.7 + (me.slipT > 0 ? me.slipT * 0.6 : 0) : 0, boost > 0.1);
+    if (vdt > 0) for (const g of race.mountain.groomers) if (Math.hypot(g.x - cam.position.x, g.z - cam.position.z) < 210) this.fx.groomer(g.x, g.y, g.z, g.yaw, g.speed / GROOMER.speed, vdt);
+    { const v = this.views[this.watch].pos; this.fx.hero.set(v.x, this.phase === 'intro' || this.podium ? -1e5 : v.y + 0.75, v.z); }
     this.fx.update(vdt, cam);
     w.update(vdt, this.time, cam, this.focus, this.camera.fwd, race, this.phase === 'intro' || this.podium ? race.track.main : me.route, this.phase === 'intro' ? race.track.start : me.p.s);
     if (this.podium) { const l = w.lamp, f = this.podium.focus; l.color.set(0xffc58a); l.intensity = 46; l.position.set(f.x + (cam.position.x - f.x) * 0.62, f.y + 3.0, f.z + (cam.position.z - f.z) * 0.62); }
@@ -270,6 +272,7 @@ export class Session {
     amb('startWind', race.time < 14 ? 0.8 * clamp01(1 - race.time / 14) : 0); amb('forest', space === 'forest' ? 0.7 : 0); amb('cave', inside && w.insideKind === 'cave' ? 0.9 : 0); amb('mine', inside && w.insideKind === 'mine' ? 0.9 : 0); amb('village', end * 0.7);
     const fp = t.pointOn(t.main, t.finish + 4, 0, 2); amb('crowd', clamp01(end * 1.6) * (me.finished ? 1 : 0.7), fp);
     if (!this.hud.finalText && p > t.finish - 345 && this.phase === 'race') { this.hud.finalText = true; A.play('finalCue'); }
+    { const g = race.mountain.groomers[0]; if (g) { const d = Math.hypot(g.x - me.x, g.z - me.z); amb('groomer', d < 190 ? 0.55 + 0.45 * g.speed / GROOMER.speed : 0, g); } }
     const a = race.mountain.avalanche; if (a.active) { const q = t.pointOn(t.main, Math.min(a.front, t.main.length - 1), 0, 2); amb('avalanche', a.stopped ? 0 : clamp01(a.t), q); }
     const av = a.active && !a.stopped ? clamp01(1 - (p - a.front) / 160) : 0; A.music.setState({ first: me.place === 1, final: this.hud.finalStretch, avalanche: av });
   }

@@ -20,6 +20,8 @@ export const propUniforms = {
   /** 0..1 emission of windows, lanterns and light strings. */
   uNight: { value: 0.35 },
   uTime: { value: 0 },
+  /** 1 = edges of needles are smoothed by the samples of the render target, 0 = there are none (low quality). */
+  uCover: { value: 0 },
   uWind: { value: 0.5 },
   /** Direction the wind blows to, xz. */
   uWindDir: { value: new THREE.Vector2(0.8, 0.6) },
@@ -95,11 +97,14 @@ vec3 propPos(vec3 p){
 const FRAG_PARS = /* glsl */`
 varying vec2 vPUv; varying vec4 vPC; varying vec3 vPW; varying vec3 vPN;
 flat varying vec4 vPD; flat varying vec4 vPI;
-uniform float uSnow, uNight; uniform vec3 uSnowTint; uniform float uTime;
+uniform float uSnow, uNight, uCover; uniform vec3 uSnowTint; uniform float uTime;
 float pSnow = 0.; float pAo = 1.;
 float ign(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(.06711056, .00583715)))); }
-/** Dithered cross-fade: the leaving LOD keeps ign < f, the arriving LOD keeps ign >= f. */
-void propFade(float f){ if (f < 1.) { float n = ign(gl_FragCoord.xy); if (f >= 0. ? n >= f : n < -f) discard; } }
+/** Cross-fade without holes: the arriving LOD (f < 0) fades in while the leaving one (f >= 0) is still whole, then that one fades out. */
+float propPart(float f){ return f >= 1. ? 1. : clamp(2. * (f >= 0. ? f : 1. + f), 0., 1.); }
+void propFade(float f){ if (f < 1. && ign(gl_FragCoord.xy) >= propPart(f)) discard; }
+/** Sharp cut-out edge as pixel coverage. */
+float propCut(float a, float f){ if (uCover < .5) { propFade(f); if (a < .5) discard; return 1.; } a = clamp((a - .5) / max(fwidth(a), .0001) + .5, 0., 1.) * propPart(f); if (a < .03) discard; return a; }
 mat3 propTBN(vec3 eye, vec3 N, vec2 uv){
   vec3 q0 = dFdx(eye), q1 = dFdy(eye); vec2 s0 = dFdx(uv), s1 = dFdy(uv); vec3 a = cross(q1, N), b = cross(N, q0);
   vec3 T = a * s0.x + b * s1.x, B = a * s0.y + b * s1.y; float d = max(dot(T, T), dot(B, B)); return mat3(T, B, N) * mat3(vec3(d == 0. ? 0. : inversesqrt(d), 0., 0.), vec3(0., d == 0. ? 0. : inversesqrt(d), 0.), vec3(0., 0., 1.));
@@ -168,19 +173,18 @@ const ROCK_NORMAL = /* glsl */`
   normal = normalize(normal + (viewMatrix * vec4(propFragRot(dW), 0.)).xyz);
 }`;
 const FOLIAGE_MAP = /* glsl */`
-propFade(vPI.w);
 vec4 pA = texture2D(uFoliageD, vPUv); vec4 pM = texture2D(uFoliageN, vPUv);
 { // mip levels thin out needles: give the lost coverage back, then sharpen
   vec2 dx = dFdx(vPUv * vec2(2048., 1024.)), dy = dFdy(vPUv * vec2(2048., 1024.)); float lod = max(0., .5 * log2(max(dot(dx, dx), dot(dy, dy))));
   pA.a *= 1. + lod * .22;
 }
 bool pCore = mod(vPD.w, 2.) > .5;
-if (!pCore && pA.a < .5) discard;
+float pCov = propCut(pCore ? 1. : pA.a, vPI.w);
 vec3 pTint = vPC.rgb * vPC.rgb * 2.; float pFace = gl_FrontFacing ? 1. : 0.;
 pSnow = pCore ? 0. : pFace * smoothstep(.40, .56, pM.b + (uSnow - .5) * .45);
 float pVar = fract(sin(dot(vPI.rgb, vec3(1.)) + vPW.y * 0.) * 43758.5);
 vec3 pNeedle = pA.rgb * vec3(1.55, 1.75, 1.75) * vPI.rgb * pTint * (pFace > .5 ? 1. : .8);
-diffuseColor.rgb = mix(pNeedle, uSnowTint * mix(vec3(1.), pTint, .55), pSnow); diffuseColor.a = 1.;
+diffuseColor.rgb = mix(pNeedle, uSnowTint * mix(vec3(1.), pTint, .55), pSnow); diffuseColor.a = pCov;
 `;
 const FOLIAGE_NORMAL = /* glsl */`
 {
@@ -188,14 +192,13 @@ const FOLIAGE_NORMAL = /* glsl */`
   normal = normalize(propTBN(-vViewPosition, normal, vPUv) * mN);
 }`;
 const IMPOSTOR_MAP = /* glsl */`
-propFade(vPI.w);
 vec2 iDx = dFdx(vPUv), iDy = dFdy(vPUv); vec2 iUv = ign(gl_FragCoord.yx + 17.) < vPMix ? vPUv1 : vPUv;
 vec4 pA = textureGrad(uImpD, iUv, iDx, iDy), pM = textureGrad(uImpN, iUv, iDx, iDy);
 { vec2 dx = iDx * uImpSize, dy = iDy * uImpSize; float lod = max(0., .5 * log2(max(dot(dx, dx), dot(dy, dy)))); pA.a *= 1. + lod * .18; }
-if (pA.a < .5) discard;
+float pCov = propCut(pA.a, vPI.w);
 pSnow = pM.a; vec3 iN = normalize(pM.xyz * 2. - 1.);
 pSnow = clamp(pSnow + (uSnow - .5) * .9 * smoothstep(.1, .7, iN.y), 0., 1.);
-diffuseColor.rgb = mix(pA.rgb * mix(vPI.rgb, vec3(1.), pM.a), uSnowTint * .92, max(0., pSnow - pM.a)); diffuseColor.a = 1.;
+diffuseColor.rgb = mix(pA.rgb * mix(vPI.rgb, vec3(1.), pM.a), uSnowTint * .92, max(0., pSnow - pM.a)); diffuseColor.a = pCov;
 `;
 const IMPOSTOR_NORMAL = /* glsl */`
 { vec3 w = vec3(vPYaw.y * iN.x + vPYaw.x * iN.z, iN.y, vPYaw.y * iN.z - vPYaw.x * iN.x); normal = normalize((viewMatrix * vec4(w, 0.)).xyz); }`;
@@ -302,6 +305,10 @@ export function propMaterial(o: PatchOpts): THREE.MeshStandardMaterial {
   const f = FRAG[o.key] ?? FRAG.solid!;
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0, side: o.key === 'foliage' || o.key === 'impostor' ? THREE.DoubleSide : THREE.FrontSide });
   m.name = `prop_${id}`; m.envMapIntensity = 1;
+  if ((o.key === 'foliage' || o.key === 'impostor') && !o.bake) {
+    // needles: smooth edges through the samples. The alpha channel also marks mirrors (see Pipeline), so it always ends up at 1 here
+    m.alphaToCoverage = true; m.blending = THREE.CustomBlending; m.blendSrc = THREE.OneFactor; m.blendDst = THREE.ZeroFactor; m.blendSrcAlpha = THREE.OneFactor; m.blendDstAlpha = THREE.OneMinusSrcAlphaFactor;
+  }
   const defs: Record<string, string> = {}; if (o.inst) defs.PROP_INST = ''; if (o.key === 'foliage') defs.PROP_TREE = ''; if (o.key === 'impostor') defs.PROP_IMPOSTOR = '';
   m.defines = { ...(m.defines ?? {}), ...defs };
   m.onBeforeCompile = (sh) => {

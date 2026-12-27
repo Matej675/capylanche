@@ -36,7 +36,7 @@ export const DRIFT = {
   hopSpeed: 3.1,           // small hop when DRIFT is pressed
   graceTime: 0.24,         // after the hop, time left to choose a direction
   rateOut: 0.42,           // turn rate when steering out of the drift (wide)
-  rateMid: 1.2,            // turn rate with the stick in the middle
+  rateMid: 1.14,           // turn rate with the stick in the middle
   rateIn: 1.52,            // turn rate when steering into the drift (tight)
   response: 9.5,           // 1/s, how quickly the drift radius follows the stick
   slip: 0.52,              // how far the tail hangs out
@@ -168,11 +168,11 @@ export const ITEM_ODDS: Record<string, [number, number, number, number]> = {
 /** Small differences: about 5% between the extremes, so every sled can win. */
 export const SLED_STATS: Record<string, { top: number; accel: number; handling: number; weight: number; driftWide: number }> = {
   classic:  { top: 1.004, accel: 1.00, handling: 1.00, weight: 1.00, driftWide: 1.0 },
-  bob:      { top: 1.006, accel: 0.92, handling: 0.99, weight: 1.05, driftWide: 1.0 },
-  ring:     { top: 1.001, accel: 1.14, handling: 1.02, weight: 0.78, driftWide: 1.02 },
-  skeleton: { top: 1.006, accel: 1.03, handling: 1.05, weight: 0.82, driftWide: 0.96 },
-  log:      { top: 1.008, accel: 0.98, handling: 0.955, weight: 1.32, driftWide: 1.02 },
-  tub:      { top: 1.003, accel: 0.95, handling: 0.975, weight: 1.2, driftWide: 1.08 },
+  bob:      { top: 1.012, accel: 0.92, handling: 0.99, weight: 1.05, driftWide: 1.0 },
+  ring:     { top: 1.000, accel: 1.14, handling: 1.02, weight: 0.78, driftWide: 1.02 },
+  skeleton: { top: 1.004, accel: 1.03, handling: 1.05, weight: 0.82, driftWide: 0.96 },
+  log:      { top: 1.004, accel: 0.98, handling: 0.955, weight: 1.32, driftWide: 1.02 },
+  tub:      { top: 1.008, accel: 0.95, handling: 0.975, weight: 1.2, driftWide: 1.08 },
 };
 
 export type Difficulty = 'easy' | 'normal' | 'hard';
@@ -218,10 +218,24 @@ export const AVALANCHE = {
   catchUp: 0.12,           // extra speed per metre when further than wanted behind the last racer
   wantGap: 36,
   sight: 20,               // races without a player: distance kept to the last racer
-  heels: 44,               // metres it keeps behind the player. Smaller = more pressure
-  heelsMax: 44,            // top speed (m/s) while it chases the player
+  pace: 32,                // its own speed (m/s) with a player in the race: a clean run just stays ahead of it
+  heels: 26,               // metres behind the player at which it runs at exactly that speed. Smaller = more pressure
+  gain: 0.42,              // extra speed per metre when it is further behind than that
+  ease: 0.16,              // less speed per metre when it is closer: the last metres are won slowly
+  paceMin: 28.5, paceMax: 46,
+  caughtTime: 1.9,         // swallowed: seconds of tumbling along ...
+  caughtSlow: 0.45,        // ... at this share of the normal speed. Costs about two seconds
+  caughtRest: 3.4,         // seconds the wave needs to gather itself again after breaking over the player
   lookBack: 1.55,          // seconds the camera looks back when it breaks loose (the sled steers itself meanwhile)
   pushSpeed: 24,           // speed of a sled swallowed by the snow (you are carried along, never stopped)
+};
+
+/** The piste machine that crawls down the road. */
+export const GROOMER = {
+  speed: 5.5,              // m/s
+  swing: 6,                // metres it wanders to each side of the middle
+  pass: 5,                 // metres always left free beside it
+  wave: 11,                // metres travelled per radian of its zigzag. Bigger = lazier
 };
 
 export const RAIL = { centre: 9, leanGood: 1.07, leanBad: 0.84, jumpKeep: 1 };

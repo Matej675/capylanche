@@ -61,6 +61,7 @@ export class Effects {
   readonly group = new THREE.Group();
   /** Strongest flash of the moment, for materials that want to react without a real light: position, colour x strength. */
   readonly flash = { pos: new THREE.Vector3(), color: new THREE.Color(0, 0, 0), strength: 0 };
+  get hero(): THREE.Vector3 { return this.particles.hero; }
   readonly particles: Particles; readonly tracks: Tracks; readonly decals: Decals; readonly jets: Jets; readonly chunks: Chunks; readonly wall: SnowWall; readonly weather: Weather;
   readonly q: 0 | 1 | 2;
   /** emission multiplier of the quality level */
@@ -82,7 +83,7 @@ export class Effects {
     this.particles = new Particles(assets, this.light, [600, 1200, 2500][q]);
     this.tracks = new Tracks(this.light, SLEDS * 2, [110, 190, 300][q], [5, 9, 14][q]);
     this.decals = new Decals(assets, this.light, [6, 10, 14][q], 10, opts.groundHeight);
-    this.jets = new Jets(this.light, 32); this.chunks = new Chunks(this.light, [40, 80, 150][q]); this.wall = new SnowWall(this.light, q); this.weather = new Weather(this.light, [260, 620, 1300][q], [18, 30, 44][q]);
+    this.jets = new Jets(this.light, 32); this.chunks = new Chunks(this.light, [40, 80, 150][q]); this.wall = new SnowWall(assets, this.light, q); this.weather = new Weather(this.light, [260, 620, 1300][q], [18, 30, 44][q]);
     this.group.name = 'fx'; this.group.matrixAutoUpdate = false;
     this.group.add(this.tracks.mesh, this.decals.mesh, this.chunks.mesh, this.wall.mesh, this.particles.mesh, this.jets.mesh, this.weather.snow, this.weather.lines);
     const n = opts.lights ?? q;
@@ -385,6 +386,17 @@ export class Effects {
     P.tint(1, 1, 1, 1, 1.5 * k); this.ring(PRE.burst, 20, x, h, z, r * 0.8, 6, 13, 1, 5); this.ring(PRE.grains, 26, x, h + 0.5, z, r * 0.7, 4, 11, 4, 11); P.tint();
     this.debris(CHUNK.snow, 34, x, h + 0.6, z, r * 0.7, 3, 10, 3, 10, 0.12, 0.55, 2.6, [0.88, 0.92, 0.98]); this.decals.add(MARK.ring, x, h, z, r * 3.6, 0.8, 1.3, 0.95, 0.97, 1, this.now);
   }
+  /** The piste machine at work: snow rolling off the blade, powder behind the tiller, exhaust, the turning beacon. */
+  groomer(x: number, y: number, z: number, yaw: number, work: number, dt: number): void {
+    const P = this.particles, fx = Math.sin(yaw), fz = Math.cos(yaw), v = 5.5 * work, a = this.now * 5.2, on = Math.max(0, Math.cos(a)); P.plane(x, z, y);
+    if (work > 0.05) {
+      P.tint(1, 1, 1, 0.9, 1.3 * this.big); for (let n = this.count(34 * work, dt); n > 0; n--) { const d = rs(2.3); P.spawn(PRE.burst, x + fx * 4.1 - fz * d, y + rr(0.1, 0.6), z + fz * 4.1 + fx * d, fx * rr(1, 1.7) * v - fz * d * 0.5, rr(0.6, 2.2), fz * rr(1, 1.7) * v + fx * d * 0.5); }
+      P.tint(1, 1, 1, 0.5, 1.5 * this.big); for (let n = this.count(16 * work, dt); n > 0; n--) { const d = rs(2.3); P.spawn(PRE.powder, x - fx * 4.2 - fz * d, y + 0.25, z - fz * 4.2 + fx * d, rs(0.7), rr(0.3, 1.3), rs(0.7)); }
+    }
+    P.tint(0.32, 0.32, 0.34, 0.30, 0.45); for (let n = this.count(12, dt); n > 0; n--) P.spawn(PRE.smokeTrail, x - fx * 0.7 - fz * 0.85, y + 2.95, z - fz * 0.7 + fx * 0.85, -fx * 0.6 + rs(0.3), rr(1.6, 2.6), -fz * 0.6 + rs(0.3));
+    P.tint(); const bx = x + fx * 0.35 + fz * 0.55, bz = z + fz * 0.35 - fx * 0.55; this.fireGlow(bx, y + 3.2, bz, 1.0 + 1.6 * on, 0.35 + 1.3 * on * on, 1, 0.55, 0.06);
+    for (const k of [-0.82, 0.82]) this.fireGlow(x + fx * 2.2 - fz * k, y + 3.08, z + fz * 2.2 + fx * k, 1.3, 0.5, 1, 0.9, 0.66);
+  }
   iceWallBreak(x: number, y: number, z: number): void {
     const P = this.particles, g = this.planeFrom(x, y, z), h = g > -1e5 ? g : y; P.tint(2.4, 4.6, 6.5, 1, 5); P.spawn(PRE.glow, x, h + 2.5, z, 0, 0, 0); P.tint();
     this.debris(CHUNK.ice, 60, x, h + 0.6, z, 2.6, 3, 12, 3, 13, 0.07, 0.40, 3.0, [0.30, 0.60, 0.88]); this.debris(CHUNK.snow, 18, x, h + 1, z, 2.5, 3, 9, 3, 9, 0.12, 0.4, 2.4, [0.88, 0.92, 0.98]);
@@ -436,7 +448,7 @@ export class Effects {
     for (let i = 0; i < n * 0.1; i++) { const p = points[at()], q = rr(0.92, 1.02); lie(p); P.tint(q, q * 1.02, q * 1.07, 1, rr(0.3, 0.85) * k * this.big); P.spawn(PRE.billow, p.x + rs(w * 1.2) + fx * rr(-2, 3), p.y + rr(0.1, 1.9), p.z + rs(w * 1.2) + fz * rr(-2, 3), vx * rr(0.98, 1.2), vy + rr(0.2, 3.5), vz * rr(0.98, 1.2)); }
     for (let i = 0; i < n * 0.75; i++) { const p = points[at()]; lie(p); P.tint(1, 1, 1, 1, rr(1.2, 2.3) * k * this.big); P.spawn(PRE.airPuff, p.x + rs(w * 1.2) + fx * rr(4, 11), p.y + rr(0.2, 3.2), p.z + rs(w * 1.2) + fz * rr(1, 5), vx * rr(1.0, 1.25), vy + rr(0.3, 3), vz * rr(1.0, 1.25)); }
     // the wall behind it: puffs of very different size, dark at the foot, bright where the light hits the top
-    for (let i = 0; i < n * 0.12; i++) { const p = points[at()], u = rr(0.55, 1), s = (rnd() < 0.3 ? rr(1.5, 2.5) : rr(0.45, 1.2)) * k * this.big, q = mixN(0.56, 1.06, clamp01(u * 1.3)); lie(p); const h = u * u * 21 * k; P.tint(q, q * 1.015, q * 1.05, 1, s * (0.8 + 0.9 * u)); P.spawn(PRE.billow, p.x + rs(w * 0.95) - fx * (2 + u * 9), p.y + 1.2 + h, p.z + rs(w * 0.95) - fz * (2 + u * 9), vx * rr(0.9, 1.1) + rs(3), vy * 0.8 + rr(1, 8) * (1 - u * 0.4), vz * rr(0.9, 1.1) + rs(3)); }
+    for (let i = 0; i < n * 0.5; i++) { const p = points[at()], u = rr(0.18, 1.02), s = (rnd() < 0.4 ? rr(1.5, 2.3) : rr(0.7, 1.4)) * k * this.big, q = mixN(0.80, 1.05, clamp01(u * 1.2)); lie(p); const h = u * 19 * k; P.tint(q, q * 1.015, q * 1.05, 1, s * (0.8 + 0.9 * u)); P.spawn(PRE.billow, p.x + rs(w * 0.95) + fx * (7 - u * 11), p.y + 0.8 + h, p.z + rs(w * 0.95) + fz * (7 - u * 11), vx * rr(0.9, 1.1) + rs(3), vy * 0.8 + rr(1, 8) * (1 - u * 0.4), vz * rr(0.9, 1.1) + rs(3)); }
     // one soft cloud of powder above ties them together
     n = this.count(40 * dens, dt); for (let i = 0; i < n; i++) { const p = points[at()], up = rnd(); lie(p); P.tint(1.04, 1.04, 1.05, 1.5, rr(1.6, 3.4) * k * this.big); const b = up < 0.25 ? rr(-6, 0) : rr(3, 14); P.spawn(PRE.cloud, p.x - fx * b + rs(w), p.y + (up < 0.25 ? rr(1, 6) : rr(15, 34)) * k, p.z - fz * b + rs(w), vx * (up < 0.25 ? 0.98 : 0.8), vy * 0.7 + rr(1.5, 6), vz * (up < 0.25 ? 0.98 : 0.8)); }
     // fast powder tongues along the ground in front

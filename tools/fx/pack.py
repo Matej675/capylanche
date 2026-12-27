@@ -1,6 +1,6 @@
 """Builds public/textures/fx: one 1024x7168 strip (7 layers) as colour + opacity pictures, motion vectors and the decal.
 
-layers: 0 fire A, 1 fire B (Unity Labs Paris, CC0), 2 smoke, 3 snow, 4 billow (own simulation, sim.py), 5 sprites, 6 flame
+layers: 0 fire A, 1 fire B (Unity Labs Paris, CC0), 2 smoke, 3 snow, 4 billow (own volumes, billow.py; light and view from sim.py), 5 sprites, 6 flame
 usage: pack.py <folder with the unpacked Unity flipbooks> <folder with the sim .npy files> <public/textures/fx>
 """
 import os, sys

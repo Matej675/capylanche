@@ -142,7 +142,7 @@ export const LOOPS = {
   rescueWinch: l(0.45, 10, 80),
   // world
   avalanche: l(1.0, 45, 900, 0.9), crowd: l(0.6, 30, 260), startWind: l(0.5), cave: l(0.55), mine: l(0.5), forest: l(0.4), village: l(0.45),
-  hotSpring: l(0.45, 9, 90),
+  hotSpring: l(0.45, 9, 90), groomer: l(0.85, 16, 190, 1.2),
 } satisfies Record<string, LoopDef>;
 
 export type LoopName = keyof typeof LOOPS;

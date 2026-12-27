@@ -34,7 +34,7 @@ void main() {
   if (vK.x < 0.5) { sp = pow(max(dot(n, h), 0.0), 60.0) * 5.0; float fr = pow(1.0 - max(dot(n, v), 0.0), 3.0); tr = pow(max(dot(-v, uSunDir), 0.0), 3.0) * 0.6 + 0.12; float cr = smoothstep(0.05, 0.0, abs(vnoise(vL.xy * 2.6 + vK.y * 9.0) - 0.5)) + smoothstep(0.04, 0.0, abs(vnoise(vL.zy * 3.7 + vK.y * 23.0) - 0.5));
     alb = mix(alb * mix(0.42, 1.0, vnoise(vL.xz * 1.7 + vK.y * 41.0)), vec3(0.85, 0.95, 1.0), clamp(fr * 0.7 + cr * 0.45 + 0.35 * smoothstep(0.55, 0.9, n.y), 0.0, 1.0)); }
   else if (vK.x > 2.5) { float g = vnoise(vec2(vL.y * 2.0 + vK.y * 50.0, vL.x * 22.0)); alb *= 0.6 + 0.7 * g; }
-  else if (vK.x > 1.5) { alb *= 0.92 + 0.2 * vnoise(vL.xy * 5.0 + vK.y * 77.0); sky += 0.35; tr = 0.18; }
+  else if (vK.x > 1.5) { alb *= 0.92 + 0.2 * vnoise(vL.xy * 5.0 + vK.y * 77.0); sky += 0.35; tr = 0.42; }
   else alb *= 0.75 + 0.5 * vnoise(vL.xy * 5.0 + vK.y * 77.0);
   vec3 col = alb * (uSun * (d + tr) + uAmb * sky) + uSun * sp * 0.35;
   { float q = vnoise(vL.xy * 4.0 + vK.y * 20.0) * 0.6 + vnoise(vL.zy * 6.5 + vK.y * 31.0) * 0.4, ember = smoothstep(0.11, 0.0, abs(q - 0.5)); col += vec3(6.0, 1.25, 0.10) * vC.a * (ember * ember + 0.05); }

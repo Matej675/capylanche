@@ -1,6 +1,7 @@
 // Main loop: owns the canvas, the current race and the menu scene behind the UI.
 import type * as THREE from 'three';
-import { Pipeline, type Quality } from '../render/Pipeline';
+import { Pipeline, QUALITY, type Quality } from '../render/Pipeline';
+import { propUniforms } from '../render/props/propMaterials';
 import { World } from '../render/world/World';
 import type { AudioEngine } from '../audio/AudioEngine';
 import type { HostLink } from '../net/HostLink';
@@ -33,7 +34,7 @@ export class Game implements GameApi {
   // ---------------------------------------------------------------- quality
   private guess(): Quality { try { const s = localStorage.getItem(STORE); if (s === 'low' || s === 'medium' || s === 'high') return s; } catch { /* private mode */ } const mem = (navigator as { deviceMemory?: number }).deviceMemory ?? 8, cores = navigator.hardwareConcurrency || 8; return mem >= 6 && cores >= 8 ? 'high' : mem >= 4 && cores >= 6 ? 'medium' : 'low'; }
   get quality(): Quality { const q = getSettings().quality; return this.debug?.fixedLevel ?? (q === 'auto' ? this.auto : q); }
-  applyQuality(): void { if (this.session) { this.pending = this.quality; return; } this.pending = null; this.pipe.setQuality(this.quality); }
+  applyQuality(): void { if (this.session) { this.pending = this.quality; return; } this.pending = null; this.pipe.setQuality(this.quality); propUniforms.uCover.value = QUALITY[this.pipe.quality].samples > 1 ? 1 : 0; }
   private readonly fit = (): void => { this.pipe.resize(innerWidth, innerHeight, Math.min(devicePixelRatio || 1, 2.5)); };
   private get target(): number { return getSettings().fps120 ? 1000 / 118 : 1000 / 60; }
 
