@@ -356,7 +356,7 @@ export class Session {
       case 'sling': { const s = S[e.id]; A.playAt('harpoonSnap', s.x, s.y, s.z); say(s, 'happy'); break; }
       case 'splash': fx.splash(e.x, e.y, e.z); A.playAt('splash', e.x, e.y, e.z); break;
       case 'yetiAppear': A.playAt('yetiRoar', e.x, e.y, e.z); if (near(e.x, e.z, 50) > 0) cam.shake(0.5); if (mine(e.target)) link.haptic([120, 60, 120]); break;
-      case 'yetiSwat': A.playAt('yetiSwat', e.x, e.y, e.z); fx.yetiStomp(e.x, e.y, e.z); if (mine(e.target)) { cam.shake(e.hit ? 1 : 0.4); if (e.hit && this.phase === 'race') { cam.beast.set(e.x, e.y, e.z); cam.aside = 0.95; } } break;
+      case 'yetiSwat': A.playAt('yetiSwat', e.x, e.y, e.z); fx.yetiStomp(e.x, e.y, e.z); if (mine(e.target)) { cam.shake(e.hit ? 1 : 0.4); if (e.hit && this.phase === 'race') { cam.beast.set(e.x, e.y, e.z); cam.aside = 0.95; cam.blockers = this.d.world.dressing.items.filter(q => /^(pine|rock|cliff|ice_)/.test(q.name) && Math.hypot(q.x - e.x, q.z - e.z) < 18).map(q => ({ x: q.x, z: q.z, r: /pine/.test(q.name) ? 2.3 * q.scale : 1.3 * q.scale })); } } break;
       case 'event': this.event(e); break;
       case 'iceCrack': fx.iceCrack(e.x, e.y, e.z, e.level); A.playAt(e.level > 2 ? 'iceCrackBig' : 'iceCrackSmall', e.x, e.y, e.z); if (near(e.x, e.z, 25) > 0) { cam.shake(0.2); link.haptic(30); } break;
       case 'section': { const n = SECTION_NAMES[e.section]; if (n && race.time > 1) this.say(n); break; }

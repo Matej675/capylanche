@@ -15,7 +15,9 @@ export class ChaseCamera {
   /** what the look back shows behind the sled: a place on the ground */
   readonly behind = new THREE.Vector3();
   /** seconds left of the side view of the yeti's blow, and where the yeti is */
-  aside = 0; readonly beast = new THREE.Vector3();
+  aside = 0; readonly beast = new THREE.Vector3(); private side = NaN;
+  /** Trees and rocks near the yeti's blow: the side view goes where none of them is in the way. */
+  blockers: { x: number; z: number; r: number }[] = [];
   private yaw = 0; private y = 0; private vy = 0; private dist = 6.2; private fov = 66; private roll = 0; private slide = 0; private trauma = 0; private dip = 0; private dipV = 0; private slope = 0; private fresh = true; private t = 0; private kick = 0;
   private readonly target = new THREE.Vector3();
 
@@ -53,7 +55,7 @@ export class ChaseCamera {
     this.target.set(pos.x + fx * 7 + rx * this.slide * 0.35, this.y + 1.15 + this.slope * 7 + this.dip * 0.4, pos.z + fz * 7 + rz * this.slide * 0.35);
     const c = this.cam; c.up.set(0, 1, 0);
     if (this.trauma > 0) { const q = this.trauma * this.trauma, n = (i: number): number => Math.sin(this.t * (31 + i * 7.3) + i * 2.1) * Math.sin(this.t * (19 + i * 3.1) + i); cx += n(1) * q * 0.4; cy += n(2) * q * 0.4; cz += n(3) * q * 0.4; this.target.y += n(4) * q * 0.5; this.roll += n(5) * q * 0.02; this.trauma = Math.max(0, this.trauma - dt * 1.7); }
-    if (this.aside > 0) { this.aside -= dt; this.asideView(pos, Math.sin(move), Math.cos(move), ground); if (this.aside <= 0) this.fresh = true; return; }
+    if (this.aside > 0) { this.aside -= dt; this.asideView(pos, Math.sin(move), Math.cos(move), ground); if (this.aside <= 0) { this.fresh = true; this.side = NaN; } return; }
     if (this.rear > 0) {
       this.rear -= dt; let bx0 = pos.x - this.behind.x, bz0 = pos.z - this.behind.z; const bl = Math.hypot(bx0, bz0); if (bl > 8 && bl < 220) { bx0 /= bl; bz0 /= bl; } else { bx0 = fx; bz0 = fz; }
       this.rearView(pos, bx0, bz0, ground); if (this.rear <= 0) this.fresh = true; else return;
@@ -65,7 +67,9 @@ export class ChaseCamera {
   /** From the front and the far side: the sled, and the yeti with its raised paw beside it. */
   private asideView(pos: THREE.Vector3, fx: number, fz: number, ground: (x: number, z: number, y: number) => number): void {
     const c = this.cam, b = this.beast, mx = (pos.x + b.x) / 2, mz = (pos.z + b.z) / 2, my = Math.max(pos.y, b.y); let ax = pos.x - b.x, az = pos.z - b.z; const q = ax * fx + az * fz; ax -= q * fx; az -= q * fz; const l = Math.hypot(ax, az) || 1; ax /= l; az /= l;
-    const x = mx + fx * 7.4 + ax * 3.6, z = mz + fz * 7.4 + az * 3.6, y = Math.max(my + 1.5 + this.slope * 7.4, ground(x, z, my + 1) + 0.8);
+    // one place for the whole cut: the first one with a free view, else the one with most room
+    if (Number.isNaN(this.side)) { let best = -1; this.side = 3.6; for (const k of [3.6, 2, 0.4, -1.2, -3]) { let room = 9; for (const q of this.blockers) for (let i = 0; i <= 5; i++) { const t = i / 5 * 0.85, px = mx + (fx * 7.4 + ax * k) * (1 - t), pz = mz + (fz * 7.4 + az * k) * (1 - t); room = Math.min(room, Math.hypot(q.x - px, q.z - pz) - q.r); } if (room > best + 0.3) { best = room; this.side = k; } if (room > 0.8) break; } }
+    const x = mx + fx * 7.4 + ax * this.side, z = mz + fz * 7.4 + az * this.side, y = Math.max(my + 1.5 + this.slope * 7.4, ground(x, z, my + 1) + 0.8);
     c.up.set(0, 1, 0); c.position.set(x, y, z); this.target.set(mx, my + 2.0, mz); c.lookAt(this.target); if (this.trauma > 0) c.rotateZ(Math.sin(this.t * 47) * this.trauma * this.trauma * 0.04); this.fwd.subVectors(this.target, c.position).normalize();
     if (Math.abs(c.fov - 54) > 0.01) { c.fov = 54; c.updateProjectionMatrix(); }
   }
