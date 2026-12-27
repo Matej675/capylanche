@@ -53,7 +53,7 @@ export function groundMaterial(tx: GroundTextures, look: GroundLook, sunDir: THR
       #endif
       uniform sampler2D tSnow, tGroomed, tRockD, tRockN, tIce, tIceN, tGlint;
       uniform vec3 cSnow, cShade, cRock, cIceD, cIceL, uSunDir, uSunCol; uniform float uSparkle, uSss, uCrack, uTime, uFresh; uniform vec4 uInside; float gAo;
-      vec3 gN; float gRough; vec3 gGlow; float gIce; float gSnowW;
+      vec3 gN; float gRough; vec3 gGlow; float gIce, gMirror; float gSnowW;
       vec3 bend(vec3 n, vec2 t) { vec3 T = normalize(vec3(1.0, 0.0, 0.0) - n * n.x); vec3 B = cross(T, n); return normalize(n + T * t.x - B * t.y); }`)
       .replace('#include <color_fragment>', /* glsl */`#include <color_fragment>
       {
@@ -118,15 +118,15 @@ export function groundMaterial(tx: GroundTextures, look: GroundLook, sunDir: THR
           float deep = texture2D(tIce, (p - par * 0.55) * 0.062 + 0.31).y, deep2 = texture2D(tIce, (p - par * 1.5) * 0.027 + 0.7).x;
           vec3 in1 = texture2D(tIceN, q).xyz; float frost = smoothstep(0.52, 0.82, macro * 0.65 + sA.z * 0.45);
           float edge = smoothstep(0.12, 0.62, iceW + (h - 0.5) * 0.55); frost = max(frost, 1.0 - edge) ;
-          vec3 ic = mix(cIceD, cIceL, clamp(pow(deep, 1.7) * 0.75 + pow(i1.x, 2.2) * 0.5 + deep2 * 0.18, 0.0, 1.0));
-          ic += vec3(0.55, 0.75, 0.85) * (pow(i1.x, 6.0) * 0.5 + pow(fine.x, 5.0) * 0.45 * mid);
+          vec3 ic = mix(cIceD, cIceL, clamp(0.10 + pow(deep, 1.7) * 0.42 + pow(i1.x, 2.6) * 0.34 + deep2 * 0.16, 0.0, 1.0));
+          ic += vec3(0.55, 0.75, 0.85) * (pow(i1.x, 7.0) * 0.75 + pow(fine.x, 6.0) * 0.6 * mid);
           #ifdef ROAD
           { // skate scratches and wind-blown snow lie along the road
-            vec3 st = texture2D(tGroomed, vRoad.yx * vec2(0.075, 0.014) + 0.13).xyz; frost = clamp(frost * 0.5 + smoothstep(0.60, 0.92, st.z * 0.62 + sA.z * 0.45) * 0.7 + smoothstep(0.75, 1.02, abs(vRoad.z)) * 0.6, 0.0, 1.0); }
+            vec3 st = texture2D(tGroomed, vRoad.yx * vec2(0.075, 0.014) + 0.13).xyz; frost = clamp(frost * 0.5 + smoothstep(0.60, 0.92, st.z * 0.62 + sA.z * 0.45) * 0.5 + smoothstep(0.75, 1.02, abs(vRoad.z)) * 0.6, 0.0, 1.0); }
           #endif
           float fr = clamp(frost * 0.62, 0.0, 1.0);
           ic = mix(ic, cSnow * 0.9, fr);
-          vec3 inr = bend(N, (in1.xy - 0.5) * 0.9 + (sC.xy - 0.5) * 0.35 + (sA.xy - 0.5) * 0.9 * fr);
+          vec3 inr = bend(N, (in1.xy - 0.5) * 0.5 + (sC.xy - 0.5) * 0.25 + (sA.xy - 0.5) * 0.9 * fr);
           float k = iceW * mix(1.0, edge, 0.7);
           alb = mix(alb, ic, k); nrm = normalize(mix(nrm, inr, k)); rough = mix(rough, mix(0.085, 0.55, fr), k); snowy *= 1.0 - k * (1.0 - fr); gIce = k * (1.0 - fr);
           gGlow += cIceL * vec3(0.10, 0.22, 0.30) * gIce * (0.35 + deep);
@@ -147,7 +147,7 @@ export function groundMaterial(tx: GroundTextures, look: GroundLook, sunDir: THR
         #if defined(ROAD) && !defined(INSIDE)
         alb = mix(alb, vec3(0.035, 0.17, 0.62), dye * 0.8 * snowy + dye * 0.8 * gIce); gGlow *= 1.0 - dye * 0.8;
         #endif
-        diffuseColor.rgb = alb; gN = nrm; gRough = rough; gSnowW = snowy;
+        gMirror = gIce * smoothstep(0.86, 0.95, N.y) * (1.0 - smoothstep(60.0, 110.0, dist)); diffuseColor.rgb = alb; gN = nrm; gRough = rough; gSnowW = snowy;
       }`)
       // no sun inside the mountain, whatever the shadow map says
       .replace('#include <lights_fragment_begin>', inside ? THREE.ShaderChunk.lights_fragment_begin.replace('#if ( NUM_DIR_LIGHTS > 0 )', '#if ( NUM_DIR_LIGHTS > 99 )') : '#include <lights_fragment_begin>')
@@ -157,7 +157,9 @@ export function groundMaterial(tx: GroundTextures, look: GroundLook, sunDir: THR
       #ifdef INSIDE
       reflectedLight.indirectDiffuse *= gAo; reflectedLight.indirectSpecular *= gAo * 1.5;
       #endif`)
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += gGlow;');
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += gGlow;')
+      // smooth ice leaves a mark in the alpha channel: the last pass mirrors the scene there
+      .replace('#include <opaque_fragment>', '#include <opaque_fragment>\n gl_FragColor.a = 1.0 - gMirror;');
   };
   m.customProgramCacheKey = () => `ground${road ? 'R' : ''}${detail}${inside ? 'I' : ''}`;
   return m;

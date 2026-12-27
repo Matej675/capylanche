@@ -77,7 +77,7 @@ export class Game implements GameApi {
   /** One frame. Also called directly by the tests. */
   tick(dt: number): void {
     this.time += dt; this.link.tick(performance.now()); const s = this.session;
-    if (s) { s.update(dt); if (this.session !== s) return; if (!this.broken) this.pipe.render(s.scene, s.camera.cam, s.look, this.time); if (s.podiumDone) s.skip(); }
-    else if (this.stage && !this.broken) { this.stage.update(dt, this.time); this.pipe.render(this.stage.scene, this.stage.camera, this.stage.look, this.time); }
+    if (s) { s.update(dt); if (this.session !== s) return; if (!this.broken) { this.pipe.ground.copy(s.slope); this.pipe.render(s.scene, s.camera.cam, s.look, this.time); } if (s.podiumDone) s.skip(); }
+    else if (this.stage && !this.broken) { this.pipe.ground.set(0, 1, 0); this.stage.update(dt, this.time); this.pipe.render(this.stage.scene, this.stage.camera, this.stage.look, this.time); }
   }
 }

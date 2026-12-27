@@ -41,7 +41,10 @@ function markMaterial(): THREE.SpriteMaterial {
 
 type Phase = 'intro' | 'race' | 'finish' | 'podium' | 'done';
 
+const _slope = new THREE.Vector3();
 export class Session {
+  /** how the ground around the player lies: mirror plane for the ice */
+  readonly slope = new THREE.Vector3(0, 1, 0);
   readonly race: Race; readonly views: RacerView[] = []; readonly camera = new ChaseCamera();
   readonly fx: Effects; readonly look: Partial<Look>; readonly hud: HudState;
   phase: Phase = 'intro'; paused = false; time = 0;
@@ -186,7 +189,7 @@ export class Session {
       this.fx.sled(s.index, v.fx, vdt);
       this.contact.set(s.index, v.pos.x, v.pos.y, v.pos.z, v.yaw, s.grounded ? v.pos.y : this.ground(v.pos.x, v.pos.z, v.pos.y), s.nx, s.ny, s.nz, v.root.visible && cd < 120 && !s.onRail);
     }
-    this.contact.flush();
+    this.contact.flush(); if (me.grounded && !me.onRail) this.slope.lerp(_slope.set(me.nx, me.ny, me.nz), Math.min(1, dt * 9)).normalize();
     if (this.phase !== 'intro') {
       const v = this.views[this.watch]; this.focus.copy(v.pos);
       if (this.phase === 'finish') this.finishCam(dt); else this.camera.update(this.stop > 0 ? dt * 0.25 : dt, me, v.pos, v.yaw, (x, z, y) => this.ground(x, z, y), 2.75 + 2 * (1 - this.d.world.inside));
