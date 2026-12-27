@@ -117,13 +117,13 @@ export function groundMaterial(tx: GroundTextures, look: GroundLook, sunDir: THR
           ic += vec3(0.55, 0.75, 0.85) * (pow(i1.x, 6.0) * 0.5 + pow(fine.x, 5.0) * 0.45 * mid);
           #ifdef ROAD
           { // skate scratches and wind-blown snow lie along the road
-            vec3 st = texture2D(tGroomed, vRoad.yx * vec2(0.21, 0.018) + 0.13).xyz; frost = clamp(frost * 0.55 + smoothstep(0.50, 0.80, st.z * 0.75 + sA.z * 0.35) * 0.75 + smoothstep(0.75, 1.02, abs(vRoad.z)) * 0.5, 0.0, 1.0); }
+            vec3 st = texture2D(tGroomed, vRoad.yx * vec2(0.075, 0.014) + 0.13).xyz; frost = clamp(frost * 0.5 + smoothstep(0.60, 0.92, st.z * 0.62 + sA.z * 0.45) * 0.7 + smoothstep(0.75, 1.02, abs(vRoad.z)) * 0.6, 0.0, 1.0); }
           #endif
           float fr = clamp(frost * 0.62, 0.0, 1.0);
           ic = mix(ic, cSnow * 0.9, fr);
           vec3 inr = bend(N, (in1.xy - 0.5) * 0.9 + (sC.xy - 0.5) * 0.35 + (sA.xy - 0.5) * 0.9 * fr);
           float k = iceW * mix(1.0, edge, 0.7);
-          alb = mix(alb, ic, k); nrm = normalize(mix(nrm, inr, k)); rough = mix(rough, mix(0.13, 0.55, fr), k); snowy *= 1.0 - k * (1.0 - fr); gIce = k * (1.0 - fr);
+          alb = mix(alb, ic, k); nrm = normalize(mix(nrm, inr, k)); rough = mix(rough, mix(0.085, 0.55, fr), k); snowy *= 1.0 - k * (1.0 - fr); gIce = k * (1.0 - fr);
           gGlow += cIceL * vec3(0.10, 0.22, 0.30) * gIce * (0.35 + deep);
         }
         // light that enters the snow and comes out bluish around the terminator, and glitter in the sun

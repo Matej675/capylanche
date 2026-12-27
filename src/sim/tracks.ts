@@ -150,7 +150,7 @@ export const PEAK: TrackDef = {
       points: [{ main: 1416, d: -6.9, dy: 4.4 }, { main: 1432, d: -7, dy: 5.4 }, { u: 0.5, off: 0, y: 3.5 }, { main: 1686, d: 0, dy: 6.2 }, { main: 1702, d: 0, dy: 5.4 }],
     },
     {
-      id: 'lake', name: 'Frozen lake', entry: 'fork', look: 'lake', edge: 'bank', surf: 'ice', hw: 9, difficulty: 0.3, flow: 0.94,
+      id: 'lake', name: 'Frozen lake', entry: 'fork', look: 'lake', edge: 'bank', surf: 'ice', hw: 9, difficulty: 0.3, flow: 0.87,
       points: [{ main: 2302, d: -5 }, { main: 2332, d: -7 }, { main: 2358, d: -13 }, { u: 0.3, off: 9 }, { u: 0.62, off: 14 }, { main: 2672, d: -13 }, { main: 2702, d: -7 }, { main: 2738, d: -4 }],
       gaps: [{ id: 'hole1', s0: 134, s1: 152, d0: -5, d1: 2.5, open: false, kind: 'lake' }, { id: 'hole2', s0: 178, s1: 194, d0: -1, d1: 5.5, open: false, kind: 'lake' }],
       crates: [{ s: 165, ds: [-4, 0, 4] }],

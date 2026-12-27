@@ -198,7 +198,7 @@ export class CapybaraView {
         const beat = Math.sin(h + (s > 0 ? 0 : Math.PI));
         if (style === 0) hand(L1, s, .27, 1.00 + yb + .13 * beat, .36 + .05 * beat, .55, -1, .1, .05, 1, .3, .2, .2, -1, .75);
         else if (style === 1) { if (s > 0) hand(L1, s, .30 + .05 * Math.sin(h * .5), 1.10 + yb + .09 * Math.sin(h), .30, .7, -1, .05, .15, 1, .15, .2, .1, -1, .8); else hand(L1, s, .16, .62 + yb, .36, 1, -.5, .1, -.7, .1, .5, 0, 1, .2, .4); }
-        else hand(L1, s, .10 + .10 * (.5 + .5 * Math.sin(h * 1.6)), .84 + yb + .04 * Math.sin(h * .8), .44, .8, -1, .1, -.1, .8, .6, -.9 * s, 0, 0, .15);
+        else hand(L1, s, .10 + .10 * (.5 + .5 * Math.sin(h * 1.6)), .70 + yb + .04 * Math.sin(h * .8), .46, .8, -1, .1, -.1, .8, .6, -.9 * s, 0, 0, .15);
       }
       L1[C.P + 1] += .075 * hop; L1[C.PR + 2] += .07 * Math.sin(h * .5); L1[C.H] = -.14 + .05 * Math.sin(h); L1[C.H + 2] = .06 * Math.sin(h * .5); if (p.mode === 'stand') for (const o of [C.FL, C.FR]) L1[o + 1] += .045 * hop;
       lerpInto(c, L1, w, 0, C.LID); c[C.SMILE] += 1.0 * w; c[C.JAW] += (.42 + .22 * Math.sin(h * .7)) * w; c[C.LID] += .22 * w; c[C.EARS] += .5 * w;
