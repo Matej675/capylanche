@@ -124,7 +124,7 @@ export class Mountain {
     if (!a.active) {
       const player = race.player;
       if ((player && player.progress > s0 + 70) || race.leader.progress > s0 + 260) {
-        a.active = true; a.front = s0 - 30; a.speed = AVALANCHE.speed; a.t = 0; race.emit({ type: 'avalancheStart' });
+        a.active = true; a.front = Math.max(s0 - 30, (player ?? race.leader).progress - AVALANCHE.startBehind); a.speed = AVALANCHE.speed; a.t = 0; race.emit({ type: 'avalancheStart' });
       }
       return;
     }
@@ -133,6 +133,8 @@ export class Mountain {
     // chase the last racer who is still in front of the snow
     let last = 1e9;
     for (const q of race.sleds) if (!q.finished && q.progress > a.front - 12 && q.progress < last) last = q.progress;
+    // ... but never let it drop out of the player's sight: whoever trails far behind gets caught by the powder
+    const me = race.player; if (me && !me.finished) last = Math.max(last < 1e8 ? last : 0, me.progress - AVALANCHE.sight);
     const gap = last < 1e8 ? last - a.front : 60;
     let v = clamp(AVALANCHE.speed + (gap - AVALANCHE.wantGap) * AVALANCHE.catchUp, 20, AVALANCHE.speedMax + clamp(gap - 90, 0, 60) * 0.3);
     v *= clamp((s1 - a.front) / 60, 0, 1);

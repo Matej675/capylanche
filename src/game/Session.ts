@@ -1,6 +1,6 @@
 // One race from the camera sweep to the podium. Owns the simulation and everything on screen that belongs to it.
 import * as THREE from 'three';
-import { HIT, SIM, SPEED } from '../tuning';
+import { AVALANCHE, HIT, SIM, SPEED } from '../tuning';
 import { CAPYS, color, type ItemId, type SledId } from '../shared/roster';
 import { Race, type Entrant } from '../sim/race';
 import { Rng, clamp, clamp01, lerp, smooth, wrapPi } from '../sim/math';
@@ -51,6 +51,8 @@ export class Session {
   private summary: RaceSummary | null = null; private podium: Podium | null = null;
   private readonly stats = { tricks: 0, driftBoosts: 0, hitsGiven: 0, hitsTaken: 0, routes: new Set<string>(), topKmh: 0 };
   private near = 0; private readonly rec: GhostRecorder | null = null; private readonly ghost: GhostPlayer | null = null; private readonly lesson: Lesson | null = null;
+  /** the light darkens while the avalanche is close */
+  private gloom = 0;
   private pool = { x: 0, y: 0, z: 0, yaw: 0 };
   private crowd: { v: CapybaraView; pose: import('../render/capybara/types').DriverPose; o: THREE.Object3D; t: number }[] = [];
   private sentItem: ItemId | null | undefined; private sentReady = false; private fireworkT = 0; private readonly front: { x: number; y: number; z: number }[] = Array.from({ length: 13 }, () => ({ x: 0, y: 0, z: 0 }));
@@ -204,8 +206,11 @@ export class Session {
     const race = this.race, me = race.sleds[this.watch], cam = this.camera.cam, a = race.mountain.avalanche, m = race.track.main, w = this.d.world;
     if (a.active && !a.stopped && vdt > 0) {
       const hw = m.at(m.hw, a.front) + 9; for (let i = 0; i < 13; i++) { const d = (i / 12 * 2 - 1) * hw, p = race.track.pointOn(m, a.front + 6 * (1 - (d / hw) ** 2), d, 0), f = this.front[i]; f.x = p.x; f.y = p.y; f.z = p.z; }
-      this.fx.avalancheFront(this.front, hw * 2, clamp01(a.t / 1.2), vdt); const gap = me.progress - a.front; if (gap > -10 && gap < 90) this.camera.shake(0.16 * clamp01(1 - gap / 90) + 0.05);
+      this.fx.avalancheFront(this.front, hw * 2, clamp01(0.35 + a.t / 1.2), vdt); const gap = me.progress - a.front, near = gap > -10 ? clamp01(1.25 - gap / 88) : 0; if (near > 0) this.camera.shake(0.18 * near + 0.05);
+      if (near > 0 && this.camera.rear <= 0) { const sp = Math.max(14, me.speed); this.fx.avalancheAir(this.camera.fwd.x, this.camera.fwd.z, sp, me.vy / sp, near, vdt); }
+      this.gloom += (near - this.gloom) * Math.min(1, 2 * vdt);
     }
+    else if (vdt > 0) this.gloom *= Math.exp(-0.8 * vdt);
     const sp = me.speed / SPEED.base, boost = clamp01(me.boostT / 0.3), racing = this.phase === 'race' && !me.busy;
     this.fx.snowfall(race.mountain.weather * (1 - w.inside), 2.2, 1.2); this.fx.speedLines(racing ? clamp01((sp - 1.12) * 1.8) * 0.7 + (me.slipT > 0 ? me.slipT * 0.6 : 0) : 0, boost > 0.1);
     this.fx.update(vdt, cam);
@@ -213,7 +218,7 @@ export class Session {
     // ---- picture mood
     this.flash *= Math.exp(-5 * dt); this.chroma *= Math.exp(-3 * dt); if (this.phase !== 'intro') this.fade = Math.max(0, this.fade - dt * 2.4);
     this.radial += ((racing ? clamp01((sp - 1.25) * 1.3) * 0.5 + boost * 0.35 : 0) - this.radial) * (1 - Math.exp(-6 * dt));
-    const L = this.look, base = w.theme.look; L.radial = this.radial; L.flash = this.flash + (me.buried > 0 ? me.buried * 0.35 : 0); L.chroma = this.chroma; L.fade = this.fade; L.exposure = (base.exposure ?? 1) * (1 + w.inside * 0.12); L.saturation = (base.saturation ?? 1.1) * (1 - race.mountain.weather * 0.08);
+    const L = this.look, base = w.theme.look; L.radial = this.radial; L.flash = this.flash + (me.buried > 0 ? me.buried * 0.35 : 0); L.chroma = this.chroma; L.fade = this.fade; L.exposure = (base.exposure ?? 1) * (1 + w.inside * 0.12) * (1 - 0.2 * this.gloom); L.saturation = (base.saturation ?? 1.1) * (1 - race.mountain.weather * 0.08);
   }
 
   // ------------------------------------------------------------------ sound
@@ -316,7 +321,7 @@ export class Session {
       case 'event': this.event(e); break;
       case 'iceCrack': fx.iceCrack(e.x, e.y, e.z, e.level); A.playAt(e.level > 2 ? 'iceCrackBig' : 'iceCrackSmall', e.x, e.y, e.z); if (near(e.x, e.z, 25) > 0) { cam.shake(0.2); link.haptic(30); } break;
       case 'section': { const n = SECTION_NAMES[e.section]; if (n && race.time > 1) this.say(n); break; }
-      case 'avalancheStart': { const p = race.track.pointOn(race.track.main, Math.max(0, race.mountain.avalanche.front), 0, 3); A.playAt('avalancheStart', p.x, p.y, p.z); this.say('Avalanche!'); this.avOn = true; cam.shake(0.8); link.haptic([200, 80, 200]); break; }
+      case 'avalancheStart': { const p = race.track.pointOn(race.track.main, Math.max(0, race.mountain.avalanche.front), 0, 3); A.playAt('avalancheStart', p.x, p.y, p.z); this.say('Avalanche!'); this.avOn = true; cam.shake(0.8); { const me = S[this.watch], g = me.progress - race.mountain.avalanche.front; if (!me.finished && !me.busy && g > 15 && g < 160 && this.phase === 'race') { cam.rear = AVALANCHE.lookBack; race.handsOff = AVALANCHE.lookBack + 0.12; } } link.haptic([200, 80, 200]); break; }
       case 'avalancheHit': { const s = S[e.id]; A.playAt('avalancheHit', s.x, s.y, s.z); fx.landing(s.x, s.y, s.z, 1, 'powder'); if (mine(e.id)) { cam.shake(0.7); link.haptic([80, 40, 80]); } break; }
       case 'final': this.hud.finalStretch = true; A.play('finalCue'); break;
       case 'finish': this.finished(e.id); break;

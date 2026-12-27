@@ -35,10 +35,10 @@ export const DRIFT = {
   stickNeeded: 0.3,        // how far the stick must be pushed to choose a direction
   hopSpeed: 3.1,           // small hop when DRIFT is pressed
   graceTime: 0.24,         // after the hop, time left to choose a direction
-  rateOut: 0.3,            // turn rate when steering out of the drift (wide)
-  rateMid: 0.72,           // turn rate with the stick in the middle
-  rateIn: 1.26,            // turn rate when steering into the drift (tight)
-  response: 7.5,           // 1/s, how quickly the drift radius follows the stick
+  rateOut: 0.36,           // turn rate when steering out of the drift (wide)
+  rateMid: 0.94,           // turn rate with the stick in the middle
+  rateIn: 1.46,            // turn rate when steering into the drift (tight)
+  response: 9.5,           // 1/s, how quickly the drift radius follows the stick
   slip: 0.52,              // how far the tail hangs out
   slipIn: 0.2,             // extra tail when steering in
   chargeTimes: [0.75, 1.65, 2.85],   // seconds of drifting for blue, orange, purple
@@ -186,12 +186,12 @@ export const RIVALS: Record<Difficulty, {
   catchUp: number;         // biggest speed help when far behind the player
   holdBack: number;        // biggest speed reduction when far ahead of the player
 }> = {
-  easy:   { pace: 0.925, steerNoise: 1.0, driftSkill: 0.45, boostSkill: 0.3, itemDelay: [2.5, 7], aggression: 0.25, mistakes: 2.2, routeSkill: 0.25, catchUp: 0.02, holdBack: 0.06 },
-  normal: { pace: 0.965, steerNoise: 0.6, driftSkill: 0.75, boostSkill: 0.6, itemDelay: [1.5, 5], aggression: 0.55, mistakes: 1.1, routeSkill: 0.5, catchUp: 0.03, holdBack: 0.04 },
-  hard:   { pace: 1.0, steerNoise: 0.3, driftSkill: 0.97, boostSkill: 0.9, itemDelay: [0.7, 3], aggression: 0.85, mistakes: 0.4, routeSkill: 0.8, catchUp: 0.035, holdBack: 0.02 },
+  easy:   { pace: 0.925, steerNoise: 1.0, driftSkill: 0.45, boostSkill: 0.3, itemDelay: [2.5, 7], aggression: 0.25, mistakes: 2.2, routeSkill: 0.25, catchUp: 0.035, holdBack: 0.075 },
+  normal: { pace: 0.965, steerNoise: 0.6, driftSkill: 0.75, boostSkill: 0.6, itemDelay: [1.5, 5], aggression: 0.55, mistakes: 1.1, routeSkill: 0.5, catchUp: 0.05, holdBack: 0.06 },
+  hard:   { pace: 1.0, steerNoise: 0.3, driftSkill: 0.97, boostSkill: 0.9, itemDelay: [0.7, 3], aggression: 0.85, mistakes: 0.4, routeSkill: 0.8, catchUp: 0.055, holdBack: 0.045 },
 };
 /** Distance (m) behind/ahead of the player at which catch-up help is at its maximum. */
-export const CATCH_UP_DISTANCE = 220;
+export const CATCH_UP_DISTANCE = 95;
 
 /** Personal driving styles, multiplied with the difficulty values. */
 export const AI_STYLES: Record<string, { aggression: number; drift: number; routes: number; mistakes: number; line: number; items: number }> = {
@@ -211,9 +211,11 @@ export const ASSIST = { centre: 0.22, wall: 0.55, lookahead: 0.75 };
 export const AVALANCHE = {
   speed: 27.5,             // m/s along the track
   speedMax: 33,            // when far behind the pack
-  startBehind: 95,         // metres behind the last racer near the start of the run
+  startBehind: 56,         // metres behind the player when it breaks loose
   catchUp: 0.12,           // extra speed per metre when further than wanted behind the last racer
-  wantGap: 46,
+  wantGap: 40,
+  sight: 26,               // it follows the last racer, but never falls further behind the player than wantGap + sight
+  lookBack: 1.55,          // seconds the camera looks back when it breaks loose (the sled steers itself meanwhile)
   pushSpeed: 24,           // speed of a sled swallowed by the snow (you are carried along, never stopped)
 };
 

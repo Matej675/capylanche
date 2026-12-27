@@ -28,7 +28,18 @@ export const furUniforms = (): FurUniforms => ({
   uHatPlane: { value: new THREE.Vector4(0, 1, 0, 99) }, uHat: { value: new THREE.Vector4(.05, 1, 0, 1) }, uHat2: { value: new THREE.Vector4(.9, 0, 0, 0) }, uHatBall: { value: new THREE.Vector4(0, 0, 0, 0) }, uShells: { value: 8 }, uTime: { value: 0 }, uTuft: { value: 0 },
 });
 
-const VERT_PARS = /* glsl */`
+/** Muscles seen from behind: x = how far out a haunch or shoulder blade stands, y = the crease around it. p = bind pose. */
+const SHAPE = /* glsl */`
+vec2 backShape(vec3 p) {
+  float ax = abs(p.x), bk = smoothstep(.02, -.14, p.z);
+  float a = distance(vec2(ax, p.y), vec2(.275, .150)) / .225, b = distance(vec2(ax * 1.15, p.y), vec2(.225, .640)) / .165;
+  float puff = max(smoothstep(1., .15, a), smoothstep(1., .1, b) * .7);
+  float cr = max(smoothstep(.26, .0, abs(a - 1.02)) * smoothstep(.02, .14, p.y) * smoothstep(.46, .30, p.y), smoothstep(.30, .0, abs(b - 1.05)) * .75 * smoothstep(.80, .70, p.y));
+  return vec2(puff, cr) * bk;
+}
+`;
+
+const VERT_PARS = SHAPE + /* glsl */`
 attribute vec4 aFlow; attribute vec4 aMisc;
 varying vec3 vMisc; varying vec3 vBind; varying float vLen;
 uniform vec3 uWind; uniform float uFurLen, uShells, uSinge, uTime, uTuft; varying float vTuft; uniform vec4 uHatPlane, uHat, uHat2, uHatBall;
@@ -51,6 +62,7 @@ float furLen = aFlow.w * .06 * uFurLen;
   float sc = position.y + .30 * position.z - .838; furLen *= mix(1., uHat.w, 1. - smoothstep(.05, .10, abs(sc)));
 }
 vLen = furLen;
+{ vec2 bs = backShape(position); transformed += normalize(objectNormal) * (bs.x * .040 - bs.y * .016); }
 #ifdef FUR_SHELL
   vH = (aShell + 1.) / uShells;
   vec3 fl = aFlow.xyz;
@@ -63,7 +75,7 @@ vLen = furLen;
 #endif
 `;
 
-const FRAG_PARS = /* glsl */`
+const FRAG_PARS = SHAPE + /* glsl */`
 varying vec3 vMisc; varying vec3 vBind; varying float vLen, vTuft;
 uniform sampler2D tFur, tRegion, tMarks, tSkin, tStrand;
 uniform vec3 uBase, uBelly, uSnout, uDark, uGrey; uniform vec4 uMarks; uniform float uSinge, uSnow, uShells, uTime;
@@ -96,6 +108,17 @@ const FRAG_COLOR = /* glsl */`
   c = mix(c, uDark * .55, clamp(mk.g * uMarks.y * (1. + (hue - .5) * .5), 0., .96));
   c = mix(c, uDark * .8, mk.b * uMarks.z * .85);
   c = mix(c, vec3(.86, .62, .27), clamp(vTuft * 1.5, 0., .85));
+  // big shapes that read from far away and from behind: dark saddle along the spine, sun-bleached flanks, creases round shoulders and haunches, coarse clumps
+  {
+    float ax = abs(vBind.x), bk = smoothstep(.10, -.10, vBind.z) * smoothstep(1.02, .88, vBind.y) * (1. - furBare);
+    float saddle = exp(-ax * ax / .0125) * bk * smoothstep(.10, .30, vBind.y);
+    vec2 cq = vec2(vBind.x * 15. + sin(vBind.y * 11.) * .6, vBind.y * 5.5 + vBind.z * 6.); float cl = sin(cq.x * 1.7 + sin(cq.y * 1.9) * 1.6) * sin(cq.y * 2.3 + sin(cq.x * 1.3) * 1.4);
+    vec2 bs = backShape(vBind); float puff = bs.x, crease = bs.y;
+    c *= 1. + bk * (.10 * cl * cl - .11 * max(0., -cl) + .07 * cl);
+    c = mix(c, c * vec3(.50, .47, .47), clamp(saddle * .85, 0., 1.));
+    c = mix(c, c * vec3(1.42, 1.33, 1.14) + vec3(.012, .008, .003), clamp(bk * smoothstep(.10, .26, ax) * .38 + puff * .55, 0., 1.));
+    c *= 1. - .62 * clamp(crease, 0., 1.);
+  }
   // agouti: every hair is banded, some run red, some run grey-yellow
   c *= mix(vec3(1.07, .97, .84), vec3(.94, 1.02, 1.12), smoothstep(.15, .85, hue)) * (.92 + .20 * smoothstep(.62, .95, hue));
   c *= mix(lum, .60 + .3 * (lum - .75), furBare * .8);
@@ -134,7 +157,7 @@ const FRAG_LIGHT = /* glsl */`
   reflectedLight.indirectDiffuse *= furAO; reflectedLight.directDiffuse *= mix(1., furAO, .45); reflectedLight.indirectSpecular *= furAO * mix(.45, .38, furEye);
   float rim = pow(1. - nv, 2.6) * (1. - furEye) * (1. - .75 * furBare) * (1. - uSinge * .8);
   vec3 lit = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse;
-  reflectedLight.directDiffuse += lit * rim * .85 + rim * .06 * reflectedLight.indirectDiffuse;
+  reflectedLight.directDiffuse += lit * rim * 1.15 + rim * .14 * reflectedLight.indirectDiffuse;
   if (furEye > .5) {
     vec3 r = reflect(-geometryViewDir, geometryNormal);
     float k = smoothstep(.962, .985, dot(r, normalize(vec3(.38, .62, .69)))) + .30 * smoothstep(.975, .992, dot(r, normalize(vec3(-.45, .18, .88))));

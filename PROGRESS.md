@@ -20,6 +20,9 @@ The account's 5-hour limit was hit at about 02:35 UTC with seven workers running
 ## Critique loops
 | Loop | Handling | Track | Snow+ice | Capybaras | Effects | Menus | Controller | Sound | Overall | Three worst problems |
 |---|---|---|---|---|---|---|---|---|---|---|
+| 1 (08:00) | 7 | 6 | 7 | 6 | 5* | 8 | 7 | 8 (unheard) | 6 | avalanche never seen; race and village feel deserted; capybara is a limbless egg from behind |
+
+*Loop 1: five effect pictures were taken with a stuck camera (fault of the picture tool), so effects were scored provisionally.
 
 ## Known problems
 - none noted

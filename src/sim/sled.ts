@@ -220,7 +220,7 @@ export class Sled {
       this.vertical(dt);
       this.walls(dt);
       this.obstacles();
-      this.catchRail();
+      this.catchRail(dt);
     }
     if (this.rescueT > 0) return;
     this.updateNormal(1 - Math.exp(-14 * dt));
@@ -296,7 +296,7 @@ export class Sled {
     const boosted = this.boostT > 0;
     let surfMul = surf.speed;
     if (boosted) surfMul = Math.max(surfMul, lerp(surfMul, 1, 0.75));
-    let target = SPEED.base * st.top * surfMul * slopeMul * this.pace;
+    let target = SPEED.base * st.top * surfMul * slopeMul * this.pace * (this.route.side?.flow ?? 1);
     if (boosted) target *= this.boostPower;
     if (this.slipOn) target *= 1.045;
     if (this.slowT > 0) target *= this.slowMul;
@@ -500,7 +500,7 @@ export class Sled {
 
   // ------------------------------------------------------------------------------------------- rails
 
-  private catchRail(): void {
+  private catchRail(dt: number): void {
     if (this.hit || this.rescueT > 0) return;
     const t = this.track, r = this.route, p = this.p;
     if (r !== t.main) {
@@ -508,16 +508,32 @@ export class Sled {
       if (g && r.side!.entry === 'fork' && p.s > g[0] && p.s < g[1] - 4 && this.y < r.at(r.y, p.s) + 0.6) this.enterRail();
       return;
     }
-    if (this.grounded) return;
     for (let i = 1; i < t.routes.length; i++) {
       const o = t.routes[i];
-      if (o.side!.entry !== 'cable' || p.s < o.forkS0 - 4 || p.s > o.forkS0 + 50) continue;
+      if (o.side!.entry !== 'cable' || p.s < o.forkS0 - 20 || p.s > o.forkS0 + 50) continue;
+      // the ramp is grooved: whoever rides up on it is led to the cable instead of missing it by a hand's width
+      if (p.s < o.forkS0) {
+        const q = r.ramps.find(k => k.d0 !== undefined && Math.abs(k.s1 - o.forkS0) < 12);
+        if (q && this.grounded && p.s > q.s0 + 2 && p.d > q.d0! - 0.2 && p.d < q.d1! + 0.2) this.guide(r, p.s, p.d, o.x[0], o.z[0], dt);
+      }
+      if (this.grounded || p.s < o.forkS0 - 4) continue;
       tmpP.s = p.s - o.forkS0; t.project(o, this.x, this.z, tmpP, 30);
       const h = o.at(o.y, tmpP.s);
+      if (tmpP.s > 0 && Math.abs(tmpP.d) < 3.6 && this.y > h - 2.8) this.slideTo(o, tmpP.s, -tmpP.d * 4, dt);
       if (tmpP.s > 0.5 && Math.abs(tmpP.d) < 2.7 && this.y < h + 0.7 && this.y > h - 2.6 && this.vy < 6) {
         this.route = o; p.s = tmpP.s; p.d = tmpP.d; this.routesTaken.add(o.id); this.emit({ type: 'route', id: this.index, route: o.id }); this.enterRail(); return;
       }
     }
+  }
+
+  /** Turns the sideways speed towards a point ahead, without touching the forward speed. */
+  private guide(r: Route, s: number, d: number, x: number, z: number, dt: number): void {
+    const dx = x - r.at(r.x, s), dz = z - r.at(r.z, s), fx = r.at(r.fx, s), fz = r.at(r.fz, s), ahead = Math.max(3, dx * fx + dz * fz), off = -dx * fz + dz * fx;
+    this.slideTo(r, s, (off - d) * Math.max(8, this.vx * fx + this.vz * fz) / ahead, dt);
+  }
+  private slideTo(r: Route, s: number, side: number, dt: number): void {
+    const fx = r.at(r.fx, s), fz = r.at(r.fz, s), now = -this.vx * fz + this.vz * fx, add = (side - now) * Math.min(1, 9 * dt);
+    this.vx += -fz * add; this.vz += fx * add;
   }
 
   private enterRail(): void {
@@ -536,7 +552,7 @@ export class Sled {
     const err = clamp01(Math.abs(this.steer - want) - 0.3);
     this.railLean = damp(this.railLean, clamp((want - this.steer) * 0.8, -1, 1), 5, dt);
     const mul = lerp(RAIL.leanGood, RAIL.leanBad, err);
-    let target = SPEED.base * st.top * SURFACE.rail.speed * mul * this.pace;
+    let target = SPEED.base * st.top * SURFACE.rail.speed * mul * this.pace * (r.side!.flow ?? 1);
     if (this.boostT > 0) target *= this.boostPower;
     sp = this.approach(sp, target, dt, st.accel, this.boostT > 0, this.ctl.brake);
     p.s += sp * dt; p.d = damp(p.d, 0, RAIL.centre, dt);

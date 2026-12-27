@@ -4,7 +4,7 @@ import { MAX_SHELLS, type CapybaraAssets } from './assets';
 import { furUniforms, makeFurMaterial, type FurUniforms } from './furMaterial';
 import { IDENTITY, type Identity } from './identity';
 import { OutfitView } from './outfit';
-import { C, HAND, FOOT, chan, clamp, crowd, foot, fromPelvis, grip, hand, hotspring, lerpInto, pelvisHand, relaxedHands, set3, sled, ss, stand, trick, type Chan } from './poses';
+import { C, HAND, FOOT, chan, clamp, crowd, elbows, foot, fromPelvis, grip, hand, hotspring, lerpInto, pelvisHand, relaxedHands, set3, sled, ss, stand, trick, type Chan } from './poses';
 import { Rig } from './rig';
 import { Limb, Spring } from './solver';
 import type { DriverPose } from './types';
@@ -148,7 +148,7 @@ export class CapybaraView {
     q0.setFromRotationMatrix(m).invert(); v2.applyQuaternion(q0); this.acc.lerp(v2, damp(18, dt));
   }
 
-  private handGrip(c: Chan, s: 1 | -1, has: boolean, g: THREE.Vector3): void { if (has) grip(c, s, g.x * s, g.y, g.z); else { relaxedHands(L1); lerpInto(c, L1, 1, s > 0 ? C.HL : C.HR, (s > 0 ? C.HL : C.HR) + HAND); } }
+  private handGrip(c: Chan, s: 1 | -1, has: boolean, g: THREE.Vector3): void { if (has) { grip(c, s, g.x * s, g.y, g.z); elbows(c, s, .1); } else { relaxedHands(L1); lerpInto(c, L1, 1, s > 0 ? C.HL : C.HR, (s > 0 ? C.HL : C.HR) + HAND); } }
 
   private ride(c: Chan, p: DriverPose): void {
     const t = this.t, sp = Math.min(1.6, p.speed), lean = clamp(p.lean), dr = clamp(p.drift), ad = Math.abs(dr), st = clamp(p.steer);

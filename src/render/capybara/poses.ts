@@ -63,9 +63,12 @@ export function sled(c: Chan, posture: DriverPose['posture']): void {
     for (const s of [1, -1]) { grip(c, s, .22, .30, .60); foot(c, s, .27, .07, .40, .75, 1, .35, .25, .35, .90, 0); }
   } else {
     set3(c, C.P, 0, 0, 0); set3(c, C.PR, -.05, 0, 0); set3(c, C.S, .10, 0, 0); set3(c, C.H, .03, 0, 0);
-    for (const s of [1, -1]) { grip(c, s); foot(c, s, .265, .085, .60, .55, 1, 0, .12, .80, .58, 0); }
+    for (const s of [1, -1]) { grip(c, s); elbows(c, s, .1); foot(c, s, .345, .075, .50, .95, .75, 0, .42, .62, .66, 0); }
   }
 }
+
+/** Elbows held out like a rider: they show beside the body from behind. */
+export function elbows(c: Chan, side: number, up: number): void { const o = side > 0 ? C.HL : C.HR; set3(c, o + 3, 1 * side, up + .12, -.35); }
 
 /** Paws resting on the thighs. */
 export function relaxedHands(c: Chan): void { for (const s of [1, -1]) hand(c, s, .255, .335, .315, 1, -.3, -.25, -.12, -.55, .80, .12, .85, .48, .35); }

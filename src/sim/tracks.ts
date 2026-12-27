@@ -131,7 +131,7 @@ export const PEAK: TrackDef = {
       crates: [{ s: 100, ds: [-1.6, 1.6] }],
     },
     {
-      id: 'cable', name: 'Ski lift cable', entry: 'cable', look: 'cable', edge: 'none', surf: 'rail', hw: 1.2, difficulty: 0.55,
+      id: 'cable', name: 'Ski lift cable', entry: 'cable', look: 'cable', edge: 'none', surf: 'rail', hw: 1.2, difficulty: 0.55, flow: 1.05,
       points: [{ main: 1416, d: -6.9, dy: 4.4 }, { main: 1432, d: -7, dy: 5.4 }, { u: 0.5, off: 0, y: 3.5 }, { main: 1686, d: 0, dy: 6.2 }, { main: 1702, d: 0, dy: 5.4 }],
     },
     {
@@ -155,7 +155,8 @@ export const PEAK: TrackDef = {
       crates: [{ s: 66, ds: [0] }],
     },
     {
-      id: 'icewall', name: 'Cracked ice wall', entry: 'fork', look: 'icewall', edge: 'ice', surf: 'ice', hw: 4.6, difficulty: 0.2, closed: true,
+      id: 'icewall', name: 'Cracked ice wall', entry: 'fork', look: 'icewall', edge: 'ice', surf: 'ice', hw: 4.6, difficulty: 0.2, closed: true, flow: 1.16,
+      ramps: [{ s0: 120, s1: 131, height: 1.4, kind: 'ice' }], crates: [{ s: 84, ds: [-1.6, 1.6] }],
       points: [{ main: 3400, d: 5 }, { main: 3426, d: 6.5 }, { main: 3448, d: 13 }, { u: 0.3, off: 0 }, { u: 0.7, off: 0 }, { main: 3606, d: 13 }, { main: 3628, d: 7 }, { main: 3652, d: 5 }],
     },
   ],

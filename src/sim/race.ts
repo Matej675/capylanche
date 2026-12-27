@@ -52,6 +52,8 @@ export class Race {
   private rivalry = new Map<number, { who: number; t: number }>();
   /** When the player lets go of the phone after finishing (or in demos), an autopilot takes over. */
   private autopilot: Rival | null = null;
+  /** Seconds during which the sled steers itself, e.g. while the camera looks back at the avalanche. */
+  handsOff = 0;
 
   constructor(readonly opt: RaceOptions) {
     this.track = new Track(opt.track);
@@ -96,6 +98,7 @@ export class Race {
       const r = this.rivals[s.index];
       if (r) { r.think(dt); s.pace = s.isPlayer ? 1 : r.pace(p); }
       else if (s.finished) { (this.autopilot ??= new Rival(this, s, 'normal', 5)).think(dt); s.pace = 0.9; }
+      else if (this.handsOff > 0) { this.handsOff -= dt; (this.autopilot ??= new Rival(this, s, 'normal', 5)).think(dt); s.pace = 1; }
       else if (this.assist) this.help(s);
     }
     for (const s of this.sleds) if (s.ctl.item !== 0) { const back = s.ctl.item < 0; s.ctl.item = 0; if (!s.finished) this.items.use(s, back); }

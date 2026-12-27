@@ -10,6 +10,8 @@ export class ChaseCamera {
   shakeOn = true;
   /** extra metres behind the sled, e.g. to get the yeti into the picture */
   pull = 0;
+  /** seconds left of a look back over the sled (hard cut in and out) */
+  rear = 0;
   private yaw = 0; private y = 0; private vy = 0; private dist = 6.2; private fov = 66; private roll = 0; private slide = 0; private trauma = 0; private dip = 0; private dipV = 0; private slope = 0; private fresh = true; private t = 0; private kick = 0;
   private readonly target = new THREE.Vector3();
 
@@ -47,6 +49,13 @@ export class ChaseCamera {
     this.target.set(pos.x + fx * 7 + rx * this.slide * 0.35, this.y + 1.15 + this.slope * 7 + this.dip * 0.4, pos.z + fz * 7 + rz * this.slide * 0.35);
     const c = this.cam; c.up.set(0, 1, 0);
     if (this.trauma > 0) { const q = this.trauma * this.trauma, n = (i: number): number => Math.sin(this.t * (31 + i * 7.3) + i * 2.1) * Math.sin(this.t * (19 + i * 3.1) + i); cx += n(1) * q * 0.4; cy += n(2) * q * 0.4; cz += n(3) * q * 0.4; this.target.y += n(4) * q * 0.5; this.roll += n(5) * q * 0.02; this.trauma = Math.max(0, this.trauma - dt * 1.7); }
+    if (this.rear > 0) {
+      this.rear -= dt; const u = this.rear, dd = 5.4 + u * 0.7, sd = 1.5 - u * 0.5;
+      const bx = pos.x + fx * dd + rx * sd, bz = pos.z + fz * dd + rz * sd, by = Math.max(pos.y + 1.5 + this.slope * dd, ground(bx, bz, pos.y + 1) + 0.7);
+      c.position.set(bx + (cx - pos.x + fx * d) * 0.3, by, bz); this.target.set(pos.x - fx * 9, pos.y + 2.1 - this.slope * 9, pos.z - fz * 9); c.lookAt(this.target); this.fwd.set(-fx, -this.slope, -fz).normalize();
+      if (this.rear <= 0) this.fresh = true; if (Math.abs(c.fov - 58) > 0.01) { c.fov = 58; c.updateProjectionMatrix(); }
+      if (this.rear > 0) return;
+    }
     c.position.set(cx, cy, cz); c.lookAt(this.target); c.rotateZ(this.roll);
     if (Math.abs(c.fov - this.fov) > 0.01) { c.fov = this.fov; c.updateProjectionMatrix(); }
     this.fresh = false;

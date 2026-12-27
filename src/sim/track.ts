@@ -87,6 +87,8 @@ export interface SideDef {
   /** Corner rounding radius in metres (default 34). */
   round?: number;
   widths?: { s0: number; s1: number; hw: number }[];
+  /** Speed multiplier for a chute that is faster than the open road. */
+  flow?: number;
   /** 0..1, how brave a rival must be to try it. */
   difficulty: number;
 }

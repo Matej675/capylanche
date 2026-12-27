@@ -1,0 +1,2 @@
+import { Race } from '../src/sim/race'; import { trackDef } from '../src/sim/tracks';
+const r = new Race({ track: trackDef('peak'), entrants: [{ capy: 'miso', sled: 'classic' }], difficulty: 'hard', seed: 1 }); for (const q of r.track.routes) if (q.side) console.log(q.id, 'len', q.length.toFixed(0), 'main', q.mainS[0].toFixed(0), q.mainS[q.mainS.length - 1].toFixed(0), 'fork', q.forkS0.toFixed(0), q.forkS1.toFixed(0), 'merge', q.mergeS0.toFixed(0), q.mergeS1.toFixed(0));
