@@ -40,13 +40,14 @@ export class Hud {
   private readonly map = h('div', 'map', raw('ico top', ICON.summit), h('div', 'cable'), raw('ico low', ICON.village));
   private readonly lane = h('div', 'lane');
   private readonly heads = new Map<CapyId, { el: HTMLElement; u: number; z: number }>();
+  private readonly slide = h('div', 'slide', h('i'));
   private readonly warn = h('div', 'warn', icon('rocket', 'r'), icon('yeti', 'y'), h('i', 'arrow'));
   private readonly edge = h('div', 'edge');
   private readonly big = h('div', 'big');
   private readonly banner = h('div', 'banner', h('span', ''));
   private readonly final = h('div', 'final', h('span', '', 'Final stretch!'));
   private on = false;
-  private s = { place: 0, item: null as ItemId | null, spin: false, armed: false, count: -1, final: false, banner: '', boost: false, warn: false, kind: '' };
+  private s = { place: 0, item: null as ItemId | null, spin: false, armed: false, count: -1, final: false, banner: '', boost: false, warn: false, kind: '', av: -1 };
   private readonly pics = new Map<ItemId, HTMLElement>();
 
   constructor(private readonly ui: Ui) {
@@ -66,9 +67,9 @@ export class Hud {
   private outfit?: Outfit;
   reset(cfg: RaceConfig): void {
     this.outfit = cfg.player.outfit;
-    this.lane.replaceChildren();
+    this.lane.replaceChildren(this.slide);
     this.heads.clear();
-    this.s = { place: 0, item: null, spin: false, armed: false, count: -1, final: false, banner: '', boost: false, warn: false, kind: '' };
+    this.s = { place: 0, item: null, spin: false, armed: false, count: -1, final: false, banner: '', boost: false, warn: false, kind: '', av: -1 };
     this.el.className = `hud ${cfg.mode}`;
     this.itemBox.className = 'item';
     for (const p of this.pics.values()) p.classList.remove('on');
@@ -117,6 +118,8 @@ export class Hud {
     if (h0.boosting !== s.boost) { s.boost = h0.boosting; this.speedBox.classList.toggle('boost', s.boost); }
     if (isFinite(h0.ghostDelta)) { const d = h0.ghostDelta; setText(this.delta, `${d <= 0 ? '−' : '+'}${Math.abs(d).toFixed(1)}`); this.delta.classList.toggle('good', d <= 0); }
 
+    const av = h0.avalanche < 0 ? -1 : Math.round(h0.avalanche * 500);
+    if (av !== s.av) { s.av = av; this.slide.classList.toggle('on', av >= 0); if (av >= 0) this.slide.style.height = `${av / 5}%`; }
     for (const r of h0.racers) {
       let e = this.heads.get(r.capy);
       if (!e) {

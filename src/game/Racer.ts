@@ -1,4 +1,5 @@
 // One racer on screen: sled, capybara, whatever they are holding, and the pose that sells it.
+import { nearFade } from '../render/nearFade';
 import * as THREE from 'three';
 import { SPEED } from '../tuning';
 import { SLEDS, type ItemId, type Outfit } from '../shared/roster';
@@ -43,7 +44,7 @@ export class RacerView {
     this.sled = new SledView(assets.sleds, s.sledId, { lod });
     this.capy = new CapybaraView(assets.capys, s.capyId, outfit, { lod, shells });
     this.capy.setHands(this.sled.handL, this.sled.handR);
-    this.sled.seat.add(this.capy.root); this.root.add(this.sled.root);
+    this.sled.seat.add(this.capy.root); this.root.add(this.sled.root); nearFade(this.root);
     this.pose.posture = SLEDS.find(q => q.id === s.sledId)!.posture;
     this.shield = makeItem('yuzu'); this.shield.visible = false; this.root.add(this.shield);
     this.mark = new THREE.Sprite(this.markMat); this.mark.visible = false; this.root.add(this.mark);

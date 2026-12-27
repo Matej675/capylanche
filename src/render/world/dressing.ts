@@ -96,6 +96,8 @@ export function dress(track: Track, terrain: Terrain, lib: PropLibrary, density:
     if (n && look !== 'icewall') { sign(n, r.mainS[0] - 26, right); if (look !== 'cable') sign(n, r.mainS[0] - 60, right); }
   }
   for (const q of m.ramps) if (q.height > 3 && q.kind !== 'wood') for (const side of [-1, 1]) sign('sign_jump', q.s0 - 34, side);
+  // --- a flag on each side of a jump, so the lip is seen from far away
+  for (const q of m.ramps) for (const side of [-1, 1]) { const hw = m.at(m.hw, q.s1), e = side < 0 ? q.d0 ?? -99 : q.d1 ?? 99; if (Math.abs(e) < hw - 2.5) continue; const p = P(m, q.s1 - 0.5, side * (hw + 1.1)); if (!track.partner(m, q.s1)) put('flag_a', p.x, terrain.height(p.x, p.z), p.z, m.at(m.yaw, q.s1) + (side > 0 ? 0 : Math.PI), 0.85); }
   // --- obstacles in the road
   for (const r of track.routes) for (const o of r.obstacles) {
     const p = P(r, o.s, o.d), y = track.ground(r, p.x, p.z, { s: o.s, d: o.d }), yy = y === -Infinity ? r.at(r.y, o.s) : y;
@@ -128,7 +130,7 @@ export function dress(track: Track, terrain: Terrain, lib: PropLibrary, density:
   }
   // --- strings of flags over the road, where it runs straight
   for (let s = 250, last = 0; s < (v0 > 0 ? v0 - 40 : m.length - 80); s += 6) {
-    const hw = m.at(m.hw, s) + 1.7, id = track.sectionAt(s).id; if (s - last < (id === 'forest' ? 95 : 150) || Math.abs(m.at(m.k, s)) > 0.006 || track.partner(m, s) || m.gaps.some(g => s > g.s0 - 40 && s < g.s1 + 70) || m.ramps.some(r => s > r.s0 - 6 && s < r.s1 + (r.height > 3 ? 110 : 40)) || id === 'waterfall') continue;
+    const hw = m.at(m.hw, s) + 1.7, id = track.sectionAt(s).id; if (s - last < (id === 'forest' ? 230 : 330) || Math.abs(m.at(m.k, s)) > 0.006 || track.partner(m, s) || m.gaps.some(g => s > g.s0 - 40 && s < g.s1 + 70) || m.ramps.some(r => s > r.s0 - 6 && s < r.s1 + (r.height > 3 ? 110 : 40)) || id === 'waterfall') continue;
     if (track.routes.some(r => r.side?.look === 'cable' && s > r.forkS0 - 30 && s < r.forkS1 + 20)) continue;
     const a = P(m, s, hw), b = P(m, s, -hw); if (!free(a.x, a.z) || !free(b.x, b.z)) continue; last = s;
     const ya = terrain.height(a.x, a.z), yb = terrain.height(b.x, b.z), yaw = m.at(m.yaw, s), y = Math.max((ya + yb) / 2 + 6.2, m.at(m.y, s) + 6.4);

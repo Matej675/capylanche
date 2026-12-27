@@ -53,6 +53,7 @@ export class Session {
   private summary: RaceSummary | null = null; private podium: Podium | null = null;
   private readonly stats = { tricks: 0, driftBoosts: 0, hitsGiven: 0, hitsTaken: 0, routes: new Set<string>(), topKmh: 0 };
   private near = 0; private readonly rec: GhostRecorder | null = null; private readonly ghost: GhostPlayer | null = null; private readonly lesson: Lesson | null = null;
+  private readonly arms = Array.from({ length: 14 }, () => ({ x: 0, y: 0, z: 0, fx: 0, fz: 1, slope: 0, side: 1 }));
   /** the light darkens while the avalanche is close */
   private gloom = 0;
   private pool = { x: 0, y: 0, z: 0, yaw: 0 };
@@ -76,7 +77,7 @@ export class Session {
     const th = w.theme; this.fx.setLight(w.sun.dir, _c.set(th.sunColor).multiplyScalar(th.sunPower * 0.3), new THREE.Color(0.42, 0.55, 0.78));
     this.contact = new Contact(scene, this.race.sleds.length); this.items = new Projectiles(this.race, scene, this.fx, d.audio); this.yeti = new YetiView(d.level); scene.add(this.yeti.root); this.yeti.root.visible = false;
     this.camera.shakeOn = d.shake; this.look = { ...th.look };
-    this.hud = { visible: false, place: me.place, total: this.race.sleds.length, item: null, roulette: 0, itemArmed: false, time: 0, kmh: 0, boosting: false, driftLevel: 0, driftCharge: 0, racers: this.race.sleds.map(s => ({ capy: s.capyId, color: color((s.isPlayer ? cfg.player.outfit : CAPYS.find(c => c.id === s.capyId)!.outfit).color).ui, u: 0, isPlayer: s.isPlayer, place: s.place })), warn: 0, warnSide: 0, warnKind: 'rocket', countdown: -1, finalStretch: false, finalText: false, finished: false, ghostDelta: NaN, banner: '' };
+    this.hud = { visible: false, place: me.place, total: this.race.sleds.length, item: null, roulette: 0, itemArmed: false, time: 0, kmh: 0, boosting: false, driftLevel: 0, driftCharge: 0, avalanche: -1, racers: this.race.sleds.map(s => ({ capy: s.capyId, color: color((s.isPlayer ? cfg.player.outfit : CAPYS.find(c => c.id === s.capyId)!.outfit).color).ui, u: 0, isPlayer: s.isPlayer, place: s.place })), warn: 0, warnSide: 0, warnKind: 'rocket', countdown: -1, finalStretch: false, finalText: false, finished: false, ghostDelta: NaN, banner: '' };
     if (cfg.mode === 'trial') { this.rec = new GhostRecorder(); if (cfg.ghost) this.ghost = new GhostPlayer(cfg.ghost, d.assets, scene); }
     if (cfg.mode === 'tutorial') this.lesson = new Lesson(this.race, d.ui);
     this.spectators(); if (d.noIntro || cfg.mode === 'tutorial') this.setPhase('race');
@@ -217,6 +218,10 @@ export class Session {
       { const q = this.front[6]; this.camera.behind.set(q.x, q.y, q.z); } const hw = m.at(m.hw, a.front) + 9; for (let i = 0; i < 13; i++) { const d = (i / 12 * 2 - 1) * hw, p = race.track.pointOn(m, a.front + 6 * (1 - (d / hw) ** 2), d, 0), f = this.front[i]; f.x = p.x; f.y = p.y; f.z = p.z; }
       this.fx.avalancheFront(this.front, hw * 2, clamp01(0.35 + a.t / 1.2), vdt); const gap = me.progress - a.front, near = gap > -10 ? clamp01(1.25 - gap / 88) : 0; if (near > 0) this.camera.shake(0.18 * near + 0.05);
       if (near > 0 && this.camera.rear <= 0) { const sp = Math.max(14, me.speed); this.fx.avalancheAir(this.camera.fwd.x, this.camera.fwd.z, sp, me.vy / sp, near, vdt); }
+      if (near > 0) {
+        const L = this.arms, lead = 26 + 34 * near; for (let i = 0; i < L.length; i++) { const f = L[i], side = i % 2 ? 1 : -1, s = Math.min(m.length - 6, Math.max(a.front, me.progress - 22) + (i >> 1) / (L.length / 2 - 1) * lead), p = race.track.pointOn(m, s, side * (m.at(m.hw, s) + 9 + (i % 3) * 4), 0); f.x = p.x; f.y = p.y; f.z = p.z; f.fx = m.at(m.fx, s); f.fz = m.at(m.fz, s); f.slope = m.at(m.grade, s); f.side = side; }
+        this.fx.avalancheArms(L, Math.max(22, me.speed), near, vdt);
+      }
       this.gloom += (near - this.gloom) * Math.min(1, 2 * vdt);
     }
     else if (vdt > 0) this.gloom *= Math.exp(-0.8 * vdt);
@@ -253,6 +258,7 @@ export class Session {
     h.visible = this.phase === 'race' || (this.phase === 'finish' && this.phaseT < 0.8); h.place = me.place; h.item = me.itemRoulette > 0 ? null : me.item; h.roulette = me.itemRoulette > 0 ? clamp(1 - me.itemRoulette / 1.05, 0.01, 1) : 0; h.itemArmed = me.shieldT > 0;
     h.time = me.finished ? me.finishTime : Math.max(0, race.time); h.kmh = me.kmh * (me.busy ? 0.6 : 1); h.boosting = me.boostT > 0; h.driftLevel = me.driftLevel; h.driftCharge = me.driftDir ? me.driftCharge : 0;
     for (let i = 0; i < race.sleds.length; i++) { const s = race.sleds[i], r = h.racers[i]; r.u = clamp01((s.progress - race.track.start) / total); r.place = s.place; }
+    { const a = race.mountain.avalanche; h.avalanche = a.active && !a.stopped ? clamp01((a.front - race.track.start) / total) : -1; }
     this.goT += dt; h.countdown = race.time < 0 && race.time > -3.02 ? Math.ceil(-race.time) : this.goT < 0.9 ? 0 : -1;
     h.finished = me.finished; if (this.bannerT > 0) { this.bannerT -= dt; if (this.bannerT <= 0) this.banner = ''; } h.banner = this.banner;
     // danger from behind

@@ -247,7 +247,6 @@ export class Effects {
     const o = i * SF, m = this.sl; if (i < 0 || i >= SLEDS) return; level = Math.max(0, Math.min(3, level)); m[o + 7] = level; if (this.now - m[o + 11] > 0.5) return;
     const c = BOOST_COL[level], P = this.particles, fx = Math.sin(m[o + 9]), fz = Math.cos(m[o + 9]), x = m[o] - fx * 1.0, y = m[o + 1] + 0.4, z = m[o + 2] - fz * 1.0, vx = m[o + 3], vy = m[o + 4], vz = m[o + 5], k = 0.8 + level * 0.16;
     P.tint(c[0] * 0.55, c[1] * 0.55, c[2] * 0.55, 1, 1.5 * k); P.spawn(PRE.glow, x, y, z, vx, vy, vz);
-    P.tint(c[0] * 0.5, c[1] * 0.5, c[2] * 0.5, 0.8, 0.95 * k); P.spawn(PRE.ringGlow, x, y, z, vx * 0.92, vy * 0.92, vz * 0.92);
     P.tint(c[0] * 0.8, c[1] * 0.8, c[2] * 0.8, 1, 1.3 * k); let n = this.many(12); for (let j = 0; j < n; j++) P.spawn(PRE.flameTint, x + rs(0.4), y + rs(0.2), z + rs(0.4), vx * rr(0.6, 0.85) + rs(3), vy * 0.8 + rs(2), vz * rr(0.6, 0.85) + rs(3));
     P.tint(c[0] + 1, c[1] + 1, c[2] + 1, 1, 1.5); n = this.many(22 + 8 * level); for (let j = 0; j < n; j++) { const a = rnd() * 6.28, v = rr(2, 7); P.spawn(PRE.iceSpark, x, y, z, vx * 0.75 + fz * Math.cos(a) * v, vy * 0.75 + Math.sin(a) * v, vz * 0.75 - fx * Math.cos(a) * v); }
     P.tint(); P.planeAt(x, m[o + 1], z, 0, 1, 0); this.ring(PRE.powder, 9, x, m[o + 1], z, 0.3, 2, 5, 0.6, 2.4, vx * 0.6, vy * 0.6, vz * 0.6);
@@ -259,7 +258,6 @@ export class Effects {
     for (let q = -1; q <= 1; q += 2) {
       const x = m[o] - fx * 0.5 + fz * 0.42 * q, z = m[o + 2] - fz * 0.5 - fx * 0.42 * q;
       P.tint(c[0] * 0.5, c[1] * 0.5, c[2] * 0.5, 1, 0.9 + level * 0.16); P.spawn(PRE.glow, x, y, z, vx, vy, vz);
-      P.tint(c[0] * 0.55, c[1] * 0.55, c[2] * 0.55, 1, 0.42 + level * 0.08); P.spawn(PRE.ringGlow, x, y, z, vx, vy, vz);
       P.tint(c[0] + 0.8, c[1] + 0.8, c[2] + 0.8, 1, 1.2 + level * 0.2); const n = this.many(10 + 7 * level); for (let j = 0; j < n; j++) { const a = rnd() * 6.28, v = rr(2, 5.5); P.spawn(PRE.iceSpark, x, y, z, vx * 0.88 + Math.cos(a) * v, vy * 0.9 + rr(1, 5.5), vz * 0.88 + Math.sin(a) * v); }
     }
     P.tint();
@@ -348,8 +346,8 @@ export class Effects {
   // ------------------------------------------------------------------ items and events
   crateBreak(x: number, y: number, z: number): void {
     const P = this.particles, c = this.c0; this.carry(x, y, z, 0.62, c); this.planeFrom(x, y, z);
-    P.tint(1.6, 3.4, 5.0, 1, 1.5); P.spawn(PRE.glow, x, y, z, c.x, c.y, c.z); P.tint(1.2, 2.4, 3.6, 0.9, 1.0); P.spawn(PRE.ringGlow, x, y, z, c.x, c.y, c.z); P.tint();
-    this.debris(CHUNK.ice, 18, x, y - 0.3, z, 0.55, 2, 7, 1.5, 7, 0.05, 0.19, 1.3, [0.40, 0.70, 0.95], 0, c.x, c.z); this.ball(PRE.iceChip, 16, x, y, z, 0.5, 2, 7, 2, c.x, c.y, c.z); this.ball(PRE.twinkle, 14, x, y, z, 0.7, 1, 5, 1.5, c.x, c.y, c.z);
+    P.tint(1.6, 3.4, 5.0, 1, 1.5); P.spawn(PRE.glow, x, y, z, c.x, c.y, c.z); P.tint();
+    this.debris(CHUNK.ice, 24, x, y - 0.3, z, 0.55, 2, 7, 1.5, 7, 0.04, 0.13, 0.9, [0.40, 0.70, 0.95], 0, c.x, c.z); this.ball(PRE.iceChip, 16, x, y, z, 0.5, 2, 7, 2, c.x, c.y, c.z); this.ball(PRE.twinkle, 14, x, y, z, 0.7, 1, 5, 1.5, c.x, c.y, c.z);
     P.tint(0.95, 1, 1.05, 0.7, 0.55); this.ball(PRE.burst, 7, x, y, z, 0.5, 1, 4, 0.5, c.x, c.y, c.z); P.tint();
   }
   splash(x: number, y: number, z: number): void {
@@ -426,6 +424,21 @@ export class Effects {
     const near = clamp01(1.6 - d / 110); n = this.count(58 * dens * near, dt); for (let i = 0; i < n; i++) { const p = points[at()]; P.tint(1, 1, 1, 1, 1.25 * this.big); P.planeAt(p.x, p.y, p.z, 0, 1, 0); P.pa = vy / Math.max(sp, 1) * fx; P.pb = vy / Math.max(sp, 1) * fz; P.pc = p.y - P.pa * p.x - P.pb * p.z; P.spawn(PRE.burst, p.x + rs(w * 0.6) + fx * 1.5, p.y + 0.3, p.z + rs(w * 0.6) + fz * 1.5, vx * rr(1.05, 1.4), vy * 1.1 + rr(0.3, 3), vz * rr(1.05, 1.4)); }
     n = this.count(34 * dens * near, dt); for (let i = 0; i < n; i++) { const p = points[at()]; P.tint(1, 1, 1, 1, 2.0); P.spawn(PRE.grains, p.x + rs(w * 0.6), p.y + 0.5 + rnd() * 2, p.z + rs(w * 0.6), vx * rr(1.05, 1.45), vy + rr(2, 8), vz * rr(1.05, 1.45)); }
     if (near > 0) { n = this.count(20 * dens * near, dt); for (let i = 0; i < n; i++) { const p = points[at()], s = mixN(0.14, 0.7, rnd() ** 2.2); this.chunks.add(CHUNK.snow, p.x + rs(w * 0.6) + fx, p.y + 0.5, p.z + rs(w * 0.6) + fz, vx * rr(1.05, 1.35), vy + rr(2, 7), vz * rr(1.05, 1.35), s, s * rr(0.7, 1.1), s, rr(0.7, 1.4), 0.88, 0.92, 0.98, 0, P.pa, P.pb, P.pc); } }
+    P.tint();
+  }
+
+  /** The arms of the avalanche: snow pouring down both sides of the valley, level with the racers and ahead of them.
+   *  points = places on the slopes, fx fz slope = direction of the run there, v = speed. */
+  avalancheArms(points: readonly { x: number; y: number; z: number; fx: number; fz: number; slope: number; side: number }[], v: number, amount: number, dt: number): void {
+    if (dt <= 0 || amount <= 0.02) return; const P = this.particles, N = points.length, n = this.count(115 * amount, dt);
+    for (let i = 0; i < n; i++) {
+      const p = points[(rnd() * N) | 0], g = this.planeFrom(p.x + rs(5), p.y, p.z + rs(5)), u = rnd(), y = g > -1e5 ? g : p.y; if (g < -1e5) P.plane(p.slope * p.fx, p.slope * p.fz, p.y - p.slope * (p.fx * p.x + p.fz * p.z));
+      // it runs along the valley and spills a little towards the road
+      const inX = p.fz * p.side * 2.5, inZ = -p.fx * p.side * 2.5, q = v * rr(0.9, 1.25), k = amount * this.big;
+      if (u < 0.7) { const w = mixN(0.62, 1, rnd()); P.tint(w, w * 1.01, w * 1.04, 1, rr(0.7, 1.25) * k); P.spawn(PRE.billow, p.x + rs(5), y + rr(0.6, 5) , p.z + rs(5), p.fx * q + inX, p.slope * q + rr(0.5, 4), p.fz * q + inZ); }
+      else if (u < 0.85) { P.tint(1, 1, 1, 1, rr(0.7, 1.2) * k); P.spawn(PRE.cloud, p.x + rs(5), y + rr(4, 11), p.z + rs(5), p.fx * q * 0.85, p.slope * q + rr(1, 4), p.fz * q * 0.85); }
+      else { const s = mixN(0.2, 0.75, rnd() ** 2); this.chunks.add(CHUNK.snow, p.x + rs(4), y + 0.6, p.z + rs(4), p.fx * q * 1.1 + inX, p.slope * q + rr(2, 7), p.fz * q * 1.1 + inZ, s, s * 0.9, s, rr(0.8, 1.5), 0.88, 0.92, 0.98, 0, P.pa, P.pb, P.pc); }
+    }
     P.tint();
   }
 

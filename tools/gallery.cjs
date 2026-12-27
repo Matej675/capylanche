@@ -7,7 +7,7 @@ const SHOTS = [
   ['rpg', [T(700)[0], 0.6, "game.session.give('rpg')", 0.8, "game.session.press('item')", 0.25]], ['boom', [T(1200)[0], 0.5, "blast(16)", 0.22]], ['boom2', [0.55]], ['boosters', [T(560)[0], 0.4, "game.session.give('boosters')", 0.3, "game.session.press('item')", 0.9]], ['yeti', [T(1100)[0], 0.5, 'yeti()', 'steer(0, false)', "until(r => r.items.yeti?.phase === 'chase' && r.items.yeti.gap < 3.4)", 0.05]], ['swat', ['steer(0, false)', "until(r => r.items.yeti?.phase === 'swat')", 0.25]], ['tut1', [4.6, 'nap', 0.1]], ['tut2', ['game.session.lesson.go("drift")', 0.6, 'nap', 0.1]], ['tut3', ['game.session.lesson.go("item")', 0.8, 'nap', 0.1]], ['tut4', ['game.session.lesson.go("jump")', 0.6, 'nap', 0.1]], ['pause', ['game.session.press("pause")', 0.1, 'nap', 0.1]],
   ['podium', [T(5020)[0], 3, "until(() => ui.current && /podium/.test(ui.current.el.className))", 5, 'nap']], ['results', ['game.skip()', 1.5, 'nap']],
   // one uninterrupted race: x<second>
-  ...[5, 11, 18, 26, 34, 42, 50, 58, 66, 74, 82, 90, 98, 106, 114, 122, 130, 138].map((t, i, a) => ['x' + t, [t - (a[i - 1] ?? -4)]]),
+  ...(process.env.XS ? process.env.XS.split(',').map(Number) : [5, 11, 18, 26, 34, 42, 50, 58, 66, 74, 82, 90, 98, 106, 114, 122, 130, 138]).map((t, i, a) => ['x' + t, [t - (a[i - 1] ?? -4)]]),
 ];
 (async () => {
   const [dir, q = 'high', w = '960', h = '600', only] = process.argv.slice(2); fs.mkdirSync(dir, { recursive: true });

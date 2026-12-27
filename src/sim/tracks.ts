@@ -75,14 +75,23 @@ export const PEAK: TrackDef = {
   ],
   ramps: [
     { s0: 500, s1: 515, height: 1.9, kind: 'snow' },                       // forest gate kicker
+    { s0: 640, s1: 652, height: 1.5, kind: 'snow', d0: 1, d1: 8 },
+    { s0: 848, s1: 860, height: 1.4, kind: 'snow', d0: -8, d1: -1 },
     { s0: 928, s1: 940, height: 1.5, kind: 'snow', d0: -1, d1: 7 },
+    { s0: 1096, s1: 1108, height: 1.5, kind: 'snow', d0: 0, d1: 8 },
     { s0: 1394, s1: 1416, height: 4.2, kind: 'wood', d0: -9.2, d1: -4.6 },   // up to the ski lift cable
     { s0: 1818, s1: 1846, height: 5.6, kind: 'ice' },                      // canyon jump
     { s0: 2278, s1: 2290, height: 1.3, kind: 'snow', d0: 1, d1: 8 },
+    { s0: 2404, s1: 2416, height: 1.4, kind: 'snow', d0: -3, d1: 5 },
+    { s0: 2604, s1: 2616, height: 1.5, kind: 'snow', d0: 0, d1: 8 },
+    { s0: 3130, s1: 3142, height: 1.5, kind: 'snow', d0: 0, d1: 8 },
     { s0: 3344, s1: 3358, height: 1.7, kind: 'snow', d0: -7, d1: 3 },
+    { s0: 3556, s1: 3568, height: 1.4, kind: 'snow', d0: -8, d1: -1 },
+    { s0: 3762, s1: 3776, height: 1.7, kind: 'snow', d0: -4, d1: 4 },
     { s0: 3992, s1: 4028, height: 8.2, kind: 'ice' },                      // frozen waterfall giant ramp
     { s0: 4372, s1: 4386, height: 1.8, kind: 'snow', d0: -10, d1: -1 },
     { s0: 4652, s1: 4666, height: 1.8, kind: 'snow', d0: 0, d1: 9 },
+    { s0: 4858, s1: 4870, height: 1.4, kind: 'wood', d0: -8, d1: -2 },
     { s0: 4956, s1: 4968, height: 1.5, kind: 'wood', d0: -4, d1: 4 },
   ],
   gaps: [
@@ -101,11 +110,17 @@ export const PEAK: TrackDef = {
   ],
   obstacles: [
     { s: 604, d: -6.8, r: 0.9, kind: 'tree' },
+    { s: 764, d: -0.5, r: 1.5, kind: 'rock' },
     { s: 806, d: 7.2, r: 0.9, kind: 'tree' },
     { s: 1016, d: 8.4, r: 1.0, kind: 'tree' },
+    { s: 1252, d: -1.5, r: 1.7, kind: 'rock' },
     { s: 1590, d: 7.4, r: 0.9, kind: 'tree' },
     { s: 1992, d: 6.5, r: 1.6, kind: 'ice' },
+    { s: 2064, d: 1.0, r: 1.7, kind: 'ice' },
+    { s: 2562, d: -2.5, r: 1.5, kind: 'ice' },
     { s: 3008, d: 5.6, r: 1.5, kind: 'rock' },
+    { s: 3500, d: -1.5, r: 1.6, kind: 'ice' },
+    { s: 3872, d: 0.5, r: 1.6, kind: 'ice' },
     { s: 4214, d: -4.5, r: 1.7, kind: 'rock' },
     { s: 4288, d: 5.5, r: 1.9, kind: 'rock' },
     { s: 4350, d: -8.5, r: 1.6, kind: 'rock' },
@@ -135,19 +150,19 @@ export const PEAK: TrackDef = {
       points: [{ main: 1416, d: -6.9, dy: 4.4 }, { main: 1432, d: -7, dy: 5.4 }, { u: 0.5, off: 0, y: 3.5 }, { main: 1686, d: 0, dy: 6.2 }, { main: 1702, d: 0, dy: 5.4 }],
     },
     {
-      id: 'lake', name: 'Frozen lake', entry: 'fork', look: 'lake', edge: 'bank', surf: 'ice', hw: 9, difficulty: 0.3, flow: 0.96,
+      id: 'lake', name: 'Frozen lake', entry: 'fork', look: 'lake', edge: 'bank', surf: 'ice', hw: 9, difficulty: 0.3, flow: 0.94,
       points: [{ main: 2302, d: -5 }, { main: 2332, d: -7 }, { main: 2358, d: -13 }, { u: 0.3, off: 9 }, { u: 0.62, off: 14 }, { main: 2672, d: -13 }, { main: 2702, d: -7 }, { main: 2738, d: -4 }],
       gaps: [{ id: 'hole1', s0: 134, s1: 152, d0: -5, d1: 2.5, open: false, kind: 'lake' }, { id: 'hole2', s0: 178, s1: 194, d0: -1, d1: 5.5, open: false, kind: 'lake' }],
       crates: [{ s: 165, ds: [-4, 0, 4] }],
     },
     {
-      id: 'cave', name: 'Ice cave', entry: 'fork', look: 'cave', edge: 'tunnel', surf: 'ice', hw: 4.4, difficulty: 0.55, flow: 0.74,
+      id: 'cave', name: 'Ice cave', entry: 'fork', look: 'cave', edge: 'tunnel', surf: 'ice', hw: 4.4, difficulty: 0.55, flow: 0.72,
       points: [{ main: 2822, d: -3.5 }, { main: 2848, d: -4.5 }, { main: 2874, d: -8 }, { u: 0.2, off: 10 }, { u: 0.46, off: -22 }, { u: 0.74, off: 14 }, { main: 3220, d: -10 }, { main: 3246, d: -5 }, { main: 3275, d: -3.5 }],
       crates: [{ s: 204, ds: [-1.6, 1.6] }],
       ramps: [{ s0: 236, s1: 246, height: 1.2, kind: 'ice' }],
     },
     {
-      id: 'mine', name: 'Abandoned mine', entry: 'fork', look: 'mine', edge: 'tunnel', surf: 'rock', hw: 3.6, difficulty: 0.8, flow: 0.9,
+      id: 'mine', name: 'Abandoned mine', entry: 'fork', look: 'mine', edge: 'tunnel', surf: 'rock', hw: 3.6, difficulty: 0.8, flow: 0.88,
       points: [{ main: 2806, d: -9.5 }, { main: 2832, d: -10.5 }, { main: 2854, d: -15 }, { u: 0.14, off: -26 }, { u: 0.36, off: -58 }, { u: 0.56, off: -34, y: -2 }, { u: 0.78, off: -46, y: -2 }, { main: 3283, d: -13 }, { main: 3308, d: -7 }, { main: 3342, d: -5 }],
       rail: [84, 338],
       ramps: [{ s0: 206, s1: 218, height: 1.5, kind: 'wood' }],

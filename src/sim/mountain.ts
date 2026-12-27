@@ -123,7 +123,7 @@ export class Mountain {
     const [s0, s1] = def;
     if (!a.active) {
       const player = race.player;
-      if ((player && player.progress > s0 + 70) || race.leader.progress > s0 + 260) {
+      if (player ? player.progress > s0 + 70 : race.leader.progress > s0 + 260) {
         a.active = true; a.front = Math.max(s0 - 30, (player ?? race.leader).progress - AVALANCHE.startBehind); a.speed = AVALANCHE.speed; a.t = 0; race.emit({ type: 'avalancheStart' });
       }
       return;
@@ -137,6 +137,8 @@ export class Mountain {
     const me = race.player; if (me && !me.finished) last = Math.max(last < 1e8 ? last : 0, me.progress - AVALANCHE.sight);
     const gap = last < 1e8 ? last - a.front : 60;
     let v = clamp(AVALANCHE.speed + (gap - AVALANCHE.wantGap) * AVALANCHE.catchUp, 20, AVALANCHE.speedMax + clamp(gap - 90, 0, 60) * 0.3);
+    // on the player's heels: always close enough to be seen and heard, a fall lets it catch up
+    if (me && !me.finished) v = clamp(me.speed + (me.progress - a.front - AVALANCHE.heels) * 0.32, 21, AVALANCHE.heelsMax);
     v *= clamp((s1 - a.front) / 60, 0, 1);
     a.speed += (v - a.speed) * Math.min(1, 2 * dt); a.front += a.speed * dt;
     if (a.front > s1 - 2 || a.speed < 0.6) { a.stopped = true; }

@@ -131,8 +131,8 @@ export function groundMaterial(tx: GroundTextures, look: GroundLook, sunDir: THR
         gGlow += uSunCol * vec3(0.50, 0.70, 1.0) * uSss * snowy * smoothstep(-0.55, 0.25, ndl) * (1.0 - smoothstep(0.1, 0.8, ndl)) * alb;
         #if DETAIL > 0
         if (near > 0.01 && ndl > 0.0) {
-          vec3 rv = texture2D(tGlint, p * 1.9 + V.xz * 0.02).xyz * 2.0 - 1.0; vec3 H = normalize(uSunDir + V);
-          float g = smoothstep(0.990, 0.9995, dot(normalize(rv + nrm * 0.6), H)); gGlow += uSunCol * g * uSparkle * near * snowy;
+          vec3 rv = texture2D(tGlint, p * 1.15 + V.xz * 0.02).xyz * 2.0 - 1.0; vec3 H = normalize(uSunDir + V);
+          float g = smoothstep(0.9935, 0.9998, dot(normalize(rv + nrm * 0.6), H)); gGlow += uSunCol * g * uSparkle * near * snowy;
         }
         #endif
         #ifdef INSIDE

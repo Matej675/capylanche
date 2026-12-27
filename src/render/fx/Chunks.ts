@@ -16,7 +16,7 @@ void main() {
   if (k > 2.5) p = clamp(p * 1.9, -1.0, 1.0);
   else if (k > 1.5) p *= 1.0 + 0.16 * (w.x + w.y);
   else { p *= 1.0 + 0.30 * (w.x + w.z); if (k < 0.5) p = p * (1.0 - 0.45 * smoothstep(0.1, 1.0, p.y)) + vec3(w.y * 0.1, 0.0, 0.0); }
-  vL = p; vec3 wp = c0.xyz + turn(c1, p * c2.xyz); vP = wp; vC = c3; vK = vec2(k, s);
+  vL = p; float nearK = smoothstep(1.4, 5.0, distance(c0.xyz, cameraPosition)); vec3 wp = c0.xyz + turn(c1, p * c2.xyz * nearK); vP = wp; vC = c3; vK = vec2(k, s);
   vec4 mvPosition = viewMatrix * vec4(wp, 1.0); gl_Position = projectionMatrix * mvPosition;
   #include <fog_vertex>
 }`;

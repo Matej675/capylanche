@@ -22,6 +22,7 @@ The account's 5-hour limit was hit at about 02:35 UTC with seven workers running
 |---|---|---|---|---|---|---|---|---|---|---|
 | 1 (08:00) | 7 | 6 | 7 | 6 | 5* | 8 | 7 | 8 (unheard) | 6 | avalanche never seen; race and village feel deserted; capybara is a limbless egg from behind |
 | 2 (08:20) | 7.5 | 7 | 8 | 7 | 6.5 | 8 | 8 | 8 (unheard) | 7 | avalanche clouds cut off in straight lines and too small; bobble hat turns into a bald pink skull from behind; road wide, white and empty |
+| 3 (08:40) | 7.5 | 6 | 7 | 6 | 6 | 8 | 7.5 | 7.5 (unheard) | 6.5 | avalanche hardly exists in the forward view; road looks empty, jumps are white on white; racers next to the camera block the view and turn black when hit |
 
 *Loop 1: five effect pictures were taken with a stuck camera (fault of the picture tool), so effects were scored provisionally.
 
@@ -31,3 +32,4 @@ The account's 5-hour limit was hit at about 02:35 UTC with seven workers running
 ## What each loop changed
 - **Loop 1:** camera looks back at the avalanche, more powder, rivals stay closer, filled stands, lanterns, spectators and bathers, capybara backs with shoulders and arms, snow sprays repainted, exact hats on all portraits.
 - **Loop 2:** every cloud fades into the ground, the avalanche is one towering front that the camera frames, knitted hats keep their colour and pattern, road 10 to 15% narrower with trees, rocks, flag strings and village fences close by, a lodge closes the view after the finish, new podium view, side view of the yeti's blow, soft contact shadows, phone symbols deeper in colour.
+- **Loop 3:** the avalanche stays 45-55 m behind the player and pours down both sides of the run in front of the camera, and it eats up the route line in the HUD; blue dye arrows and flags on every jump, seven more jumps and five more rocks on the main road; racers right in front of the camera dissolve; soot only in patches, red seat pad; ice shards smaller and never huge next to the camera; hard ring glows removed; half as many flag strings; rivals on the other side of the route line; lighter plate behind item pictures. Graphics memory from 488 to 327 MB.

@@ -132,7 +132,7 @@ const FRAG_COLOR = /* glsl */`
   #endif
   // soot: uneven, darkest on the tips
   float s = uSinge * smoothstep(.95, .25, hue * .55 + .45 * fur.r - uSinge * .55 + .10) * (1. - furEye);
-  c = mix(c, vec3(.010, .009, .009) + c * .06, clamp(s, 0., .97)); furRough = mix(furRough, .97, s);
+  c = mix(c, vec3(.022, .019, .018) + c * .16, clamp(s, 0., .86)); furRough = mix(furRough, .97, s);
   diffuseColor.rgb = mix(vec3(dot(c, vec3(.30, .55, .15))), c, .90);
 }
 `;
@@ -155,7 +155,7 @@ const FRAG_LIGHT = /* glsl */`
 {
   float nv = saturate(dot(geometryNormal, geometryViewDir));
   reflectedLight.indirectDiffuse *= furAO; reflectedLight.directDiffuse *= mix(1., furAO, .45); reflectedLight.indirectSpecular *= furAO * mix(.45, .38, furEye);
-  float rim = pow(1. - nv, 2.6) * (1. - furEye) * (1. - .75 * furBare) * (1. - uSinge * .8);
+  float rim = pow(1. - nv, 2.6) * (1. - furEye) * (1. - .75 * furBare) * (1. - uSinge * .3);
   vec3 lit = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse;
   reflectedLight.directDiffuse += lit * rim * 1.15 + rim * .14 * reflectedLight.indirectDiffuse;
   if (furEye > .5) {
