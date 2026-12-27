@@ -126,7 +126,7 @@ export class Session {
     if (this.phase === 'intro') { if (b === 'drift' || b === 'item' || b === 'confirm') this.skip(); return; }
     if (this.phase === 'podium') { if (b === 'drift' || b === 'confirm') this.skip(); return; }
     if (b === 'pause') { this.d.ui.onPauseRequest(); return; }
-    if (this.d.autopilot) return;
+    if (this.d.autopilot && b !== 'item' && b !== 'itemBack') return;
     if (b === 'drift') me.ctl.driftPress = true;
     else if (b === 'item') me.ctl.item = 1; else if (b === 'itemBack') me.ctl.item = -1;
   }

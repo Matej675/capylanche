@@ -11,7 +11,7 @@ let assets: Assets | null = null, loading: Promise<void> | null = null;
 
 /** Colours are stored as square roots; the fur keeps the normals of the body below, so both sides of a lock are lit alike. */
 function material(kind: (typeof PARTS)[number], sway: { value: THREE.Vector3 }, map: THREE.Texture | null): THREE.MeshStandardMaterial {
-  const fur = kind === 'fur', m = new THREE.MeshStandardMaterial({ name: 'yeti_' + kind, vertexColors: true, roughness: fur ? 0.88 : kind === 'skin' ? 0.58 : 0.16, metalness: 0, map, alphaTest: fur ? 0.38 : 0, side: fur ? THREE.DoubleSide : THREE.FrontSide });
+  const fur = kind === 'fur', m = new THREE.MeshStandardMaterial({ name: 'yeti_' + kind, vertexColors: true, color: fur ? 0xe9eaec : 0xffffff, roughness: fur ? 0.88 : kind === 'skin' ? 0.58 : 0.16, metalness: 0, map, alphaTest: fur ? 0.38 : 0, side: fur ? THREE.DoubleSide : THREE.FrontSide });
   m.onBeforeCompile = s => {
     if (fur) s.uniforms.uSway = sway;
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vBindP;${fur ? 'uniform vec3 uSway; varying float vTip;' : ''}`)

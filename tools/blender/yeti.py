@@ -246,6 +246,8 @@ def locks(so, part, sdf, p, bone_w, width, segs, r, lmul=1.0, dirs=None):
         nn, d, l = n[i], f[i], L[i] * lmul * r.uniform(.78, 1.25); a = r.normal(0, .20); s = np.cross(nn, d); d = d * np.cos(a) + s * np.sin(a); s = np.cross(nn, d); lf = lift[i] * r.uniform(.6, 1.5); wd = width * r.uniform(.8, 1.25) * (.7 + .6 * l)
         tw = r.normal(0, .42); s0 = s * np.cos(tw) + nn * np.sin(tw); pt, dr = p[i] - nn * .035 - d * .05, d * np.cos(lf * 1.6) + nn * np.sin(lf * 1.6); P, Q, U, C = [], [], [], []; cell = r.integers(4); flip = r.random() < .5; curl = r.normal(0, .18)
         tint = SHADE + (TIP - SHADE) * np.clip(.62 + .55 * noise(p[i:i + 1], 2.3, 8)[0] + r.normal(0, .20), 0, 1); tint = tint + (WARM - tint) * np.clip(.38 * noise(p[i:i + 1], 1.7, 9)[0] + .12 + r.normal(0, .12), 0, .55)
+        if part == 'body':                                                  # silver back, darker forearms and shins: reads against snow
+            y_, x_ = p[i][1], abs(p[i][0]); g_ = max(ss(.25, -.45, nn[2]) * ss(1.5, 2.3, y_) * (1 - ss(1.0, 1.4, x_)) * .62, ss(2.5, 1.7, y_) * ss(1.15, 1.45, x_) * .45, ss(1.2, .6, y_) * .45); tint = tint + (lin('8296b2') - tint) * g_
         for k in range(segs + 1):
             t = k / segs; ww = wd * (.86 + .30 * t - .32 * t * t); c = ROOTC + (tint - ROOTC) * ss(-.12, .62, t); c = c * (.45 + .55 * occ[i] ** .8 + (1 - occ[i]) * .25 * t) * (.86 + .14 * t)
             nr = nn * (.92 - .25 * t) + dr * .16 + s * (.30 * np.sin(tw)); 
@@ -292,8 +294,9 @@ raw['hand'] = nets(hand, J['handL'] - A(.40, 1.05, .45), J['handL'] + A(.75, .45
 print({k: len(v[1]) for k, v in raw.items()}, flush=True)
 fur_texture()
 glb = Glb(); glb.skeleton([(n, PAR[n], J[n]) for n in ORDER])
-SPEC = [dict(body=1500, head=4300, jaw=1300, hand=1650, foot=700, fb=1880, fh=500, fj=130, segs=3, wb=.255, wh=.150, sides=8, eye=14), dict(body=560, head=1150, jaw=330, hand=430, foot=170, fb=690, fh=215, fj=50, segs=2, wb=.41, wh=.23, sides=5, eye=8)]
+SPEC = [dict(body=1500, head=4300, jaw=1300, hand=1650, foot=700, fb=1880, fh=500, fj=130, segs=3, wb=.255, wh=.150, sides=8, eye=14), dict(body=560, head=1150, jaw=330, hand=430, foot=170, fb=690, fh=215, fj=50, segs=2, wb=.50, wh=.26, sides=5, eye=8)]
 for lod, S in enumerate(SPEC):
+    if lod: UNDER = UNDER + (SHADE * .8 - UNDER) * .75                       # fewer locks: the coat below must look like fur too
     sk = Soup()
     for nm, f in (('body', body), ('head', head), ('jaw', jaw), ('hand', hand), ('foot', foot)):
         v, t = reduce(*raw[nm], S[nm])

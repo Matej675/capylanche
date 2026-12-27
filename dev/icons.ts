@@ -77,8 +77,8 @@ window.icon = s => {
     const id = s.id as ItemId, I = ITEM[id], o = new THREE.Group(); setGrenadeLamp(1); tickHotWater(3.2);
     if (id === 'boosters') for (const x of [-1, 1]) { const b = makeItem('boosters'), k = centre(b); b.position.x = x * new THREE.Box3().setFromObject(b).getSize(new THREE.Vector3()).x * .56 - k.c.x; o.add(b); }
     else if (id === 'yeti') {
-      const y = new YetiView(2); for (let i = 0; i < 30; i++) y.update(1 / 60, { phase: 'horn', t: 1, speed: 0 }); const f = new THREE.Group(); f.add(y.root); y.root.scale.setScalar(.2); y.root.position.set(0, 0, 0); f.rotation.y = .3;
-      o.add(f); y.root.updateMatrixWorld(true); const hd = y.root.getObjectByName('head')!.getWorldPosition(new THREE.Vector3()); const pl = (x: number, y: number, z: number, d: number): THREE.Plane => { const n = new THREE.Vector3(x, y, z).normalize(); return new THREE.Plane(n, d - n.dot(hd)); }; renderer.clippingPlanes = [pl(0, 1, .35, .10), pl(1, .8, 0, .15), pl(-1, .8, 0, .15)];
+      const y = new YetiView(2); for (let i = 0; i < 30; i++) y.update(1 / 60, { phase: 'horn', t: 1, speed: 0 }); for (const b of ['upperL', 'upperR']) y.root.getObjectByName(b)!.scale.setScalar(.001); const f = new THREE.Group(); f.add(y.root); y.root.scale.setScalar(.2); y.root.position.set(0, 0, 0); f.rotation.y = .3;
+      o.add(f); y.root.updateMatrixWorld(true); const hd = y.root.getObjectByName('head')!.getWorldPosition(new THREE.Vector3()); const pl = (x: number, y: number, z: number, d: number): THREE.Plane => { const n = new THREE.Vector3(x, y, z).normalize(); return new THREE.Plane(n, d - n.dot(hd)); }; renderer.clippingPlanes = [pl(0, 1, .55, .065), pl(1, .75, 0, .155), pl(-1, .75, 0, .19)];
       const horn = makeItem('horn'), k = centre(horn); horn.position.sub(k.c); const hg = new THREE.Group(); hg.add(horn); hg.scale.setScalar(.20 / k.r); hg.rotation.set(-.35, 1.15, 0); hg.position.set(hd.x + .06, hd.y - .09, hd.z + .36); o.add(hg);
       stage.add(o); const c = new THREE.Vector3(hd.x, hd.y + .02, hd.z); aim(c, 6, 4, 3, .5); fit(w, h, .03); render(w, h); g2.drawImage(canvas, 0, 0, w, h); return out.toDataURL('image/webp', .92);
     } else o.add(makeItem(I.model));
@@ -88,7 +88,7 @@ window.icon = s => {
   } else {
     const wear = s.kind === 'hat' || s.kind === 'scarf', id = (wear ? 'miso' : s.id) as CapyId, d = capyDef(id), v = s.kind === 'hat' ? capyOn(id, s.id as HatId, 'none') : s.kind === 'scarf' ? capyOn(id, 'none', s.id as ScarfId) : capyOn(id, d.outfit.hat, s.kind === 'head' ? 'none' : d.outfit.scarf), S = d.scale;
     const t = v.headTop.parent!.getWorldPosition(new THREE.Vector3()); t.y += .28 * S;  renderer.toneMappingExposure = 1.75; scene.environmentIntensity = 1.15; const at = (y: number, z: number, size: number, yaw: number, pitch: number): void => { const c = new THREE.Vector3(t.x, t.y + y * S, t.z + z * S); aim(c, yaw, pitch, 4, .8); cam.fov = 2 * Math.atan(size * S / 2 / 4) * 180 / Math.PI; };
-    if (s.kind === 'capy') { at(-.24, .10, .98, 32, 8); mask = 'bust'; }
+    if (s.kind === 'capy') { at(-.25, .10, 1.06, 32, 8); mask = 'bust'; }
     else if (s.kind === 'head') { renderer.clippingPlanes = [new THREE.Plane(new THREE.Vector3(0, 1, .42).normalize(), -(new THREE.Vector3(0, 1, .42).normalize().dot(new THREE.Vector3(t.x, t.y - .30 * S, t.z))))]; at(-.1, .12, 1, 34, 7); fit(w, h, .05); }
     else if (s.kind === 'hat') { at(s.id === 'yuzu' ? .06 : -.05, .02, s.id === 'yuzu' ? .42 : .60, 32, 10); mask = 'soft'; }
     else { if (s.id === 'long') at(-.52, -.05, .96, 138, 10); else at(-.42, .06, .78, 30, 8); mask = 'soft'; }
