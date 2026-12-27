@@ -47,7 +47,7 @@ export interface Preset {
 const VERT = /* glsl */`
 precision highp float;
 attribute vec4 a0, a1, a2, a3, a4, a5;
-uniform vec3 uSunDir, uHero; uniform float uVeil;
+uniform vec3 uSunDir, uHero; uniform float uVeil; uniform vec4 uSleds[8];
 varying vec2 vUv; varying vec4 vCol; varying vec3 vW, vU, vH; varying vec2 vG;
 flat varying vec4 vF;   // layer, mode, grid, frame
 flat varying vec4 vP;   // additive, heat, erode, back light
@@ -80,7 +80,11 @@ void main() {
   vUv = c * 0.5 + 0.5; vCol = vec4(a1.rgb, al); vF = vec4(layer, mode, grid, a2.z); vP = vec4(a3.w, a4.y, a2.w, back);
   vec4 mvPosition = mv; gl_Position = projectionMatrix * mv;
   // draw big soft puffs as if they were a little closer: hides hard cuts against the ground and sleds
-  if (mode < 1.5 && a4.z > 0.0) { vec4 q = projectionMatrix * vec4(mv.xy, mv.z + min(size * 0.95 + 0.1, dist * 0.35), 1.0); gl_Position.z = q.z / q.w * gl_Position.w; }
+  // but never in front of a driver they are really behind: that would paint them over the body and cut them off at its edge
+  if (mode < 1.5 && a4.z > 0.0) {
+    float lift = min(size * 0.95 + 0.1, dist * 0.35), cz = viewMatrix[0].z * a0.x + viewMatrix[1].z * a0.y + viewMatrix[2].z * a0.z + viewMatrix[3].z;
+    for (int i = 0; i < 8; i++) if (uSleds[i].w > 0.5) { vec3 h = (viewMatrix * vec4(uSleds[i].xyz, 1.0)).xyz; float g = h.z - cz; if (h.z < -0.5 && g > 0.15) { float off = length(mv.xy * (h.z / min(mv.z, -0.1)) - h.xy); lift = mix(max(min(lift, g - 1.0), 0.0), lift, smoothstep(1.3 + size, 2.2 + size * 1.5, off)); } }
+    vec4 q = projectionMatrix * vec4(mv.xy, mv.z + lift, 1.0); gl_Position.z = q.z / q.w * gl_Position.w; }
   if (al * thin < 0.003) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
   #include <fog_vertex>
 }`;
@@ -152,6 +156,10 @@ export class Particles {
   windX = 0; windZ = 0;
   /** Middle of the watched driver, far below the ground when there is none. */
   readonly hero = new THREE.Vector3(0, -1e5, 0);
+  /** Middle of every driver near the camera, w = 1 if seen in this frame. */
+  private readonly sleds = Array.from({ length: 8 }, () => new THREE.Vector4());
+  private readonly seen = new Uint8Array(8);
+  sled(i: number, x: number, y: number, z: number): void { this.sleds[i].set(x, y, z, 1); this.seen[i] = 2; }
   /** 1 = the driver is inside the avalanche: clouds between camera and driver get thinner still, so a shape stays visible. */
   readonly veil = { value: 0 };
 
@@ -170,7 +178,7 @@ export class Particles {
     g.instanceCount = 0;
     this.mat = new THREE.ShaderMaterial({
       vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false, fog: true, premultipliedAlpha: true, side: THREE.DoubleSide, toneMapped: false,
-      uniforms: { ...fogUniforms(), ...lightUniforms(light), tAtlas: { value: assets.atlas }, tMotion: { value: assets.motion }, uHero: { value: this.hero }, uVeil: this.veil },
+      uniforms: { ...fogUniforms(), ...lightUniforms(light), tAtlas: { value: assets.atlas }, tMotion: { value: assets.motion }, uHero: { value: this.hero }, uVeil: this.veil, uSleds: { value: this.sleds } },
     });
     this.mat.name = 'fx-particles'; this.mat.forceSinglePass = true;
     const m = this.mesh = new THREE.Mesh(g, this.mat); m.frustumCulled = false; m.renderOrder = 30; m.matrixAutoUpdate = false; m.name = 'fx-particles';
@@ -245,7 +253,7 @@ export class Particles {
   }
 
   /** Sorts far to near and writes the instance buffer. */
-  write(cam: THREE.PerspectiveCamera): void {
+  write(cam: THREE.PerspectiveCamera): void { for (let i = 0; i < 8; i++) { if (this.seen[i] > 0) this.seen[i]--; else this.sleds[i].w = 0; }
     const e = cam.matrixWorldInverse.elements, zx = e[2], zy = e[6], zz = e[10], zw = e[14], head = this.head, next = this.next, n = this.n;
     head.fill(-1);
     const lg = BUCKETS / Math.log2(1 + 900);
