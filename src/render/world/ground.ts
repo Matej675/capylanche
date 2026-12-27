@@ -82,7 +82,7 @@ export function groundMaterial(tx: GroundTextures, look: GroundLook, sunDir: THR
         vec2 t = (sA.xy - 0.5) * 1.5 * mix(0.35, 1.0, mid) + (sC.xy - 0.5) * 1.1;
         float macro = sC.z, h = sA.z * 0.6 + macro * 0.4;
         #if DETAIL > 0
-        vec3 sB = texture2D(tSnow, mat2(0.8, -0.6, 0.6, 0.8) * p * 0.71).xyz; t += (sB.xy - 0.5) * 1.0 * near; h += (sB.z - 0.5) * 0.25 * near;
+        vec3 sB = texture2D(tSnow, mat2(0.8, -0.6, 0.6, 0.8) * p * 0.71).xyz; t += (sB.xy - 0.5) * 1.7 * near; h += (sB.z - 0.5) * 0.5 * near;
         #endif
         vec3 alb = mix(cShade, cSnow, clamp(0.35 + h * 0.75, 0.0, 1.0)); float rough = 0.86;
         #ifdef ROAD
@@ -93,8 +93,8 @@ export function groundMaterial(tx: GroundTextures, look: GroundLook, sunDir: THR
           vec3 g2 = texture2D(tGroomed, vRoad.yx * vec2(0.31, 0.022) + 0.37).xyz;
           float cord = sin(vRoad.y * 6.2832 / 0.34) * 0.5 + 0.5; float cordW = near * (0.55 - 0.4 * wear) * smoothstep(0.2, 0.7, macro + 0.2);
           vec2 tr = (g.xy - 0.5) * 0.7 + (g2.xy - 0.5) * 0.55 + vec2(cos(vRoad.y * 6.2832 / 0.34) * 0.32 * cordW, 0.0);
-          t = mix(t, t * 0.6 + tr, packed_);
-          vec3 road = mix(cShade * 0.93, cSnow, clamp(0.12 + g.z * 0.28 + g2.z * 0.2 + h * 0.36 + cord * cordW * 0.16, 0.0, 1.0)) * mix(1.0, 0.94, wear);
+          t = mix(t, t * 0.6 + tr * 1.25, packed_);
+          vec3 road = mix(cShade * 0.93, cSnow, clamp(0.02 + g.z * 0.36 + g2.z * 0.27 + h * 0.36 + cord * cordW * 0.22, 0.0, 1.0)) * mix(1.0, 0.94, wear);
           alb = mix(alb, road, packed_ * 0.9); rough = mix(rough, 0.62 - 0.16 * wear, packed_);
         }
         #endif
