@@ -14,32 +14,33 @@ const CAPSULE = new THREE.CapsuleGeometry(0.33, 0.62, 2, 7); CAPSULE.translate(0
 const SHADE = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
 
 /** Freezes a pose and merges close vertices: about a tenth of the triangles, enough for figures seen from ten metres and more. */
-function bake(assets: Assets, celebrate: number): Baked {
+function bake(assets: Assets, celebrate: number, CELL: number): Baked {
   const v = new CapybaraView(assets.capys, 'miso', { hat: 'none', scarf: 'none', color: 'cherry' }, { lod: 1, shells: 0 }), p = { ...defaultPose(), mode: 'stand' as const, celebrate };
   for (let i = 0; i < 70; i++) { v.root.updateMatrixWorld(true); v.update(1 / 60, p); }
   v.root.updateMatrixWorld(true); let skin: THREE.SkinnedMesh | null = null; v.root.traverse(o => { const m = o as THREE.SkinnedMesh; if (m.isSkinnedMesh && !skin && !Array.isArray(m.material) && m.material.name === 'capySkin') skin = m; });
   const mesh = skin as unknown as THREE.SkinnedMesh; mesh.skeleton.update();
-  const at = mesh.geometry.getAttribute('position'), ix = mesh.geometry.index!, CELL = 0.08, cells = new Map<string, number>(), sum: number[][] = [], map = new Int32Array(at.count), b = new THREE.Vector3(), w = new THREE.Vector3();
+  const at = mesh.geometry.getAttribute('position'), ix = mesh.geometry.index!, cells = new Map<string, number>(), sum: number[][] = [], map = new Int32Array(at.count), b = new THREE.Vector3(), w = new THREE.Vector3();
   for (let i = 0; i < at.count; i++) {
     b.fromBufferAttribute(at, i); const head = b.y > 0.86 ? 0.8 : 1, k = [b.x, b.y, b.z].map(q => Math.round(q / (CELL * head))).join();
-    let c = cells.get(k); if (c === undefined) { c = sum.length; cells.set(k, c); sum.push([0, 0, 0, 0, 0]); }
+    let c = cells.get(k); if (c === undefined) { c = sum.length; cells.set(k, c); sum.push([0, 0, 0, 0, 0, 0, 0, 0]); }
     mesh.getVertexPosition(i, w).applyMatrix4(mesh.matrixWorld); const s = sum[c];
-    // darker nose, ears and paws, lighter belly
-    const nose = b.y > 0.9 && b.z > 0.34 ? 0.45 : b.y > 1.17 && b.z < 0 ? 0.5 : 1, belly = b.z > 0.12 && b.y < 0.75 && Math.abs(b.x) < 0.22 ? 1.28 : 1;
-    s[0] += w.x; s[1] += w.y; s[2] += w.z; s[3] += nose * belly * (b.y < 0.06 ? 0.55 : 1); s[4]++; map[i] = c;
+    // darker paws, lighter belly; the face is painted per pixel from the resting position
+    const nose = b.y > 1.17 && b.z < 0 ? 0.6 : 1, belly = b.z > 0.12 && b.y < 0.75 && Math.abs(b.x) < 0.22 ? 1.28 : 1;
+    s[0] += w.x; s[1] += w.y; s[2] += w.z; s[3] += nose * belly * (b.y < 0.06 ? 0.55 : 1); s[4]++; s[5] += b.x; s[6] += b.y; s[7] += b.z; map[i] = c;
   }
-  const pos = new Float32Array(sum.length * 3), col = new Float32Array(sum.length * 3), idx: number[] = [], seen = new Set<string>();
-  sum.forEach((s, i) => { pos.set([s[0] / s[4], s[1] / s[4], s[2] / s[4]], i * 3); const c = s[3] / s[4]; col.set([c, c, c], i * 3); });
+  const pos = new Float32Array(sum.length * 3), col = new Float32Array(sum.length * 3), rest = new Float32Array(sum.length * 3), idx: number[] = [], seen = new Set<string>();
+  sum.forEach((s, i) => { pos.set([s[0] / s[4], s[1] / s[4], s[2] / s[4]], i * 3); const c = s[3] / s[4]; col.set([c, c, c], i * 3); rest.set([s[5] / s[4], s[6] / s[4], s[7] / s[4]], i * 3); });
   for (let i = 0; i < ix.count; i += 3) { const t = [map[ix.getX(i)], map[ix.getX(i + 1)], map[ix.getX(i + 2)]], k = [...t].sort((x, y) => x - y).join(); if (t[0] === t[1] || t[1] === t[2] || t[0] === t[2] || seen.has(k)) continue; seen.add(k); idx.push(...t); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('rest', new THREE.BufferAttribute(rest, 3)); g.setIndex(idx); g.computeVertexNormals();
   const top = v.headTop.getWorldPosition(new THREE.Vector3()), neck = v.root.getObjectByName('neck')!.getWorldPosition(new THREE.Vector3()); v.dispose();
   return { body: g, neck, top };
 }
 
 export class Crowd {
   private readonly group = new THREE.Group(); private readonly time = { value: 0 }; private readonly meshes: THREE.InstancedMesh[] = []; private readonly mats: THREE.Material[] = []; private readonly own: THREE.BufferGeometry[] = [];
+  private readonly sets: { body: THREE.InstancedMesh; wear: THREE.InstancedMesh; plain: THREE.InstancedMesh; m: Float32Array; c: Float32Array; w: Float32Array }[] = [];
   constructor(world: World, assets: Assets, share: number) {
-    baked ??= [bake(assets, 1), bake(assets, 0.25)];
+    baked ??= [bake(assets, 1, 0.062), bake(assets, 0.25, 0.062), bake(assets, 1, 0.115), bake(assets, 0.25, 0.115)];
     const t = world.track, m = t.main, rng = new Rng(77), at: { x: number; y: number; z: number; yaw: number }[] = [], rows = (assets.props.extra('grandstand').rows as number[][] | undefined) ?? [[0.48, 1.5]];
     for (const it of world.dressing.items) if (it.name === 'grandstand') for (const [y, z] of rows) for (let k = 0; k < 6; k++) {
       if (rng.next() > 0.92 * share) continue; const x = (k - 2.5) * 1.04 + rng.range(-0.12, 0.12), s = Math.sin(it.yaw), c = Math.cos(it.yaw);
@@ -50,34 +51,60 @@ export class Crowd {
       if (rng.next() > (0.35 + 0.5 * Math.max(0, 1 - (t.finish - s) / 60)) * share) continue;
       const p = t.pointOn(m, s, side * (m.at(m.hw, s) + rng.range(1.9, 3.6)), 0); at.push({ x: p.x, y: world.terrain.height(p.x, p.z), z: p.z, yaw: m.at(m.yaw, s) + side * Math.PI / 2 + side * 0.45 + rng.range(-0.3, 0.3) });
     }
-    const mat = (rough: number): THREE.MeshStandardMaterial => {
+    const mat = (rough: number, face: boolean): THREE.MeshStandardMaterial => {
       const q = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: rough }); this.mats.push(q);
       q.onBeforeCompile = s => { s.uniforms.uTime = this.time; s.vertexShader = 'uniform float uTime;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
         { vec3 o = instanceMatrix[3].xyz; float h = fract(sin(dot(o.xz, vec2(12.9898, 78.233))) * 43758.5453), a = uTime * (6.2 + 3.0 * h) + h * 40.0, hop = max(0.0, sin(a)) * smoothstep(-0.7, 0.5, sin(uTime * 0.7 + h * 23.0));
-          transformed.y *= 1.0 - 0.05 * max(0.0, -sin(a)); float sw = sin(a * 0.5) * 0.07 * transformed.y; transformed.x += sw; transformed.y += hop * 0.17; }`); };
-      q.customProgramCacheKey = () => 'crowd'; return q;
+          transformed.y *= 1.0 - 0.05 * max(0.0, -sin(a)); float sw = sin(a * 0.5) * 0.07 * transformed.y; transformed.x += sw; transformed.y += hop * 0.17; }`);
+        if (!face) return;
+        s.vertexShader = 'attribute vec3 rest; varying vec3 vRest;\n' + s.vertexShader.replace('#include <begin_vertex>', 'vRest = rest;\n#include <begin_vertex>');
+        s.fragmentShader = `varying vec3 vRest; float cHash(vec3 p) { return fract(sin(dot(p, vec3(12.99, 78.23, 37.72))) * 43758.5); }
+          float cNoise(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(cHash(i), cHash(i + vec3(1, 0, 0)), f.x), mix(cHash(i + vec3(0, 1, 0)), cHash(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(cHash(i + vec3(0, 0, 1)), cHash(i + vec3(1, 0, 1)), f.x), mix(cHash(i + vec3(0, 1, 1)), cHash(i + vec3(1, 1, 1)), f.x), f.y), f.z); }\n` + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+          { vec3 q = vec3(abs(vRest.x), vRest.yz); float head = smoothstep(0.84, 0.92, q.y);
+            diffuseColor.rgb *= 0.80 + 0.42 * cNoise(vRest * vec3(46.0, 17.0, 46.0));                                              // fur
+            diffuseColor.rgb *= mix(vec3(1.0), vec3(0.60, 0.55, 0.52), head * smoothstep(0.17, 0.37, q.z));                       // muzzle
+            diffuseColor.rgb *= 1.0 - 0.72 * smoothstep(0.075, 0.045, length((q - vec3(0.0, 1.10, 0.425)) * vec3(0.8, 1.0, 0.9)));  // nose
+            diffuseColor.rgb *= 1.0 - 0.60 * head * smoothstep(0.012, 0.004, abs(q.y - 0.965 - 0.05 * q.x)) * smoothstep(0.2, 0.26, q.z); // mouth
+            float eye = length((q - vec3(0.150, 1.112, 0.140)) * vec3(1.0, 1.15, 0.9)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.012, 0.008, 0.007), smoothstep(0.044, 0.034, eye)); }`); };
+      q.customProgramCacheKey = () => face ? 'crowdFur' : 'crowd'; return q;
     };
-    const fur = mat(0.95), wool = mat(0.9), color = new THREE.Color(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
-    baked.forEach((b, k) => {
-      const list = at.filter((_, i) => i % 2 === k); if (!list.length) return;
+    const fur = mat(0.95, true), wool = mat(0.9, false), color = new THREE.Color(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+    for (let k = 0; k < 2; k++) {
+      const b = baked[k], simple = baked[k + 2];
+      const list = at.filter((_, i) => i % 2 === k); if (!list.length) continue;
       // scarf and hat as one woollen piece
-      const ring = new THREE.TorusGeometry(0.235, 0.075, 6, 12).toNonIndexed(), hat = new THREE.SphereGeometry(0.215, 10, 5, 0, 6.2832, 0, 1.5).toNonIndexed(), bob = new THREE.IcosahedronGeometry(0.075, 1); ring.rotateX(Math.PI / 2 - 0.25); ring.translate(b.neck.x, b.neck.y + 0.09, b.neck.z + 0.03); hat.scale(1, 0.95, 1.08); hat.translate(b.top.x, b.top.y - 0.10, b.top.z - 0.02); bob.translate(b.top.x, b.top.y + 0.15, b.top.z - 0.03);
+      const ring = new THREE.TorusGeometry(0.262, 0.07, 6, 14).toNonIndexed(), hat = new THREE.SphereGeometry(0.215, 10, 5, 0, 6.2832, 0, 1.5).toNonIndexed(), bob = new THREE.IcosahedronGeometry(0.075, 1); ring.rotateX(Math.PI / 2 + 0.22); ring.scale(1, 1.15, 1.02); ring.translate(b.neck.x, b.neck.y - 0.02, b.neck.z + 0.045); hat.scale(1, 0.95, 1.08); hat.translate(b.top.x, b.top.y - 0.10, b.top.z - 0.02); bob.translate(b.top.x, b.top.y + 0.15, b.top.z - 0.03);
       const g = new THREE.BufferGeometry(), parts = [ring, hat, bob], n = parts.reduce((q, p) => q + p.getAttribute('position').count, 0), pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3).fill(1); let o = 0;
       for (const p of parts) { pos.set(p.getAttribute('position').array as Float32Array, o); nor.set(p.getAttribute('normal').array as Float32Array, o); if (p === bob) col.fill(1.6, o, o + p.getAttribute('position').count * 3); o += p.getAttribute('position').count * 3; p.dispose(); }
       g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); this.own.push(g);
-      const body = new THREE.InstancedMesh(b.body, fur, list.length), wear = new THREE.InstancedMesh(g, wool, list.length);
+      const body = new THREE.InstancedMesh(b.body, fur, list.length), wear = new THREE.InstancedMesh(g, wool, list.length), plain = new THREE.InstancedMesh(simple.body, fur, list.length);
       list.forEach((q, i) => {
         const s = rng.range(0.86, 1.12); M.compose(P.set(q.x, q.y, q.z), Q.setFromAxisAngle(up, q.yaw), S.setScalar(s)); body.setMatrixAt(i, M); wear.setMatrixAt(i, M);
         body.setColorAt(i, color.set(CAPYS[Math.floor(rng.next() * CAPYS.length)].fur.base)); wear.setColorAt(i, color.set(COLORS[Math.floor(rng.next() * COLORS.length)].main));
       });
-      for (const q of [body, wear]) { q.computeBoundingSphere(); q.receiveShadow = true; q.name = 'crowd'; this.meshes.push(q); this.group.add(q); }
+      plain.setColorAt(0, color); const n0 = list.length; this.sets.push({ body, wear, plain, m: body.instanceMatrix.array.slice(0, n0 * 16) as Float32Array, c: body.instanceColor!.array.slice(0, n0 * 3) as Float32Array, w: wear.instanceColor!.array.slice(0, n0 * 3) as Float32Array });
+      for (const q of [body, wear, plain]) { q.frustumCulled = false; q.receiveShadow = true; q.name = 'crowd'; this.meshes.push(q); this.group.add(q); }
       // the shadows come from plain capsules, they are only seen as soft blobs
-      const shade = new THREE.InstancedMesh(CAPSULE, SHADE, list.length); shade.instanceMatrix = body.instanceMatrix; shade.castShadow = true; shade.computeBoundingSphere(); this.meshes.push(shade); this.group.add(shade);
-    });
+      const shade = new THREE.InstancedMesh(CAPSULE, SHADE, list.length); shade.instanceMatrix = new THREE.InstancedBufferAttribute((body.instanceMatrix.array as Float32Array).slice(), 16); shade.castShadow = true; shade.computeBoundingSphere(); this.meshes.push(shade); this.group.add(shade);
+    }
     this.group.visible = false; world.scene.add(this.group);
   }
-  get count(): number { return this.meshes.filter((_, i) => i % 3 === 0).reduce((n, m) => n + m.count, 0); }
+  get count(): number { return this.sets.reduce((n, s) => n + s.m.length / 16, 0); }
   set visible(v: boolean) { this.group.visible = v; }
-  update(dt: number): void { this.time.value += dt; }
+  /** Only those in front of the camera are drawn, and only the nearest ones in full detail. */
+  update(dt: number, cam: THREE.PerspectiveCamera): void {
+    this.time.value += dt; if (!this.group.visible) return; const e = cam.matrixWorld.elements, cx = e[12], cz = e[14], l = Math.hypot(e[8], e[10]) || 1, fx = -e[8] / l, fz = -e[10] / l, wide = Math.tan(cam.fov * Math.PI / 360) * cam.aspect * 1.12;
+    for (const s of this.sets) {
+      let a = 0, b = 0, w = 0; const n = s.m.length / 16;
+      for (let i = 0; i < n; i++) {
+        const dx = s.m[i * 16 + 12] - cx, dz = s.m[i * 16 + 14] - cz, z = dx * fx + dz * fz, x = Math.abs(dx * fz - dz * fx); if (z < -1.5 || x > Math.max(0, z) * wide + 3) continue;
+        const near = dx * dx + dz * dz < 17 * 17, q = near ? s.body : s.plain, at = near ? a++ : b++;
+        for (let k = 0; k < 16; k++) { const v = s.m[i * 16 + k]; q.instanceMatrix.array[at * 16 + k] = v; s.wear.instanceMatrix.array[w * 16 + k] = v; }
+        for (let k = 0; k < 3; k++) { q.instanceColor!.array[at * 3 + k] = s.c[i * 3 + k]; s.wear.instanceColor!.array[w * 3 + k] = s.w[i * 3 + k]; } w++;
+      }
+      s.body.count = a; s.plain.count = b; s.wear.count = w;
+      for (const q of [s.body, s.plain, s.wear]) { q.visible = q.count > 0; q.instanceMatrix.needsUpdate = true; q.instanceColor!.needsUpdate = true; }
+    }
+  }
   dispose(): void { this.group.removeFromParent(); for (const m of this.meshes) m.dispose(); for (const m of this.mats) m.dispose(); for (const g of this.own) g.dispose(); }
 }
