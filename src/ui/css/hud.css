@@ -14,6 +14,7 @@
 .trial .place, .tutorial .place { display: none; }
 
 .item { left: 4.4rem; top: 3.8rem; width: 16.4rem; height: 16.4rem; }
+.item { transition: transform .25s, opacity .25s; transform-origin: 0 0; } .item.none { transform: scale(.62); opacity: .55; }
 .item .frame { position: absolute; inset: -.8rem; background: url('/ui/slot.webp') center / 100% 100% no-repeat; filter: drop-shadow(0 .5rem .6rem rgba(8, 18, 36, .5)); }
 .item .win { position: absolute; inset: 1.7rem; overflow: hidden; border-radius: 1.8rem; }
 .reel { position: absolute; inset: 0; } .pick { position: absolute; left: 0; top: 0; width: 100%; height: 100%; opacity: 0; } .pick img { width: 100%; height: 100%; object-fit: contain; } .pick.on { opacity: 1; background: radial-gradient(circle, rgba(226, 242, 255, .95) 0 30%, rgba(190, 220, 250, .55) 52%, transparent 72%); } .pick img { filter: drop-shadow(0 .2rem .25rem rgba(8, 18, 36, .55)); }
@@ -29,6 +30,10 @@
 
 .map { right: 6rem; top: 14rem; bottom: 17rem; width: 6rem; } .map .ico { position: absolute; left: 50%; width: 5.4rem; height: 5.4rem; margin-left: -2.7rem; color: #a9cbe0; } .map .top { top: 0; } .map .low { bottom: 0; color: #8a552e; }
 .cable { position: absolute; left: 50%; top: 5.6rem; bottom: 5.8rem; width: 1.4rem; margin-left: -.7rem; border-radius: 1rem; background: linear-gradient(#ffffff, #cfe6f2); box-shadow: 0 0 0 .4rem #14243f; }
+/* rivals on your heels, at the bottom edge */
+.chaser { position: absolute; left: 50%; bottom: 1.2rem; width: 6.4rem; height: 6.4rem; margin-left: -3.2rem; transform-origin: 50% 100%; opacity: 0; transition: opacity .2s; } .chaser.on { opacity: 1; } .warn.on ~ .chaser { opacity: 0; }
+.chaser .head { position: absolute; inset: 0; width: 6.4rem; height: 6.4rem; border-radius: 50%; background: var(--k); box-shadow: 0 0 0 .4rem var(--k), 0 0 0 .75rem #14243f; }
+.chaser i { position: absolute; left: 50%; top: -2.6rem; border: 1.3rem solid transparent; border-top: 0; border-bottom: 1.7rem solid var(--k); transform: translateX(-50%); filter: drop-shadow(0 0 .14rem #14243f) drop-shadow(0 0 .14rem #14243f); }
 /* the avalanche on the route line: a white cloud that eats the way behind the racers */
 .slide { position: absolute; left: -1.1rem; top: 0; width: 2.2rem; border-radius: 1.1rem; background: linear-gradient(#dfeaf8, #fff 70%, #8fb4e6); opacity: 0; transition: opacity .5s; } .slide.on { opacity: 1; }
 .slide i { position: absolute; left: 50%; bottom: -1.5rem; width: 5.2rem; height: 3.6rem; transform: translateX(-50%); background: radial-gradient(circle at 26% 58%, #fff 0 1.05rem, transparent 1.12rem), radial-gradient(circle at 50% 40%, #fff 0 1.45rem, transparent 1.52rem), radial-gradient(circle at 74% 58%, #fff 0 1.05rem, transparent 1.12rem); filter: drop-shadow(0 0 .16rem #14243f) drop-shadow(0 0 .16rem #14243f); }
@@ -39,7 +44,7 @@
 .warn { left: 50%; bottom: 7rem; width: 14rem; height: 14rem; margin-left: -7rem; opacity: 0; transition: opacity .15s; will-change: transform; } .warn.on { opacity: 1; } .warn .ico { position: absolute; inset: 1.4rem; width: auto; height: auto; color: #fff3dc; display: none; animation: jitter .16s linear infinite alternate; } .warn.rocket .r, .warn.yeti .y { display: block; } .warn .r svg { transform: rotate(-45deg); }
 .warn::before { content: ''; position: absolute; inset: 0; border-radius: 50%; background: #c42a22; box-shadow: 0 0 0 .7rem #fff3dc, 0 0 0 1.2rem #14243f; } .warn .arrow { position: absolute; left: 50%; bottom: -4.2rem; margin-left: -2rem; border: 2rem solid transparent; border-top: 2.4rem solid #fff3dc; }
 @keyframes jitter { from { transform: translate(-.3rem, .2rem); } to { transform: translate(.3rem, -.2rem); } }
-.edge { left: 0; right: 0; bottom: 0; height: 24rem; opacity: 0; background: linear-gradient(transparent, rgba(214, 36, 22, .62)); display: none; } .edge.on { display: block; }
+.edge { left: 0; right: 0; bottom: 0; height: 9rem; opacity: 0; background: radial-gradient(ellipse 60% 100% at 50% 100%, rgba(224, 40, 24, .85), transparent); display: none; } .edge.on { display: block; }
 
 .hud > .big { left: 0; right: 0; top: 50%; margin-top: -18rem; text-align: center; font: 400 32rem/1 Capy; color: #fff3dc; opacity: 0; -webkit-text-stroke-width: .09em !important; } .hud > .big.on { animation: count .7s var(--ease) both; } .hud > .big.go { color: #ffd257; animation: goo .9s var(--ease) both; }
 @keyframes count { 0% { opacity: 0; transform: scale(2.1); } 26% { opacity: 1; transform: scale(1); } 80% { opacity: 1; transform: scale(.96); } 100% { opacity: 0; transform: scale(.8); } }

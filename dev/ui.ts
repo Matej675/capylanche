@@ -31,7 +31,7 @@ store(d => {
 });
 
 // ---------------------------------------------------------------- pretend game
-const hud: HudState = { visible: true, place, total: 8, item: (q.get('item') as ItemId) ?? 'rpg', roulette: 0, itemArmed: false, time: 73.4, kmh: 94, boosting: false, driftLevel: 0, driftCharge: 0, avalanche: -1, racers: [], warn: 0, warnSide: 0, warnKind: 'rocket', countdown: -1, finalStretch: false, finalText: false, finished: false, ghostDelta: NaN, banner: '' };
+const hud: HudState = { visible: true, place, total: 8, item: (q.get('item') as ItemId) ?? 'rpg', roulette: 0, itemArmed: false, time: 73.4, kmh: 94, boosting: false, driftLevel: 0, driftCharge: 0, avalanche: -1, chasers: [], racers: [], warn: 0, warnSide: 0, warnKind: 'rocket', countdown: -1, finalStretch: false, finalText: false, finished: false, ghostDelta: NaN, banner: '' };
 let timer = 0;
 const game: GameApi = {
   racing: false,

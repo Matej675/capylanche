@@ -1,7 +1,7 @@
 // One race from the camera sweep to the podium. Owns the simulation and everything on screen that belongs to it.
 import * as THREE from 'three';
 import { AVALANCHE, HIT, SIM, SPEED } from '../tuning';
-import { CAPYS, color, type ItemId, type SledId } from '../shared/roster';
+import { CAPYS, SLEDS, color, type ItemId, type SledId } from '../shared/roster';
 import { Race, type Entrant } from '../sim/race';
 import { Rng, clamp, clamp01, lerp, smooth, wrapPi } from '../sim/math';
 import { CapybaraView } from '../render/capybara/CapybaraView';
@@ -64,7 +64,8 @@ export class Session {
   constructor(readonly cfg: RaceConfig, private readonly d: SessionDeps) {
     const solo = cfg.mode === 'trial' || cfg.mode === 'tutorial', seed = d.seed ?? cfg.seed ?? (Math.random() * 1e9) | 0, rng = new Rng(seed + 77);
     const rivals = CAPYS.filter(c => c.id !== cfg.player.capy); for (let i = rivals.length - 1; i > 0; i--) { const j = Math.floor(rng.next() * (i + 1)); [rivals[i], rivals[j]] = [rivals[j], rivals[i]]; }
-    const entrants: Entrant[] = solo ? [] : rivals.slice(0, SIM.racers - 1).map(c => ({ capy: c.id, sled: c.sled }));
+    const others = SLEDS.map(q => q.id).filter(id => id !== cfg.player.sled);      // nobody else rides the player's sled: easier to tell apart
+    const entrants: Entrant[] = solo ? [] : rivals.slice(0, SIM.racers - 1).map((c, i) => ({ capy: c.id, sled: c.sled === cfg.player.sled ? others[(i + seed) % others.length] : c.sled }));
     entrants.splice(solo ? 0 : 5, 0, { capy: cfg.player.capy, sled: cfg.player.sled, player: true });      // third row, like every good party game
     this.race = new Race({ track: d.world.def, entrants, difficulty: cfg.difficulty, seed, assist: d.assist || cfg.mode === 'tutorial', items: cfg.mode !== 'trial', autopilot: d.autopilot });
     const me = this.race.player!; this.watch = me.index;
@@ -77,7 +78,7 @@ export class Session {
     const th = w.theme; this.fx.setLight(w.sun.dir, _c.set(th.sunColor).multiplyScalar(th.sunPower * 0.3), new THREE.Color(0.42, 0.55, 0.78));
     this.contact = new Contact(scene, this.race.sleds.length); this.items = new Projectiles(this.race, scene, this.fx, d.audio); this.yeti = new YetiView(d.level); scene.add(this.yeti.root); this.yeti.root.visible = false;
     this.camera.shakeOn = d.shake; this.look = { ...th.look };
-    this.hud = { visible: false, place: me.place, total: this.race.sleds.length, item: null, roulette: 0, itemArmed: false, time: 0, kmh: 0, boosting: false, driftLevel: 0, driftCharge: 0, avalanche: -1, racers: this.race.sleds.map(s => ({ capy: s.capyId, color: color((s.isPlayer ? cfg.player.outfit : CAPYS.find(c => c.id === s.capyId)!.outfit).color).ui, u: 0, isPlayer: s.isPlayer, place: s.place })), warn: 0, warnSide: 0, warnKind: 'rocket', countdown: -1, finalStretch: false, finalText: false, finished: false, ghostDelta: NaN, banner: '' };
+    this.hud = { visible: false, place: me.place, total: this.race.sleds.length, item: null, roulette: 0, itemArmed: false, time: 0, kmh: 0, boosting: false, driftLevel: 0, driftCharge: 0, avalanche: -1, chasers: [0, 1].map(() => ({ capy: me.capyId, color: '#fff', x: 0, near: 0 })), racers: this.race.sleds.map(s => ({ capy: s.capyId, color: color((s.isPlayer ? cfg.player.outfit : CAPYS.find(c => c.id === s.capyId)!.outfit).color).ui, u: 0, isPlayer: s.isPlayer, place: s.place })), warn: 0, warnSide: 0, warnKind: 'rocket', countdown: -1, finalStretch: false, finalText: false, finished: false, ghostDelta: NaN, banner: '' };
     if (cfg.mode === 'trial') { this.rec = new GhostRecorder(); if (cfg.ghost) this.ghost = new GhostPlayer(cfg.ghost, d.assets, scene); }
     if (cfg.mode === 'tutorial') this.lesson = new Lesson(this.race, d.ui);
     this.spectators(); if (d.noIntro || cfg.mode === 'tutorial') this.setPhase('race');
@@ -258,6 +259,10 @@ export class Session {
     h.visible = this.phase === 'race' || (this.phase === 'finish' && this.phaseT < 0.8); h.place = me.place; h.item = me.itemRoulette > 0 ? null : me.item; h.roulette = me.itemRoulette > 0 ? clamp(1 - me.itemRoulette / 1.05, 0.01, 1) : 0; h.itemArmed = me.shieldT > 0;
     h.time = me.finished ? me.finishTime : Math.max(0, race.time); h.kmh = me.kmh * (me.busy ? 0.6 : 1); h.boosting = me.boostT > 0; h.driftLevel = me.driftLevel; h.driftCharge = me.driftDir ? me.driftCharge : 0;
     for (let i = 0; i < race.sleds.length; i++) { const s = race.sleds[i], r = h.racers[i]; r.u = clamp01((s.progress - race.track.start) / total); r.place = s.place; }
+    // who is on my heels: the two nearest behind, where they are left and right
+    { const fx = Math.sin(me.yaw), fz = Math.cos(me.yaw); let n = 0; for (const c of h.chasers) c.near = 0;
+      for (let k = 0; k < 2; k++) { let best: Sled | null = null, bd = 26; for (const q of race.sleds) { if (q === me || q.finished || me.finished) continue; const d = (me.x - q.x) * fx + (me.z - q.z) * fz; if (d < 3.4 || d >= bd || Math.abs(q.y - me.y) > 9 || (k && q.capyId === h.chasers[0].capy)) continue; best = q; bd = d; }
+        if (!best) break; const c = h.chasers[n++], r = h.racers[best.index]; c.capy = best.capyId; c.color = r.color; c.x = clamp(((best.x - me.x) * -fz + (best.z - me.z) * fx) / 6, -1, 1); c.near = clamp01(1.12 - bd / 27); } }
     { const a = race.mountain.avalanche; h.avalanche = a.active && !a.stopped ? clamp01((a.front - race.track.start) / total) : -1; }
     this.goT += dt; h.countdown = race.time < 0 && race.time > -3.02 ? Math.ceil(-race.time) : this.goT < 0.9 ? 0 : -1;
     h.finished = me.finished; if (this.bannerT > 0) { this.bannerT -= dt; if (this.bannerT <= 0) this.banner = ''; } h.banner = this.banner;

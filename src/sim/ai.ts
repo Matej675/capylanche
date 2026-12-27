@@ -23,10 +23,11 @@ export class Rival {
   private trickS = -99;
   private boostSaved = false;
 
+  private readonly shuffle: number;
   constructor(readonly race: Race, readonly sled: Sled, difficulty: Difficulty, seed: number, private readonly forced: string[] | null = null) {
     this.rng = new Rng(seed * 977 + sled.index * 131 + 7);
     this.cfg = RIVALS[difficulty]; this.style = AI_STYLES[capy(sled.capyId).style];
-    this.mistakeT = this.nextMistake();
+    this.mistakeT = this.nextMistake(); this.shuffle = seed % 7;
     const good = this.rng.chance(this.cfg.boostSkill);
     this.startAt = good ? this.rng.range(START.perfect[0], START.good[1]) : this.rng.chance(0.15) ? START.tooEarly + 0.2 : -1;
   }
@@ -247,7 +248,11 @@ export class Rival {
   pace(player: Sled | null): number {
     let p = this.cfg.pace;
     if (player && !player.finished && this.race.time > 3) {
-      const gap = clamp((player.progress - this.sled.progress) / CATCH_UP_DISTANCE, -1, 1);
+      // every rival likes its own place around the player, so there is always somebody to chase and somebody behind.
+      // The places drift slowly, otherwise the order would never change
+      const slots = this.cfg.company, k = (this.sled.index + this.race.track.def.seed + this.shuffle) % slots.length;
+      const slot = slots[k] + 12 * Math.sin(this.race.time * 0.09 + k * 1.7);
+      const gap = clamp((player.progress + slot - this.sled.progress) / CATCH_UP_DISTANCE, -1, 1);
       p *= gap > 0 ? 1 + this.cfg.catchUp * gap : 1 + this.cfg.holdBack * gap;
     }
     return p;

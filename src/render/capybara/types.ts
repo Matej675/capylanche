@@ -45,11 +45,13 @@ export interface DriverPose {
   angry: number;
   /** 0..1 podium/finish cheering. */
   celebrate: number;
+  /** Which cheer: 0 both paws pump, 1 one paw up, 2 clapping. */
+  cheer: number;
   /** 0..1 mildly disappointed. */
   sad: number;
 }
 
 export const defaultPose = (): DriverPose => ({
   mode: 'sled', posture: 'sit', speed: 0, steer: 0, lean: 0, drift: 0, air: 0, bounce: 0, trick: -1, trickT: 0, tuck: 0,
-  aim: 0, throwT: -1, sipT: -1, hornT: -1, hit: 0, singed: 0, lookYaw: 0, lookPitch: 0, duck: 0, wave: 0, angry: 0, celebrate: 0, sad: 0,
+  aim: 0, throwT: -1, sipT: -1, hornT: -1, hit: 0, singed: 0, lookYaw: 0, lookPitch: 0, duck: 0, wave: 0, angry: 0, celebrate: 0, cheer: 0, sad: 0,
 });

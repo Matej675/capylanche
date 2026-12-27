@@ -36,6 +36,8 @@ export interface HudState {
   /** 0..3 */
   driftLevel: number; driftCharge: number;
   racers: HudRacer[];            // u = 0 summit .. 1 village
+  /** rivals right behind: x = -1 left .. 1 right on the screen, near = 0 far .. 1 on your heels (0 = not shown) */
+  chasers: { capy: CapyId; color: string; x: number; near: number }[];
   /** where the avalanche is on the same line, -1 = none */
   avalanche: number;
   /** >0 while a rocket (or the yeti) is coming from behind, 1 = very close. side -1..1 */

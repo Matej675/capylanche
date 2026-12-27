@@ -1,3 +1,4 @@
+import { nearFade } from '../nearFade';
 import * as THREE from 'three';
 import { loadGltf } from './gltfCache';
 import { createHotWater, tickHotWater } from './hotWater';
@@ -48,7 +49,7 @@ export async function loadItems(base: string, onProgress?: (done: number, total:
       geos.add(src.geometry); mats.add(m.material as THREE.Material);
       if (special) { root.add(m); lod1.add(m.clone()); } else (k![2] === '0' ? root : lod1).add(m);
     });
-    protos.set(id, { root, lod1 });
+    nearFade(root); nearFade(lod1); protos.set(id, { root, lod1 });
   }
   let geo: THREE.BufferGeometry | null = null; crateG.scene.traverse(o => { if (!geo && (o as THREE.Mesh).isMesh) geo = (o as THREE.Mesh).geometry; });
   const tex = await new THREE.TextureLoader().loadAsync(`${base}textures/sleds/ice_crate.png`); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.anisotropy = 4; tex.colorSpace = THREE.NoColorSpace;

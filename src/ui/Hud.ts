@@ -41,13 +41,14 @@ export class Hud {
   private readonly lane = h('div', 'lane');
   private readonly heads = new Map<CapyId, { el: HTMLElement; u: number; z: number }>();
   private readonly slide = h('div', 'slide', h('i'));
+  private readonly chase = [0, 1].map(() => ({ el: h('div', 'chaser', h('i')), capy: '', on: false }));
   private readonly warn = h('div', 'warn', icon('rocket', 'r'), icon('yeti', 'y'), h('i', 'arrow'));
   private readonly edge = h('div', 'edge');
   private readonly big = h('div', 'big');
   private readonly banner = h('div', 'banner', h('span', ''));
   private readonly final = h('div', 'final', h('span', '', 'Final stretch!'));
   private on = false;
-  private s = { place: 0, item: null as ItemId | null, spin: false, armed: false, count: -1, final: false, banner: '', boost: false, warn: false, kind: '', av: -1 };
+  private s = { place: 0, item: null as ItemId | null, spin: false, armed: false, count: -1, final: false, banner: '', boost: false, warn: false, kind: '', av: -1, none: false };
   private readonly pics = new Map<ItemId, HTMLElement>();
 
   constructor(private readonly ui: Ui) {
@@ -60,7 +61,7 @@ export class Hud {
       this.pics.set(i.id, box);
       this.reel.append(box);
     }
-    this.el.append(this.edge, this.itemBox, this.place, h('div', 'clock', this.time.el, this.delta), this.speedBox, this.map, this.warn, this.banner, this.final, this.big);
+    this.el.append(this.edge, this.itemBox, this.place, h('div', 'clock', this.time.el, this.delta), this.speedBox, this.map, this.warn, ...this.chase.map(c => c.el), this.banner, this.final, this.big);
   }
 
   /** New race. */
@@ -69,7 +70,7 @@ export class Hud {
     this.outfit = cfg.player.outfit;
     this.lane.replaceChildren(this.slide);
     this.heads.clear();
-    this.s = { place: 0, item: null, spin: false, armed: false, count: -1, final: false, banner: '', boost: false, warn: false, kind: '', av: -1 };
+    this.s = { place: 0, item: null, spin: false, armed: false, count: -1, final: false, banner: '', boost: false, warn: false, kind: '', av: -1, none: false };
     this.el.className = `hud ${cfg.mode}`;
     this.itemBox.className = 'item';
     for (const p of this.pics.values()) p.classList.remove('on');
@@ -111,6 +112,7 @@ export class Hud {
     const spin = h0.roulette > 0;
     if (spin !== s.spin) { s.spin = spin; this.itemBox.classList.toggle('spin', spin); if (spin) this.show(null); else if (h0.item) this.pop(h0.item); }
     if (h0.item !== s.item) { s.item = h0.item; if (!spin) { if (h0.item) this.pop(h0.item); else { this.show(null); replay(this.itemBox, 'used'); } } }
+    { const none = !spin && !h0.item; if (none !== s.none) { s.none = none; this.itemBox.classList.toggle('none', none); } }
     if (h0.itemArmed !== s.armed) { s.armed = h0.itemArmed; this.itemBox.classList.toggle('shield', s.armed); }
 
     this.time.set(formatTime(h0.time, 1));
@@ -118,6 +120,13 @@ export class Hud {
     if (h0.boosting !== s.boost) { s.boost = h0.boosting; this.speedBox.classList.toggle('boost', s.boost); }
     if (isFinite(h0.ghostDelta)) { const d = h0.ghostDelta; setText(this.delta, `${d <= 0 ? '−' : '+'}${Math.abs(d).toFixed(1)}`); this.delta.classList.toggle('good', d <= 0); }
 
+    h0.chasers.forEach((c, i) => {
+      const e = this.chase[i], on = c.near > 0;
+      if (on !== e.on) { e.on = on; e.el.classList.toggle('on', on); }
+      if (!on) return;
+      if (e.capy !== c.capy) { e.capy = c.capy; e.el.replaceChildren(h('i'), head(c.capy)); e.el.style.setProperty('--k', c.color); }
+      e.el.style.transform = `translateX(${(c.x * 30).toFixed(1)}vw) scale(${(0.62 + c.near * 0.5).toFixed(2)})`;
+    });
     const av = h0.avalanche < 0 ? -1 : Math.round(h0.avalanche * 500);
     if (av !== s.av) { s.av = av; this.slide.classList.toggle('on', av >= 0); if (av >= 0) this.slide.style.height = `${av / 5}%`; }
     for (const r of h0.racers) {

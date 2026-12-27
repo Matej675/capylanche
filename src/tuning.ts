@@ -36,7 +36,7 @@ export const DRIFT = {
   hopSpeed: 3.1,           // small hop when DRIFT is pressed
   graceTime: 0.24,         // after the hop, time left to choose a direction
   rateOut: 0.42,           // turn rate when steering out of the drift (wide)
-  rateMid: 1.05,           // turn rate with the stick in the middle
+  rateMid: 1.2,            // turn rate with the stick in the middle
   rateIn: 1.52,            // turn rate when steering into the drift (tight)
   response: 9.5,           // 1/s, how quickly the drift radius follows the stick
   slip: 0.52,              // how far the tail hangs out
@@ -91,7 +91,7 @@ export const AIR = {
   minTrickAir: 0.32,       // seconds of air needed before a trick counts
   trickTime: 0.62,         // length of a trick animation
   lipWindow: 0.28,         // seconds before the lip in which DRIFT already counts as a trick
-  wobbleAngle: 0.75,       // landing sideways beyond this angle wobbles
+  wobbleAngle: 0.55,       // landing sideways beyond this angle wobbles
   wobbleTime: 0.65,
   wobbleSlow: 0.86,
 };
@@ -185,13 +185,14 @@ export const RIVALS: Record<Difficulty, {
   routeSkill: number;      // 0..1 willingness to take side routes
   catchUp: number;         // biggest speed help when far behind the player
   holdBack: number;        // biggest speed reduction when far ahead of the player
+  company: number[];       // metres ahead (+) or behind (-) of the player where the seven rivals like to be
 }> = {
-  easy:   { pace: 0.925, steerNoise: 1.0, driftSkill: 0.45, boostSkill: 0.3, itemDelay: [2.5, 7], aggression: 0.25, mistakes: 2.2, routeSkill: 0.25, catchUp: 0.035, holdBack: 0.075 },
-  normal: { pace: 0.965, steerNoise: 0.6, driftSkill: 0.75, boostSkill: 0.6, itemDelay: [1.5, 5], aggression: 0.55, mistakes: 1.1, routeSkill: 0.5, catchUp: 0.05, holdBack: 0.06 },
-  hard:   { pace: 1.0, steerNoise: 0.3, driftSkill: 0.97, boostSkill: 0.9, itemDelay: [0.7, 3], aggression: 0.85, mistakes: 0.4, routeSkill: 0.8, catchUp: 0.055, holdBack: 0.045 },
+  easy:   { pace: 0.925, steerNoise: 1.0, driftSkill: 0.45, boostSkill: 0.3, itemDelay: [2.5, 7], aggression: 0.25, mistakes: 2.2, routeSkill: 0.25, catchUp: 0.05, holdBack: 0.085, company: [26, 10, -8, -20, -36, -55, -80] },
+  normal: { pace: 0.965, steerNoise: 0.6, driftSkill: 0.75, boostSkill: 0.6, itemDelay: [1.5, 5], aggression: 0.55, mistakes: 1.1, routeSkill: 0.5, catchUp: 0.065, holdBack: 0.07, company: [40, 24, 10, -6, -20, -40, -65] },
+  hard:   { pace: 1.0, steerNoise: 0.3, driftSkill: 0.97, boostSkill: 0.9, itemDelay: [0.7, 3], aggression: 0.85, mistakes: 0.4, routeSkill: 0.8, catchUp: 0.07, holdBack: 0.05, company: [60, 40, 24, 10, -6, -22, -45] },
 };
-/** Distance (m) behind/ahead of the player at which catch-up help is at its maximum. */
-export const CATCH_UP_DISTANCE = 95;
+/** Distance (m) from the wanted place at which this help is at its maximum. */
+export const CATCH_UP_DISTANCE = 70;
 
 /** Personal driving styles, multiplied with the difficulty values. */
 export const AI_STYLES: Record<string, { aggression: number; drift: number; routes: number; mistakes: number; line: number; items: number }> = {

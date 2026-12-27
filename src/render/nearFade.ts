@@ -7,7 +7,7 @@ function install(): void {
   if (ready) return; ready = true;
   THREE.ShaderChunk.clipping_planes_fragment += /* glsl */`
   #ifdef NEAR_FADE
-  { float nfD = 1.0 / gl_FragCoord.w, nf = smoothstep(1.7, 3.5, nfD); if (nf < .999 && nf <= fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) + .02) discard; }
+  { float nfD = 1.0 / gl_FragCoord.w, nf = smoothstep(2.1, 3.15, nfD); if (nf < .999 && nf <= fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) + .02) discard; }
   #endif
 `;
 }

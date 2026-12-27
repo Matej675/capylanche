@@ -16,3 +16,5 @@
 .chip, .set { background: linear-gradient(rgba(28, 13, 5, .78), rgba(44, 22, 9, .62)); border-radius: 1.6rem; box-shadow: inset 0 .35rem .6rem rgba(0, 0, 0, .6), 0 .15rem 0 rgba(255, 215, 160, .22); }
 .chip.sel { background: linear-gradient(#f4fbff, #a9d3e8); box-shadow: inset 0 0 0 .35rem #fff, 0 .3rem .8rem rgba(140, 210, 255, .35); }
 .snow { height: 4.2rem !important; top: -2.6rem !important; left: .3rem !important; right: .3rem !important; background: none; border: solid transparent; border-width: 0 5rem; border-image: url('/ui/snow_cap.webp') 0 150 fill / 0 5rem; }
+/* one row of three pieces: no seams at the ends of the long name board */
+.ribbon::before { inset: -.8rem -1.2rem -1.2rem; border-width: 0 4.6rem; border-image: url('/ui/button_wide.webp') 0 90 fill / 0 4.6rem; }
