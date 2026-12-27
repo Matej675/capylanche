@@ -39,7 +39,7 @@ export class Hud {
   private readonly speedBox = h('div', 'speed', this.speed.el, h('small', '', 'km/h'));
   private readonly map = h('div', 'map', raw('ico top', ICON.summit), h('div', 'cable'), raw('ico low', ICON.village));
   private readonly lane = h('div', 'lane');
-  private readonly heads = new Map<CapyId, { el: HTMLElement; u: number; z: number }>();
+  private readonly heads = new Map<CapyId, { el: HTMLElement; u: number; z: number; k: number }>(); private readonly col = new Map<CapyId, number>();
   private readonly slide = h('div', 'slide', h('i'));
   private readonly chase = [0, 1].map(() => ({ el: h('div', 'chaser', h('i')), capy: '', on: false }));
   private readonly warn = h('div', 'warn', icon('rocket', 'r'), icon('yeti', 'y'), h('i', 'arrow'));
@@ -129,17 +129,20 @@ export class Hud {
     });
     const av = h0.avalanche < 0 ? -1 : Math.round(h0.avalanche * 500);
     if (av !== s.av) { s.av = av; this.slide.classList.toggle('on', av >= 0); if (av >= 0) this.slide.style.height = `${av / 5}%`; }
+    // heads that would lie on top of each other step aside, up to three wide
+    const near = h0.racers.filter(r => !r.isPlayer).sort((a, b) => b.u - a.u); this.col.clear(); { let u0 = 9, k = 0; for (const r of near) { if (u0 - r.u < 0.05) k = (k + 1) % 3; else k = 0; if (k === 0) u0 = r.u; this.col.set(r.capy, k); } }
     for (const r of h0.racers) {
       let e = this.heads.get(r.capy);
       if (!e) {
         const el = h('div', `racer ${r.isPlayer ? 'me' : ''}`, head(r.capy, '', r.isPlayer ? this.outfit : undefined));
         el.style.setProperty('--k', r.color);
         this.lane.append(el);
-        this.heads.set(r.capy, e = { el, u: -1, z: -1 });
+        this.heads.set(r.capy, e = { el, u: -1, z: -1, k: 0 });
       }
       // whole steps of 1/500 of the line are finer than a pixel
       const u = Math.round(Math.max(0, Math.min(1, r.u)) * 500);
       if (u !== e.u) { e.u = u; e.el.style.transform = `translateY(${u / 5}%)`; }
+      const k = this.col.get(r.capy) ?? 0; if (k !== e.k) { e.k = k; e.el.style.setProperty('--col', String(k)); }
       const z = r.isPlayer ? 20 : 9 - r.place;
       if (z !== e.z) { e.z = z; e.el.style.zIndex = String(z); }
     }

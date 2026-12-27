@@ -435,7 +435,8 @@ export class Sled {
     const vyaw = Math.atan2(this.vx, this.vz), off = Math.abs(wrapPi(this.yaw - vyaw));
     const c = this.ctl;
     if (this.trick >= 0) {
-      if (air >= AIR.minTrickAir) this.boost(BOOST.trick, 'trick');
+      if (this.trickT < AIR.trickDone) this.wobble(AIR.wobbleTime * 0.7, AIR.wobbleSlow * 0.5);
+      else if (air >= AIR.minTrickAir) this.boost(BOOST.trick, 'trick');
       this.trick = -1;
     }
     if (!wasHop && !this.driftDir && off > AIR.wobbleAngle && air > 0.4) this.wobble(AIR.wobbleTime, AIR.wobbleSlow);

@@ -311,8 +311,9 @@ export class Effects {
     const P = this.particles, c = this.c0; this.carry(x, y, z, 0.9, c); P.plane(0, 0, -1e6);
     P.spawn(PRE.muzzle, x + dx * 0.9, y + dy * 0.9, z + dz * 0.9, c.x, c.y, c.z); P.tint(6, 3.4, 1.3, 1, 1.7); P.spawn(PRE.glow, x + dx * 0.6, y, z + dz * 0.6, c.x, c.y, c.z); P.tint();
     // back-blast of the launcher
-    for (let k = this.many(9); k > 0; k--) { const v = rr(3, 13); P.spawn(PRE.smokeTrail, x - dx * 0.8, y - dy * 0.8, z - dz * 0.8, c.x * 0.7 - dx * v + rs(1.6), c.y * 0.7 + rr(-0.3, 1.4), c.z * 0.7 - dz * v + rs(1.6)); }
-    for (let k = this.many(5); k > 0; k--) P.spawn(PRE.smokeTrail, x + dx, y, z + dz, c.x * 0.9 + dx * rr(1, 5) + rs(1.5), c.y + rr(0, 1.5), c.z * 0.9 + dz * rr(1, 5) + rs(1.5));
+    for (let k = this.many(7); k > 0; k--) { const v = rr(6, 20), g = rr(1.5, 1.9), a = k % 2 ? 1 : -1; P.tint(g, g, g, 0.34, 0.62, 0.45); P.spawn(PRE.smokeTrail, x - dx * 1.6 + dz * a * 0.5, y - 0.5, z - dz * 1.6 - dx * a * 0.5, c.x * 0.25 - dx * v + dz * a * rr(2, 7), c.y * 0.4 - rr(0, 2), c.z * 0.25 - dz * v - dx * a * rr(2, 7)); }
+    for (let k = this.many(4); k > 0; k--) { P.tint(1.4, 1.4, 1.4, 0.45, 0.55, 0.45); P.spawn(PRE.smokeTrail, x + dx * 1.4, y + 0.2, z + dz * 1.4, c.x + dx * rr(4, 12) + rs(1.2), c.y + rr(1, 3), c.z + dz * rr(4, 12) + rs(1.2)); }
+    P.tint();
     for (let k = this.many(16); k > 0; k--) P.spawn(PRE.spark, x - dx * 0.7, y, z - dz * 0.7, c.x * 0.8 - dx * rr(2, 12) + rs(3), rs(3), c.z * 0.8 - dz * rr(2, 12) + rs(3)); this.lightUp(x, y + 0.5, z, 1, 0.6, 0.25, 90, 0.16);
   }
   /** Light of a burning thing for this frame only (torches, launcher flame). */
