@@ -5,7 +5,7 @@ import { propMaterial } from '../props/PropLibrary';
 /** A stone: its place, how wide it stands in the snow (m), where it is along the run, and the height of the ground around it. */
 export interface Stone { x: number; z: number; r: number; s: number; ground: (x: number, z: number) => number }
 
-const SEG = 22, RINGS = [0.55, 0.84, 1.00, 1.17, 1.36], RISE = [1, 0.93, 0.68, 0.30, -0.16], PIECE = 420, LEE = { x: 0.80, z: 0.60 };
+const SEG = 36, RINGS = [0.55, 0.84, 1.00, 1.17, 1.36], RISE = [1, 0.93, 0.68, 0.30, -0.16], PIECE = 420, LEE = { x: 0.80, z: 0.60 };
 
 export function snowDrifts(stones: readonly Stone[]): THREE.Mesh[] {
   const out: THREE.Mesh[] = [], groups = new Map<number, Stone[]>(); for (const q of stones) { const k = Math.floor(q.s / PIECE); (groups.get(k) ?? groups.set(k, []).get(k)!).push(q); }

@@ -138,11 +138,14 @@ ${LANE_FRAG}varying vec2 vUv; varying vec3 vW, vU; varying vec4 vC, vG; flat var
 #include <fog_pars_fragment>
 vec4 cell(vec2 uv, float f) { uv = clamp(uv, vec2(0.006), vec2(0.994)); return texture(tAtlas, vec3((mod(f, 4.0) + uv.x) * 0.25, (floor(f * 0.25) + 1.0 - uv.y) * 0.25, ${LAYER.BILLOW}.0)); }
 vec2 motion(vec2 uv, float f) { uv = clamp(uv, vec2(0.02), vec2(0.98)); return (texture(tMotion, vec3((mod(f, 4.0) + uv.x) * 0.25, (floor(f * 0.25) + 1.0 - uv.y) * 0.25, ${LAYER.BILLOW}.0)).rg - 0.50196) * vec2(0.5, -0.5); }
+float hP(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+// round bites of different size out of the outline, so no two clouds have the same shape
+float puff(vec2 p) { vec2 i = floor(p), f = fract(p); float m = 0.0; for (int y = -1; y < 2; y++) for (int x = -1; x < 2; x++) { vec2 g = vec2(x, y), d = g + 0.15 + 0.7 * vec2(hP(i + g), hP(i + g + 19.7)) - f; m = max(m, 1.0 - dot(d, d)); } return m; }
 void main() {
   float f0 = floor(vF.x), k = vF.x - f0, f1 = min(f0 + 1.0, 15.0);
   vec4 t = mix(cell(vUv - motion(vUv, f0) * k, f0), cell(vUv + motion(vUv, f1) * (1.0 - k), f1), k);
   float al = clamp((t.a - vC.w * 0.95) / max(1.0 - vC.w * 0.95, 0.05), 0.0, 1.0) * smoothstep(-0.2, 2.2, vG.y - vG.x * (vG.x < 0.0 ? vG.z : vG.w));
-  vec2 eb = min(vUv, 1.0 - vUv); al *= smoothstep(0.0, 0.09, min(eb.x, eb.y)) * smoothstep(0.93, 0.58, length(vUv - 0.5) * 2.0 + clamp(0.5 - dot(t.rgb, vec3(0.45)), -0.35, 0.35) * 0.30);   // nothing may reach the border of its picture, and the corners are rounded off along its own bumps
+  vec2 eb = min(vUv, 1.0 - vUv); al *= smoothstep(0.0, 0.09, min(eb.x, eb.y)) * smoothstep(0.92, 0.50, length(vUv - 0.5) * 2.0 + (puff(vUv * 5.0 + vF.x * 0.13 + vC.x * 40.0) - 0.5) * 0.62);   // nothing may reach the border of its picture, and the corners are rounded off along its own bumps
   al = smoothstep(0.0, 1.0, al * 1.05); al = (1.0 - pow(1.0 - min(al, 0.996), vF.y * vF.y)) * smoothstep(0.0, 0.25, vF.y) * ${SEEN}; if (al < 0.012) discard;   // close to the camera a cloud loses its edges first, not all of it at once
   // the light of the sun, the glow that comes through the thin crest when it stands behind the cloud, and the sky from above
   float thin = 1.0 - t.a, sky = dot(t.rgb, vU), sun = dot(t.rgb, vW) * 1.05 + vC.y * (0.30 + 0.45 * thin + 0.35 * sky); sun = max(sun, 0.06) + 0.08 + 0.36 * sky * sky;
