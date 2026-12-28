@@ -211,8 +211,9 @@ export const RIVALS: Record<Difficulty, {
 export const CATCH_UP_DISTANCE = 50;
 
 /** The two best rivals while the player leads: extra speed share (at most), over how many metres it builds up, and the place they fight for.
- *  That place swings: they come up beside the player, sometimes slip past, and drop back behind again. */
-export const CHASE = { help: 0.05, over: 16, place: 4, swing: 8, period: 26, second: 8, reach: 15 };
+ *  That place swings: they come up beside the player, sometimes slip past, and drop back behind again.
+ *  late: when the player has been alone in front for `after` seconds, the best pursuer gets this much more, only beyond `near` metres, where it cannot be seen. */
+export const CHASE = { help: 0.05, over: 16, place: 4, swing: 8, period: 26, second: 8, reach: 15, late: 0.10, after: 6, near: 10 };
 
 /** Personal driving styles (pace evens out what the habits cost, so every character can win), multiplied with the difficulty values. */
 export const AI_STYLES: Record<string, { aggression: number; drift: number; routes: number; mistakes: number; line: number; items: number; pace: number }> = {

@@ -1,5 +1,5 @@
 // The whole race: countdown, 8 sleds, contacts, item boxes, positions, finish. Fixed 120 Hz steps, fully deterministic for a seed.
-import { ASSIST, BOOST, BUMP, ITEM, SIM, SLIP, START, type Difficulty } from '../tuning';
+import { CHASE, ASSIST, BOOST, BUMP, ITEM, SIM, SLIP, START, type Difficulty } from '../tuning';
 import type { CapyId, ItemId, SledId } from '../shared/roster';
 import { ITEMS } from '../shared/roster';
 import type { SimEvent } from './events';
@@ -37,6 +37,8 @@ export class Race {
   readonly crates: Crate[] = [];
   readonly rng: Rng;
   readonly dt = 1 / SIM.hz;
+  /** Seconds the player has been in front with nobody close behind. */
+  alone = 0;
   readonly player: Sled | null;
   events: SimEvent[] = [];
   /** Seconds since GO, negative during the countdown. */
@@ -108,6 +110,7 @@ export class Race {
     this.contacts(); this.slipstream(dt); this.pickups(dt);
     this.items.step(dt); this.mountain.step(dt);
     if (this.tick % 4 === 0) this.standings();
+    if (p && !p.finished) { let gap = 1e9; for (const s of this.sleds) if (s !== p && !s.finished) gap = Math.min(gap, p.progress - s.progress); this.alone = gap > CHASE.near ? this.alone + dt : Math.max(0, this.alone - dt * 3); }
     this.checkFinish();
     if (this.tick % 12 === 0) this.checkSection();
   }

@@ -89,7 +89,7 @@ export class Rival {
     this.offsetT -= dt;
     if (this.offsetT <= 0) { this.offsetT = this.rng.range(1.5, 4); this.offset = this.rng.gauss() * (1.1 + 2.2 * cfg.steerNoise) + st.line * 6; this.crateAim(); }
     // mistakes
-    this.mistakeT -= dt;
+    this.mistakeT -= dt * (1 - 0.8 * this.hunt);
     if (this.mistakeT <= 0) { this.mistakeT = this.nextMistake(); this.errT = this.rng.range(0.3, 0.75); this.errSteer = this.rng.range(-0.7, 0.7); }
     if (this.errT > 0) this.errT -= dt;
 
@@ -214,7 +214,7 @@ export class Rival {
       const dx = o.x - me.x, dz = o.z - me.z, al = dx * fx + dz * fz, la = dx * -fz + dz * fx;
       if (al > -2.5 && al < 2.5 && Math.abs(la) < 3.4) {
         const mad = race.rivalryOf(me.index) === o.index ? 2.2 : 1;
-        if (o.protectT <= 0 && this.rng.chance(clamp01(this.cfg.aggression * this.style.aggression * mad * dt * 0.55)) && Math.abs(me.p.d + Math.sign(la) * 3) < r.at(r.hw, me.p.s)) { this.slamT = 0.35; this.slamDir = Math.sign(la); }
+        if (o.protectT <= 0 && this.rng.chance(clamp01(this.cfg.aggression * this.style.aggression * mad * dt * 0.55 * (o.isPlayer ? 1 : 1 - this.hunt))) && Math.abs(me.p.d + Math.sign(la) * 3) < r.at(r.hw, me.p.s)) { this.slamT = 0.35; this.slamDir = Math.sign(la); }
         else if (Math.abs(la) < 1.9) steer -= Math.sign(la) * 0.16;
       } else if (al > 2 && al < 11 && Math.abs(la) < 1.3 && me.speed > o.speed + 2.5) steer += (la > 0 ? -1 : 1) * 0.35;   // overtake
     }
@@ -230,6 +230,8 @@ export class Rival {
     const k = Math.abs(me.route.at(me.route.k, me.p.s + 12)), straight = k < 0.007;
     const enemy = race.rivalryOf(me.index);
     const late = this.itemT < -7;
+    // while the player is alone in front, the pursuers keep their weapons for the player
+    const truce = race.alone > CHASE.after, foe = (a: Sled | null): Sled | null => truce && a && !a.isPlayer ? null : a;
     switch (me.item) {
       case 'mate': case 'boosters': {
         if (this.plan === 'bridge' || me.route.id === 'bridge') { const g = me.route.gaps[0]; if (me.route.id === 'bridge' && g && g.s0 - me.p.s < me.speed * 0.9 && g.s0 > me.p.s) go(1); return; }
@@ -242,15 +244,15 @@ export class Rival {
         break;
       case 'rpg': {
         if (this.itemT > 0) break;
-        const a = race.items.target(me, ITEM.rpg.homingRange * 0.85, 0.2);
+        const a = foe(race.items.target(me, ITEM.rpg.homingRange * 0.85, 0.2));
         if (a && (a.index === enemy || !a.busy) && a.protectT <= 0) go(1);
         else if (late) { const b = race.items.target(me, 40, 0.2, -1); go(b ? -1 : 1); }
         break;
       }
-      case 'harpoon': { if (this.itemT > 0) break; const a = race.items.target(me, ITEM.harpoon.range * 0.85, 0.3); if (a && a.protectT <= 0 && !a.busy) go(1); else if (late) go(1); break; }
+      case 'harpoon': { if (this.itemT > 0) break; const a = foe(race.items.target(me, ITEM.harpoon.range * 0.85, 0.3)); if (a && a.protectT <= 0 && !a.busy) go(1); else if (late) go(1); break; }
       case 'grenade': {
         if (this.itemT > 0) break;
-        const a = race.items.target(me, 62, 0.18), b = race.items.target(me, 22, 0.35, -1);
+        const a = foe(race.items.target(me, 62, 0.18)), b = race.items.target(me, 22, 0.35, -1);
         if (a && Math.hypot(a.x - me.x, a.z - me.z) > 22) go(1); else if (b) go(-1); else if (late) go(1);
         break;
       }
@@ -271,6 +273,8 @@ export class Rival {
     me.ctl.steer = clamp(wrapPi(me.yaw - Math.atan2(p.x - me.x, p.z - me.z)) * 2, -1, 1);
   }
 
+  /** 0..1: on the heels of a player who has been alone in front for a while. Such a rival drives with more care and leaves the others in peace. */
+  private hunt = 0;
   /** Subtle help when far behind the player, subtle patience when far ahead. */
   pace(player: Sled | null): number {
     let p = this.cfg.pace * this.style.pace;
@@ -289,6 +293,8 @@ export class Rival {
       const off = player.progress + slot - this.sled.progress, gap = clamp(off / CATCH_UP_DISTANCE, -1, 1) * (1 + (off > 0 ? 0.2 : this.cfg.wait) * clamp01((Math.abs(off) - CATCH_UP_DISTANCE) / 70));
       // the pursuers of a leader try a little harder while they are out of the picture; once beside you they have no help at all
       if (k < 2 && lead < duel && lead < 0) p *= 1 + CHASE.help * clamp01((duel - lead) / CHASE.over);
+      // nobody is left alone in front for long: after a while the best pursuer finds his second wind, until his bells can be heard
+      this.hunt = k < 2 ? clamp01((this.race.alone - CHASE.after) / 5) : 0; p *= 1 + CHASE.late * this.hunt * clamp01((-lead - CHASE.near) / 12);
       p *= gap > 0 ? 1 + this.cfg.catchUp * gap : 1 + this.cfg.holdBack * gap;
     }
     return p;
