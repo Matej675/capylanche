@@ -22,7 +22,7 @@ Choices made without asking, because the brief says to choose what makes the gam
 - **Sunset over the last quarter** of the mountain, so the lantern-lit village has a mood of its own.
 
 ## Play
-- **The avalanche gets a 1.5 second look back.** When it breaks loose behind the player, the camera cuts to the front of the sled and the sled steers itself. Without it nobody would ever see the avalanche.
+- **The avalanche gets a 1.1 second look back** (it was 1.5 seconds; a critic felt it took the controls away for too long). When it breaks loose behind the player, the camera cuts to the front of the sled and the sled steers itself. Without it nobody would ever see the avalanche.
 - **The avalanche carries you along** instead of stopping you, because no hit may make the player stand still.
 - **The yeti runs beside the sled**, not between the camera and the sled, where it filled the whole screen.
 - **Rivals stay closer to the player.** Catch-up help is small (today's numbers: see "Only some rivals have a favourite place" below). Before that change the player was often alone on the mountain.
@@ -113,3 +113,6 @@ Choices made without asking, because the brief says to choose what makes the gam
 - **Longer air, bigger boost.** A trick pays by the time in the air: short hops little, the canyon and the waterfall a lot. One button and random tricks stay as the brief wants, the choice is which jump to take.
 - **A close rival becomes see-through as a whole.** Anything that covers the player fades evenly. A dot pattern looked broken, and hiding it would be unfair because it can still be hit.
 - **Ice breaks, snow flies.** On ice an explosion leaves cracks and splinters, in snow a crater. A snow crater on a lake looked wrong.
+- **A rescue is a crane hook, not a floating sled.** Cable, pulley and four slings make clear at a glance that somebody is helping; it still takes under 2 seconds.
+- **Things right in front of the camera turn see-through** (trees as a whole, snow blocks, rivals). Better a ghost of a tree for a moment than a road you cannot see.
+- **A frozen bay with a ship and a hollow giant tree** instead of more trees: every part of the track should have one thing you remember. They use the existing textures, so they cost no texture memory. The road through the tree is narrower (6.6 m to each side); the simulations showed no extra falls.
