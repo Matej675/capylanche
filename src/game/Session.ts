@@ -170,7 +170,7 @@ export class Session {
   }
 
   private setPhase(p: Phase): void {
-    this.phase = p; this.phaseT = 0;
+    this.phase = p; this.phaseT = 0; if (this.many) this.many.reach = p === 'finish' || p === 'podium' ? 44 : 26;
     if (p === 'race') { this.camera.snap(); this.d.audio.music.play(this.cfg.track, { restart: true }); this.hud.visible = true; }
   }
 
@@ -197,7 +197,8 @@ export class Session {
     if (v.s.index === this.watch || this.podium) return 1;
     const c = this.camera.cam, x = v.s.x - c.position.x, y = v.s.y + 0.8 - c.position.y, z = v.s.z - c.position.z, e = c.matrixWorld.elements, ahead = -(x * e[8] + y * e[9] + z * e[10]), side = Math.abs(x * e[0] + y * e[1] + z * e[2]);
     const reach = 2.7 + 1.6 * (1 - smoothstep(0.3, 0.85, side / Math.max(0.3, ahead)));
-    return cd < 2.35 || ahead < 2.2 ? 0 : cd < reach - 0.55 ? 0.25 : cd < reach ? 0.5 : 1;
+    // no lasting half-way state: one racer seen through another only looks broken. The margin keeps it from flickering at the limit.
+    return ahead < 2.2 || cd < reach + (v.clear < 0.5 ? 0.25 : 0) ? 0 : 1;
   }
   private draw(vdt: number, dt: number): void {
     const race = this.race, me = race.sleds[this.watch], shells = SHELLS[this.d.level];

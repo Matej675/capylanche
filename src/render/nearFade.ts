@@ -66,8 +66,7 @@ export class BodyFade {
   }
   /** @param want 0 to 1 @param samples of the picture @returns the strength now, 0 = do not draw */
   set(want: number, samples: number, dt: number): number {
-    if (samples === 2 && want < 0.5 && want > 0) want = 0.5;
-    this.k = dt <= 0 ? want : want > this.k ? Math.min(want, this.k + dt * 4) : Math.max(want, this.k - dt * 5);
+    this.k = dt <= 0 ? want : want > this.k ? Math.min(want, this.k + dt * 8) : Math.max(want, this.k - dt * 10);
     const v = this.k > 0.995 ? 1 : samples > 1 ? this.k : 2 + this.k; if (v === this.last) return this.k; this.last = v;
     for (const m of this.mats) { m.opacity = v; m.blending = v < 1 ? THREE.CustomBlending : THREE.NormalBlending; }
     return this.k;
