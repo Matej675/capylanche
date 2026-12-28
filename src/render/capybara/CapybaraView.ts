@@ -220,7 +220,7 @@ export class CapybaraView {
       if (style < 3) for (const s of [1, -1]) {
         const beat = Math.sin(h + (s > 0 ? 0 : Math.PI));
         if (style === 0) hand(L1, s, .47 + .03 * beat, .74 + yb + .10 * beat, .34, .9, -.7, -.3, .45, .9, .35, .3 * s, .2, -.9, .8);
-        else if (style === 1) { if (s > 0) hand(L1, s, .52 + .07 * Math.sin(h), .80 + yb, .30, .8, -.9, -.2, .35 + .4 * Math.sin(h), 1, .2, .1, .1, -1, .5); else hand(L1, s, .14, .56 + yb, .44, 1, -.5, .1, -.8, .1, .4, 0, 1, .3, .5); }
+        else if (style === 1) { if (s > 0) hand(L1, s, .50 + .04 * Math.sin(h), (p.mode === 'stand' ? 1.02 : .80) + yb + .09 * Math.sin(h), .22, .9, -.7, -.2, .25 + .2 * Math.sin(h), 1, .15, .1, .1, -1, .8); else hand(L1, s, .14, .56 + yb, .44, 1, -.5, .1, -.8, .1, .4, 0, 1, .3, .5); }
         else hand(L1, s, .08 + .12 * (.5 + .5 * Math.sin(h * 1.6)), .60 + yb + .03 * Math.sin(h * .8), .50, .9, -.8, .1, -.1, .8, .6, -.9 * s, 0, 0, .15);
       }
       L1[C.P + 1] += .075 * hop; L1[C.PR + 2] += .07 * Math.sin(h * .5); L1[C.H] = (p.mode === 'stand' ? .10 : -.14) + .05 * Math.sin(h); L1[C.H + 2] = .06 * Math.sin(h * .5); if (p.mode === 'stand') for (const o of [C.FL, C.FR]) L1[o + 1] += .045 * hop;

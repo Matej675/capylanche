@@ -53,7 +53,7 @@ export class Podium {
     this.t += dt; const T = this.t, r = this.root, yaw = r.rotation.y;
     for (const q of this.people) {
       q.t += dt; const hop = q.place === 1 ? Math.abs(Math.sin(q.t * 4.2)) ** 1.5 * 0.05 * clamp01(T - 0.5) : 0; q.o.position.y = q.y + hop; q.p.bounce = q.place === 1 ? Math.max(0, 0.6 - hop * 18) * 0.6 : 0;
-      q.p.celebrate = q.place <= 3 ? 1 : 0.35 + 0.35 * Math.sin(q.t * 1.5); q.p.wave = q.place > 3 ? Math.max(0, Math.sin(q.t * 0.9 + q.place * 1.9)) : q.place === 3 ? clamp01(0.5 + 1.6 * Math.sin(q.t * 0.8 - 1.2)) : 0;
+      q.p.celebrate = q.place <= 3 ? 1 : 0.35 + 0.35 * Math.sin(q.t * 1.5); q.p.wave = q.place > 3 ? Math.max(0, Math.sin(q.t * 0.9 + q.place * 1.9)) : q.place === 3 ? clamp01(1.1 + 1.7 * Math.sin(q.t * 0.8 - 0.6)) : 0;
       // heads half turned: the eyes of a capybara sit on the sides, straight from the front they are hardly seen
       q.p.lookYaw = q.place > 3 ? 0.34 * Math.sin(q.t * 0.6 + q.place * 2.3) : [0.42 * Math.max(-1, Math.min(1, 1.8 * Math.sin(q.t * 0.55 + 0.9))), -0.46, 0.46][q.place - 1] + Math.sin(q.t * 0.5) * 0.1; q.p.lookPitch = q.place > 3 ? 0.2 : 0.1;
       if (q.place === 4) { const k = (q.t + 1.2) % 5; q.p.sipT = k < 3.4 ? k / 3.4 : -1; q.p.celebrate = 0; q.p.wave *= q.p.sipT < 0 ? 1 : 0; }
