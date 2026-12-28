@@ -41,7 +41,7 @@ export class RacerView {
   near = true;
 
   constructor(assets: RacerAssets, readonly s: Sled, outfit: Outfit, private readonly markMat: THREE.SpriteMaterial, lod: 0 | 1, shells: number) {
-    this.sled = new SledView(assets.sleds, s.sledId, { lod });
+    this.sled = new SledView(assets.sleds, s.sledId, { lod }); this.sled.setDriver(s.capyId);
     this.capy = new CapybaraView(assets.capys, s.capyId, outfit, { lod, shells });
     this.capy.setHands(this.sled.handL, this.sled.handR);
     this.sled.seat.add(this.capy.root); this.root.add(this.sled.root); nearFade(this.root);

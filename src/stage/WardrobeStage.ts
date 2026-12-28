@@ -29,6 +29,7 @@ export async function createWardrobeStage(onProgress: (p: number) => void): Prom
   d.focus.set(0, 0.8, 0); d.snowing(0.16); onProgress(1);
   let cur: PlayerChoice = structuredClone(start), mode: 'capy' | 'sled' | 'track' = 'capy', k = 1, pop = 0, spin = 0.0, hop = -1, slide = 1, joy = 0, dir = 1, t = 0;
   const seat = (): void => {
+    sled.setDriver(cur.capy);
     const s = mode !== 'capy'; table.visible = mode !== 'track'; capy.root.removeFromParent(); sled.root.visible = s; pose.mode = s ? 'sled' : 'stand'; pose.posture = SLEDS.find(q => q.id === cur.sled)!.posture;
     if (s) { sled.seat.add(capy.root); capy.setHands(sled.handL, sled.handR); } else { holder.add(capy.root); capy.setHands(null, null); } capy.root.position.set(0, 0, 0);
   };
@@ -46,7 +47,7 @@ export async function createWardrobeStage(onProgress: (p: number) => void): Prom
       const dist = 6.1 + s * 1.3, off = 1.42 * (1 - s) - 0.62 * s, ly = 0.86 + s * 0.12; c.position.set(-off + Math.sin(t * 0.2) * 0.1 + s * 0.5, 1.6 + s * 0.85, dist); c.lookAt(-off, ly - s * 0.32, 0); const f = 30 + s * 3; if (Math.abs(c.fov - f) > 0.01) { c.fov = f; c.updateProjectionMatrix(); } d.update(dt, time);
     },
     choose(c) {
-      const o = cur; cur = structuredClone(c); if (c.capy !== o.capy) { capy.setCapy(c.capy); pop = 1; d.fx.landing(0, TOP, 0.3, 0.35, 'powder'); } if (JSON.stringify(c.outfit) !== JSON.stringify(o.outfit)) { capy.setOutfit(c.outfit); pop = 1; }
+      const o = cur; cur = structuredClone(c); if (c.capy !== o.capy) { capy.setCapy(c.capy); sled.setDriver(c.capy); pop = 1; d.fx.landing(0, TOP, 0.3, 0.35, 'powder'); } if (JSON.stringify(c.outfit) !== JSON.stringify(o.outfit)) { capy.setOutfit(c.outfit); pop = 1; }
       if (c.sled !== o.sled) { const a = SLEDS.findIndex(q => q.id === o.sled), b = SLEDS.findIndex(q => q.id === c.sled); dir = Math.sign(b - a) || 1; sled.setSled(c.sled); slide = 0; pop = 0.8; if (mode === 'sled') seat(); }
     },
     view(v) { if (v === mode) return; mode = v; k = 0; spin = table.rotation.y; seat(); pop = 1; },

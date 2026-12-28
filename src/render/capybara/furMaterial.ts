@@ -171,7 +171,9 @@ const FRAG_LIGHT = /* glsl */`
   reflectedLight.indirectDiffuse *= furAO; reflectedLight.directDiffuse *= mix(1., furAO, .45); reflectedLight.indirectSpecular *= furAO * mix(.45, .38, furEye);
   float rim = pow(1. - nv, 2.6) * (1. - furEye) * (1. - .75 * furBare) * (1. - uSinge * .3);
   vec3 lit = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse;
-  reflectedLight.directDiffuse += lit * rim * 1.15 + rim * .14 * reflectedLight.indirectDiffuse;
+  // the sky behind lights up the tips of the hair: the body stands out from the snow even with its shaded side towards us
+  float tips = pow(1. - nv, 1.7) * (1. - furEye) * (1. - .8 * furBare) * saturate(.55 + .6 * geometryNormal.y);
+  reflectedLight.directDiffuse += lit * rim * 1.15 + (tips * 1.25 + rim * .14) * reflectedLight.indirectDiffuse;
   if (furEye > .5) {
     vec3 r = reflect(-geometryViewDir, geometryNormal);
     float k = smoothstep(.962, .985, dot(r, normalize(vec3(.38, .62, .69)))) + .30 * smoothstep(.975, .992, dot(r, normalize(vec3(-.45, .18, .88))));

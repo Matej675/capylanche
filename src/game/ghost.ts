@@ -22,7 +22,7 @@ export class GhostPlayer {
   private readonly mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.35, 0.95, 1.7), transparent: true, opacity: 0.3, depthWrite: false, fog: true });
   constructor(private readonly d: Float32Array, a: RacerAssets, scene: THREE.Scene) {
     this.n = Math.floor((d.length - HEAD) / N); const capy: CapyId = CAPYS[d[2]]?.id ?? 'miso', sled = SLED_IDS[d[3]] ?? 'classic';
-    this.sled = new SledView(a.sleds, sled, { lod: 1 }); this.capy = new CapybaraView(a.capys, capy, { hat: 'none', scarf: 'none', color: 'glacier' }, { lod: 1, shells: 0 }); this.capy.setHands(this.sled.handL, this.sled.handR); this.sled.seat.add(this.capy.root); this.root.add(this.sled.root);
+    this.sled = new SledView(a.sleds, sled, { lod: 1 }); this.sled.setDriver(capy); this.capy = new CapybaraView(a.capys, capy, { hat: 'none', scarf: 'none', color: 'glacier' }, { lod: 1, shells: 0 }); this.capy.setHands(this.sled.handL, this.sled.handR); this.sled.seat.add(this.capy.root); this.root.add(this.sled.root);
     this.root.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh) { m.material = this.mat; m.castShadow = m.receiveShadow = false; } }); scene.add(this.root);
   }
   /** Returns the time difference: negative = the player is ahead. */

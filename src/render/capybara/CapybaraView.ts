@@ -42,7 +42,7 @@ export class CapybaraView {
   private id: CapyId = 'miso'; private idn: Identity = IDENTITY.miso; private eyeOpen = .5; private scale = 1; private lod: 0 | 1; private shells: number;
 
   // grips given by the sled, unscaled
-  private readonly gL = new THREE.Vector3(); private readonly gR = new THREE.Vector3(); private hasL = false; private hasR = false;
+  private readonly gL = new THREE.Vector3(); private readonly gR = new THREE.Vector3(); private hasL = false; private hasR = false; private srcL: THREE.Vector3 | null = null; private srcR: THREE.Vector3 | null = null;
   // life
   private t: number; private readonly ph: number; private seed: number;
   private blinkAt = 1; private blinkT = -1; private blinkTwice = false; private flickAt = 2; private flickT = -1; private flickSide = 1; private lookAt = 3; private idleYaw = 0; private idlePitch = 0; private gazeYaw = 0; private gazePitch = 0;
@@ -92,9 +92,12 @@ export class CapybaraView {
     this.shell.onBeforeRender = () => { (this.shell.geometry as THREE.InstancedBufferGeometry).instanceCount = this.shells; };
   }
 
-  /** Grip points in root space (metres, as placed on the sled). null = let go and relax. */
+  /** The grips move while steering, and the paws go with them. */
+  private reachGrips(): void { if (this.srcL) this.gL.copy(this.srcL).multiplyScalar(1 / this.scale); if (this.srcR) this.gR.copy(this.srcR).multiplyScalar(1 / this.scale); }
+
+  /** Grip points in root space (metres, as placed on the sled); the vectors may change later. null = let go and relax. */
   setHands(left: THREE.Vector3 | null, right: THREE.Vector3 | null): void {
-    this.hasL = !!left; this.hasR = !!right; if (left) this.gL.copy(left).multiplyScalar(1 / this.scale); if (right) this.gR.copy(right).multiplyScalar(1 / this.scale);
+    this.srcL = left; this.srcR = right; this.hasL = !!left; this.hasR = !!right; this.reachGrips();
   }
 
   /** Where a wrist is now, in world space (after update). */
@@ -114,7 +117,7 @@ export class CapybaraView {
     const onSled = p.mode === 'sled';
     if (onSled) {
       sled(b, p.posture);
-      this.handGrip(b, 1, this.hasL, this.gL); this.handGrip(b, -1, this.hasR, this.gR);
+      this.reachGrips(); this.handGrip(b, 1, this.hasL, this.gL); this.handGrip(b, -1, this.hasR, this.gR);
     } else if (p.mode === 'stand') { stand(b); if (this.hasL) this.handGrip(b, 1, true, this.gL); if (this.hasR) this.handGrip(b, -1, true, this.gR); } else if (p.mode === 'hotspring') hotspring(b, t); else crowd(b, t, this.ph);
     c.set(b);
     // ---- 2. riding
@@ -152,7 +155,7 @@ export class CapybaraView {
     q0.setFromRotationMatrix(m).invert(); v2.applyQuaternion(q0); this.acc.lerp(v2, damp(18, dt));
   }
 
-  private handGrip(c: Chan, s: 1 | -1, has: boolean, g: THREE.Vector3): void { if (has) { grip(c, s, g.x * s, g.y, g.z); elbows(c, s, .1); } else { relaxedHands(L1); lerpInto(c, L1, 1, s > 0 ? C.HL : C.HR, (s > 0 ? C.HL : C.HR) + HAND); } }
+  private handGrip(c: Chan, s: 1 | -1, has: boolean, g: THREE.Vector3): void { if (has) { grip(c, s, g.x * s, g.y, g.z); elbows(c, s, .32); } else { relaxedHands(L1); lerpInto(c, L1, 1, s > 0 ? C.HL : C.HR, (s > 0 ? C.HL : C.HR) + HAND); } }
 
   private ride(c: Chan, p: DriverPose): void {
     const t = this.t, sp = Math.min(1.6, p.speed), lean = clamp(p.lean), dr = clamp(p.drift), ad = Math.abs(dr), st = clamp(p.steer);
@@ -160,6 +163,8 @@ export class CapybaraView {
     const bz = sp * (1 - p.air) * .5; c[C.P + 1] += bz * (.006 * Math.sin(t * 31 + this.ph) + .004 * Math.sin(t * 47)); c[C.PR + 2] += bz * .010 * Math.sin(t * 23);
     c[C.PR + 2] += lean * .13 + st * .04 + dr * .20; c[C.S + 2] += lean * .22 + st * .08 + dr * .30; c[C.P] -= lean * .025 + dr * .075; c[C.PR + 1] -= st * .05 + dr * .12; c[C.S + 1] -= st * .14 + dr * .24; c[C.S] += ad * .16 + Math.abs(lean) * .04;
     c[C.H + 1] -= st * .30 + lean * .10 + dr * .42; c[C.H + 2] += lean * .10 + dr * .16; c[C.H] += .06 * ad;
+    // in the tub the feet stay under water, in front of the belly
+    if (p.inside) for (const o of [C.FL, C.FR]) { c[o] *= .55; c[o + 2] -= .20; c[o + 3] *= .4; }
     // the inside knee opens and the outside foot braces
     for (const s of [1, -1]) { const o = s > 0 ? C.FL : C.FR, inside = -s * dr; c[o] += s * .05 * Math.max(0, inside); c[o + 1] += .03 * Math.max(0, inside); c[o + 2] += .03 * Math.max(0, -inside) - .05 * Math.max(0, inside); c[o + 3] += s * .6 * Math.max(0, inside); }
     // in a drift the inside paw is stretched out flat over the snow, for balance
@@ -281,7 +286,7 @@ export class CapybaraView {
     v1.copy(B.clavL.position).applyQuaternion(chestQ).add(chestP); q1.copy(chestQ).multiply(B.clavL.quaternion); this.armL.solve(v1, q1, c, C.HL, 1.25);
     v1.copy(B.clavR.position).applyQuaternion(chestQ).add(chestP); q1.copy(chestQ).multiply(B.clavR.quaternion); this.armR.solve(v1, q1, c, C.HR, 1.25);
     // out of reach: bend forward a little until the paws hold the grips
-    const need = p.mode === 'sled' && this.trickW < .1 && p.hit < .1 ? Math.max(this.hasL ? this.armL.over : 0, this.hasR && p.aim < .1 && p.sipT < 0 && p.hornT < 0 && p.throwT < 0 && Math.abs(p.drift) < .1 ? this.armR.over : 0) : 0; this.reach = clamp(this.reach + clamp(need * 3 - (need < .001 ? .06 : 0), -.1, .3) * damp(10, dt), 0, .45);
+    const need = p.mode === 'sled' && this.trickW < .1 && p.hit < .1 ? Math.max(this.hasL ? this.armL.tight : 0, this.hasR && p.aim < .1 && p.sipT < 0 && p.hornT < 0 && p.throwT < 0 && Math.abs(p.drift) < .1 ? this.armR.tight : 0) : 0; this.reach = clamp(this.reach + clamp(need * 3 - (need < .001 ? .06 : 0), -.1, .3) * damp(10, dt), 0, .45);
     v1.copy(pl.position); this.legL.solve(v1, pl.quaternion, c, C.FL, 1.12); this.legR.solve(v1, pl.quaternion, c, C.FR, 1.12);
     // ---- face
     const sleepy = this.eyeOpen - c[C.LID] * .62 - .10 * c[C.BROW], open = clamp(sleepy * (1 - blink) + .0, 0, 1), wink = p.aim > .5 ? 0 : 1;

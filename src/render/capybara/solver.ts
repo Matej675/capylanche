@@ -19,6 +19,8 @@ export class Limb {
   readonly endQ = new THREE.Quaternion(); readonly endP = new THREE.Vector3();
   /** How far the target was out of reach, metres (before stretching). */
   over = 0;
+  /** The same for an arm that keeps its elbow well bent. */
+  tight = 0;
   private readonly up: THREE.Bone; private readonly lo: THREE.Bone; private readonly end: THREE.Bone; private readonly tip: THREE.Bone;
 
   constructor(private readonly rig: Rig, private readonly isArm: boolean, private readonly side: 1 | -1) {
@@ -53,7 +55,7 @@ export class Limb {
   /** vS shoulder, vT wrist target, vP pole. Leaves the lower segment direction in vN and its rotation in qB. */
   private solveTo(parentQ: THREE.Quaternion, maxStretch: number): void {
     vE.subVectors(vT, vS); let d = vE.length(); if (d < 1e-4) { vE.set(0, 0, 1); d = 1e-4; } else vE.multiplyScalar(1 / d);
-    const reach = (this.L1 + this.L2) * .992; this.over = Math.max(0, d - reach);
+    const reach = (this.L1 + this.L2) * .992; this.over = Math.max(0, d - reach); this.tight = Math.max(0, d - reach * .80);
     const k = Math.min(maxStretch, Math.max(1, d / reach)), a = this.L1 * k, b = this.L2 * k, D = Math.max(Math.abs(a - b) * 1.02, Math.min(d, (a + b) * .995));
     const ca = clampUnit((a * a + D * D - b * b) / (2 * a * D)), sa = Math.sqrt(1 - ca * ca);
     vP.addScaledVector(vE, -vP.dot(vE)); if (vP.lengthSq() < 1e-6) vP.set(0, -1, 0).addScaledVector(vE, vE.y); vP.normalize();

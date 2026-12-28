@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { SLEDS, type SledId } from '../../shared/roster';
+import { CAPYS, SLEDS, type CapyId, type SledId } from '../../shared/roster';
 import { loadGltf } from '../items/gltfCache';
 import { createHotWater, tickHotWater, type HotWaterMaterial } from '../items/hotWater';
 import type { SledPose } from './types';
@@ -85,7 +85,10 @@ function readSled(id: SledId, scene: THREE.Object3D, water: HotWaterMaterial, em
     const slot = (m.parts[k[1]] ??= [] as unknown as [PartDef, PartDef]); slot[+k[2]] = { geo: mesh.geometry, mat, pos };
   });
   for (const p of Object.values(m.parts)) { p[1] ??= p[0]; p[0] ??= p[1]; }
-  if (id === 'classic' && m.parts.steer) m.parts.steer.forEach(p => addRopeMorph(p, m.points.handL));
+  if (id === 'classic' && m.parts.steer) {
+    m.parts.steer.forEach(p => { tighten(p, m.points.handL); addRopeMorph(p, m.points.handL); });
+    for (const n of ['handL', 'handR']) { m.points[n].z -= REIN; m.points[n].y += REIN * 0.3; }
+  }
   if (id === 'ring') m.parts.body.forEach(p => addRingMorphs(p.geo));
   return m;
 }
@@ -93,6 +96,13 @@ function readSled(id: SledId, scene: THREE.Object3D, water: HotWaterMaterial, em
 function tuneMaterial(m: THREE.MeshStandardMaterial): void {
   for (const t of [m.map, m.normalMap, m.roughnessMap]) if (t) t.anisotropy = 4;
   m.aoMapIntensity = 1;
+}
+
+/** The reins are held close to the belly, so that the short arms stay bent and the elbows show beside the body. */
+const REIN = 0.17;
+function tighten(p: PartDef, hand: THREE.Vector3): void {
+  p.geo = p.geo.clone(); const a = p.geo.getAttribute('position'), z0 = p.pos.z;
+  for (let i = 0; i < a.count; i++) { const w = THREE.MathUtils.smoothstep(z0 - (a.getZ(i) + z0), 0, z0 - hand.z); a.setZ(i, a.getZ(i) - w * REIN); a.setY(i, a.getY(i) + w * REIN * 0.3); }
 }
 
 /** One morph: the rope is pulled back by one paw and let out by the other. */
@@ -116,6 +126,11 @@ function addRingMorphs(g: THREE.BufferGeometry): void {
   }
   g.morphAttributes.position = [new THREE.BufferAttribute(sq, 3), new THREE.BufferAttribute(wb, 3)]; g.morphTargetsRelative = true;
 }
+
+/** How far the driver sits in front of the modelled seat, so that short arms reach the grips and no fur sticks through the back wall. */
+const SIT: Record<SledId, number> = { classic: 0.02, bob: 0.13, ring: 0.02, skeleton: 0.17, log: 0.34, tub: 0.09 };
+/** Share of a driver's extra width that the sled takes on. */
+const ROOM: Record<SledId, number> = { classic: 0.35, bob: 0.55, ring: 0.35, skeleton: 0.35, log: 0.4, tub: 0.4 };
 
 const emberTime = { value: 0 };
 /** Glowing coals behind the stove door. Bright enough for the game's bloom to pick up. */
@@ -163,6 +178,7 @@ export class SledView {
   private readonly ember = new THREE.Mesh();
   private readonly boosters: [THREE.Mesh, THREE.Mesh];
   private model!: SledModel;
+  private bulk = 1; private wide = 1;
   private steerMesh: THREE.Mesh | null = null;
   private floatMesh: THREE.Mesh | null = null;
   private readonly hl0 = new THREE.Vector3();
@@ -182,6 +198,9 @@ export class SledView {
     this.boosters = [mk(0), mk(1)];
     this.build();
   }
+
+  /** Made to measure: a big capybara gets a wider sled and sits a little further forward. */
+  setDriver(c: CapyId): void { const d = CAPYS.find(q => q.id === c)!, b = d.scale * d.girth; if (b === this.bulk) return; this.bulk = b; this.build(); }
 
   setSled(id: SledId): void { if (id === this.id) return; this.id = id; this.build(); }
 
@@ -209,13 +228,13 @@ export class SledView {
       if (d) { mesh.geometry = d.geo; mesh.material = d.mat; mesh.position.copy(d.pos); mesh.rotation.set(0, 0, 0); mesh.receiveShadow = true; this.shell.add(mesh); } else this.shell.remove(mesh);
     }
     const P = m.points, zero = this.seat0.set(0, 0, 0);
-    this.seat0.copy(P.seat ?? zero); this.seat.position.copy(this.seat0);
-    this.hl0.copy(P.handL).sub(this.seat0); this.hr0.copy(P.handR).sub(this.seat0); this.handL.copy(this.hl0); this.handR.copy(this.hr0);
-    this.runners[0].position.copy(P.runnerL); this.runners[1].position.copy(P.runnerR);
+    const w = this.wide = 1 + Math.max(0, this.bulk - 1) * ROOM[this.id]; this.seat0.copy(P.seat ?? zero); this.seat0.z += SIT[this.id] + Math.max(0, this.bulk - 1) * (this.id === 'tub' ? 0.19 : 0.22); if (this.id === 'bob') this.seat0.y += Math.max(0, this.bulk - 1) * 0.3; this.seat.position.copy(this.seat0);
+    this.hl0.copy(P.handL).sub(this.seat0); this.hr0.copy(P.handR).sub(this.seat0); this.hl0.x *= w; this.hr0.x *= w; this.handL.copy(this.hl0); this.handR.copy(this.hr0);
+    this.runners[0].position.copy(P.runnerL); this.runners[1].position.copy(P.runnerR); for (const r of this.runners) r.position.x *= w;
     this.boosters[0].position.copy(P.boosterL); this.boosters[1].position.copy(P.boosterR);
     if (P.steam) this.steam.position.copy(P.steam); else this.steam.position.set(0, 0, 0);
     if (P.chimney) this.chimney.position.copy(P.chimney); else this.chimney.position.set(0, 0, 0);
-    this.x = this.xv = this.w = this.wv = this.f = this.fv = 0; this.shell.scale.set(1, 1, 1);
+    this.x = this.xv = this.w = this.wv = this.f = this.fv = 0; this.shell.scale.set(w, 1, 1);
   }
 
   update(dt: number, pose: SledPose): void {
@@ -235,7 +254,7 @@ export class SledView {
       const inf = this.body.morphTargetInfluences!; inf[0] = x; inf[1] = THREE.MathUtils.clamp(this.xv * 0.05 + this.wv * 0.05, -0.8, 0.8);
       drop = this.seat0.y * 0.26 * x; this.shell.rotation.z = -this.w * 0.035;
     } else {
-      const k = x * F.squash, wide = 1 + k * 0.35; this.shell.scale.set(wide, 1 - k, wide); drop = this.seat0.y * k; this.shell.rotation.z = 0;
+      const k = x * F.squash, wide = 1 + k * 0.35; this.shell.scale.set(wide * this.wide, 1 - k, this.id === 'tub' ? wide * this.wide : wide); drop = this.seat0.y * k; this.shell.rotation.z = 0;
     }
     this.seat.position.set(this.seat0.x, this.seat0.y - drop, this.seat0.z);
     if (this.steerMesh) {
