@@ -12,7 +12,7 @@ const SHOTS = [
   // the same from the side: camera beside the player
   ...[['brakeside', 1330, 'steer(0, false); hold[3] = true'], ['rideside', 1330, 'steer(0, false)']].map(([n, at, act]) => [n, [T(at)[0], 0.7, act, 0.35, '{ const R = game.session.race, m = R.player, F = R.track.finish; camAt(m.p.s - F + 4.2, m.p.d + 3.2, 1.3, m.p.s - F + 1.2, m.p.d, 0.7); }', 0.034]]),
   // an explosion step by step, ahead of the player
-  ['bang1', [T(1500)[0], 0.5, 'blast(17)', 0.067]], ...[[2, 0.066], [3, 0.1], [4, 0.134], [5, 0.2], [6, 0.3]].map(([n, t]) => ['bang' + n, [t]]),
+  ['bang1', [T(1500)[0], 0.5, 'blast(17)', 0.067]], ...[[2, 0.066], [3, 0.1], [4, 0.134], [5, 0.2], [6, 0.3], [7, 0.5], [8, 0.8]].map(([n, t]) => ['bang' + n, [t]]),
   // the piste machine: from the sled, then close from the front and from behind
   // the same picture with and without sun shadows
   ...['shade1', 'shade0'].map((n, i) => [n, [T(1330)[0], 0.7, `steer(0, false); game.session.d.world.sun.near.shadow.intensity = game.session.d.world.sun.far.shadow.intensity = ${1 - i}`, 0.35]]),

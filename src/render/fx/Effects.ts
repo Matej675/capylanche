@@ -327,12 +327,12 @@ export class Effects {
     // big slow ones that merge with it, small fast ones that tear off, and dark smoke in between: no separate balls
     for (let i = 0; i < n; i++) {
       const fast = i % 3 === 2, a = a0 + i / n * 6.2832 + rs(0.45), e = rr(0.05, 0.95), v = (fast ? rr(14, 21) : rr(5, 11)) * k, ca = Math.cos(a) * (1 - e * 0.35), sa = Math.sin(a) * (1 - e * 0.35), w = fast ? rr(0.42, 0.62) : rr(0.85, 1.28);
-      P.tint(1, 1, 1, 1, k * w, rr(0.7, 1.15), rr(1.1, 1.6)); P.spawn(PRE.fireRoll, x + ca * 0.8 * k, y + (0.5 + e * 1.1) * k, z + sa * 0.8 * k, c.x + ca * v, e * v * 0.75 + 1, c.z + sa * v);
-      if (fast) { P.tint(1, 1, 1, 0.75, k * 0.42, 0.5); for (let q = 1; q < 4; q++) P.spawn(PRE.smokeCol, x + ca * k * (0.5 + q * 0.4), y + (0.6 + e * (0.6 + q * 0.4)) * k, z + sa * k * (0.5 + q * 0.4), c.x + ca * v * 0.2 * q, e * v * 0.2 * q + 1, c.z + sa * v * 0.2 * q); }
+      P.tint(1, 1, 1, 1, k * w, fast ? rr(0.38, 0.55) : rr(0.8, 1.15), rr(1.1, 1.6)); P.spawn(PRE.fireRoll, x + ca * 0.8 * k, y + (0.5 + e * 1.1) * k, z + sa * 0.8 * k, c.x + ca * v, e * v * 0.75 + 1, c.z + sa * v);
+      if (fast) for (let q = 1; q < 5; q++) { P.tint(0.34, 0.32, 0.32, 0.8, k * (1.5 - q * 0.16), rr(0.8, 1.1)); P.spawn(PRE.smokeTrail, x + ca * k * (0.4 + q * 0.42), y + (0.6 + e * (0.6 + q * 0.42)) * k, z + sa * k * (0.4 + q * 0.42), c.x + ca * v * 0.17 * q, e * v * 0.17 * q + 1, c.z + sa * v * 0.17 * q); }
     }
     // the first instant: long white-hot rays, dark smoke already pushed out between the flames
     P.tint(2.4, 2.2, 1.9, 1, 2.6 * k); this.ball(PRE.bigSpark, 30, x, y + 0.9 * k, z, 1.2 * k, 26 * k, 48 * k, 7, c.x, 0, c.z);
-    P.tint(1, 1, 1, 0.95, k * 0.9); this.ball(PRE.smokeCol, 8, x, y + 1.4 * k, z, 1.3 * k, 5 * k, 11 * k, 2.5, c.x, 0, c.z);
+    P.tint(1, 1, 1, 0.95, k * 0.95, 0.7); this.ball(PRE.smokeCol, 8, x, y + 1.4 * k, z, 1.5 * k, 1.5 * k, 4 * k, 2.5, c.x, 0, c.z);
     P.tint(1, 1, 1, 1, k);
     this.ball(PRE.bigSpark, 46, x, y + 0.6 * k, z, 0.5, 8 * k, 24 * k, 6, c.x, 0, c.z); this.ball(PRE.ember, 16, x, y + 1.6 * k, z, 1.6 * k, 1, 5, 2.5, c.x, 0, c.z);
     this.debris(CHUNK.stone, 14, x, y + 0.3, z, 0.7 * k, 4 * k, 12 * k, 6, 15, 0.06, 0.24, 2.2, [0.075, 0.066, 0.06], 0.45, c.x, c.z);
