@@ -475,13 +475,14 @@ export class Session {
   private finishCam(dt: number): void {
     const v = this.views[this.watch], t = this.race.track, m = t.main, cam = this.camera.cam;
     if (!this.finSet) { this.finSet = true; const s = v.s.p.s + 13, p = t.pointOn(m, s, clamp(v.s.p.d + 3.4, -m.at(m.hw, s) + 1, m.at(m.hw, s) - 1), 1.15); this.fin.set(p.x, p.y, p.z); }
-    // rides backwards in front of the racer, low, looking up at the arch
-    const e = v.s, k = clamp01(this.phaseT / 4), ahead = 6 + k * 2; const fx = Math.sin(v.yaw), fz = Math.cos(v.yaw); _v.set(v.pos.x + fx * ahead - fz * 2.6, v.pos.y + 1.35 + k * 0.9, v.pos.z + fz * ahead + fx * 2.6); this.fin.lerp(_v, this.phaseT < 0.05 ? 1 : 1 - Math.exp(-9 * dt));
-    this.fin.y = Math.max(this.fin.y, this.ground(this.fin.x, this.fin.z, this.fin.y) + 0.8); cam.position.copy(this.fin); cam.up.set(0, 1, 0); cam.lookAt(v.pos.x, v.pos.y + 1.0, v.pos.z); if (Math.abs(cam.fov - 48) > 0.1) { cam.fov = 48; cam.updateProjectionMatrix(); }
-    this.camera.fwd.set(-fx, 0, -fz); void e;
+    // rides backwards in front of the racer, low, looking up at the arch: racer in front, arch, lights and fireworks behind
+    const k = clamp01(this.phaseT / 4), ahead = 6.4 + k * 2.2, arch = t.pointOn(m, t.finish, 0, 0); let fx = v.pos.x - arch.x + Math.sin(v.yaw) * 9, fz = v.pos.z - arch.z + Math.cos(v.yaw) * 9; { const l = Math.hypot(fx, fz) || 1; fx /= l; fz /= l; }
+    _v.set(v.pos.x + fx * ahead - fz * 1.9, v.pos.y + 1.15 + k * 0.5, v.pos.z + fz * ahead + fx * 1.9); this.fin.lerp(_v, this.phaseT < 0.05 ? 1 : 1 - Math.exp(-9 * dt));
+    this.fin.y = Math.max(this.fin.y, this.ground(this.fin.x, this.fin.z, this.fin.y) + 0.8); cam.position.copy(this.fin); cam.up.set(0, 1, 0); cam.lookAt(v.pos.x + fz * 0.5, v.pos.y + 1.75, v.pos.z - fx * 0.5); if (Math.abs(cam.fov - 54) > 0.1) { cam.fov = 54; cam.updateProjectionMatrix(); }
+    this.camera.fwd.set(-fx, 0, -fz);
   }
   private fireworks(dt: number): void {
-    this.fireworkT -= dt; if (this.fireworkT > 0) return; this.fireworkT = 0.35 + Math.random() * 0.8; const t = this.race.track, s = t.finish + 40 + Math.random() * 60, d = (Math.random() * 2 - 1) * 46, p = t.pointOn(t.main, Math.min(s, t.main.length - 2), d, 18 + Math.random() * 14);
+    this.fireworkT -= dt; if (this.fireworkT > 0) return; this.fireworkT = 0.35 + Math.random() * 0.8; const t = this.race.track, s = t.finish - 45 - Math.random() * 70, d = (Math.random() * 2 - 1) * 40, p = t.pointOn(t.main, s, d, 6 + Math.random() * 12);   // above the street: that is where the pictures of the finish and the podium look
     _c.set(['#ff4a3d', '#ffc23a', '#4fb8ff', '#5fe07a', '#d56bff'][Math.floor(Math.random() * 5)]); this.fx.firework(p.x, p.y, p.z, _c); this.d.audio.playAt('fireworkLaunch', p.x, p.y, p.z); this.d.audio.playAt('fireworkBurst', p.x, p.y + 26, p.z, { delay: 0.7 });
   }
 

@@ -153,7 +153,7 @@ export class Hud {
 
   /** Heads close together fan out over three columns; along the line a head moves by 5 % at most, and always away from you: who is ahead looks ahead. */
   private columns(racers: HudState['racers']): void {
-    const mine = racers.find(r => r.isPlayer)?.u ?? 0, GAP = 0.066, MAX = 0.055; this.spot.clear();
+    const mine = racers.find(r => r.isPlayer)?.u ?? 0, GAP = 0.068, MAX = 0.085; this.spot.clear();
     // the line is 5 km long, a pixel is 12 m. True to scale everybody near you would sit on one spot. So the stretch around you is magnified:
     // the first 2.4 % of the course (120 m) ahead and behind fill 17 % of the line, whoever is further away follows after that, in the right order
     const NEAR = 0.024, ZOOM = 0.17, at = (u: number): number => {
