@@ -15,7 +15,7 @@ export class ChaseCamera {
   /** what the look back shows behind the sled: a place on the ground */
   readonly behind = new THREE.Vector3();
   /** seconds left of the side view of the yeti's blow, and where the yeti is */
-  aside = 0; readonly beast = new THREE.Vector3(); private side = NaN;
+  aside = 0; readonly beast = new THREE.Vector3(); private side = NaN; private bend = 0;
   /** Trees and rocks near the yeti's blow: the side view goes where none of them is in the way. */
   blockers: { x: number; z: number; r: number }[] = [];
   /** Moves a place back between the walls of a tunnel. */
@@ -35,7 +35,12 @@ export class ChaseCamera {
     this.t += dt;
     const sp = s.speed / SPEED.base, move = s.speed > 4 ? Math.atan2(s.vx, s.vz) : sledYaw;
     // mostly look where the sled is going, a little where its nose points: drifts stay readable
-    const want = move + wrapPi(sledYaw - move) * (s.driftDir ? 0.3 : s.busy ? 0 : 0.5);
+    const want0 = move + wrapPi(sledYaw - move) * (s.driftDir ? 0.3 : s.busy ? 0 : 0.5);
+    // and a little into the coming bend, so the road stays in the picture instead of the bank
+    let b = 0;
+    if (s.grounded && !s.busy && !s.onRail && s.speed > 8) { const r = s.route, a = Math.min(r.length - 1, s.p.s + 9 + s.speed * 0.5); b = clamp(wrapPi(Math.atan2(r.at(r.fx, a), r.at(r.fz, a)) - move) * CAMERA.bend, -CAMERA.bendMax, CAMERA.bendMax); }
+    this.bend += (b - this.bend) * k(s.grounded ? 3.6 : 1.4);
+    const want = want0 + this.bend;
     this.yaw = this.fresh ? want : this.yaw + wrapPi(want - this.yaw) * k(s.busy ? 2.5 : CAMERA.follow);
     this.kick *= Math.exp(-2.2 * dt);
     const boost = clamp01(s.boostT / 0.4), wide = clamp01((sp - 0.35) / 1.15);

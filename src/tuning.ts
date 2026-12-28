@@ -253,6 +253,7 @@ export const GROOMER = {
 export const RAIL = { centre: 9, leanGood: 1.07, leanBad: 0.84, jumpKeep: 1 };
 
 export const CAMERA = {
+  bend: 0.34, bendMax: 0.24, // share of the coming bend the camera already looks into, and its limit (rad)
   dist: 4.75,              // metres behind the sled when slow
   distSpeed: 0.85,         // extra metres at full speed
   distBoost: 0.6,          // extra metres while boosting

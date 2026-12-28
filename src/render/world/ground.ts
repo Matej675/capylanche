@@ -71,7 +71,7 @@ export function groundMaterial(tx: GroundTextures, look: GroundLook, sunDir: THR
         vec2 p = vWp.xz; bool hang = false; float col_ = 0.0;
         #ifdef ROAD
         // faces that hang straight down (the back of a jump, the frozen fall) are drawn from the side, otherwise the pattern would smear
-        vec3 Ng = cross(dFdx(vWp), dFdy(vWp)); bool wall_ = vRoad.z > 20.0; hang = wall_ || abs(Ng.y) < 0.24 * length(Ng);
+        vec3 Ng = cross(dFdx(vWp), dFdy(vWp)); bool wall_ = vRoad.z > 20.0; hang = wall_ || (abs(vRoad.z) < 1.02 && abs(Ng.y) < 0.24 * length(Ng));   // the steep sides of the half-pipe are no such faces
         if (hang) { float x_ = vRoad.y == 0.0 ? (abs(Ng.x) > abs(Ng.z) ? vWp.z : vWp.x) : vRoad.y; col_ = texture2D(tSnow, vec2(x_ * 0.21, vWp.y * 0.018)).z; p = vec2(x_ + (col_ - 0.5) * 1.4, vWp.y * 0.32); }
         #endif
         #if defined(INSIDE) && !defined(ROAD)
