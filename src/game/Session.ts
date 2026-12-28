@@ -59,7 +59,7 @@ export class Session {
   private readonly items: Projectiles; private readonly yeti: YetiView; private yetiKind = '';
   private readonly sounds: SledSound[] = []; private readonly loops = new Map<LoopName, LoopHandle>();
   private readonly mark = markMaterial();
-  private finalCued = false; private lookT = 0; private acc = 0; private alpha = 0; private phaseT = 0; private slow = 1; private stop = 0; private flash = 0; private under = 0; private chroma = 0; private fade = 0; private goT = 9; private banner = ''; private bannerT = 0; private radial = 0;
+  private finalCued = false; private lookT = 0; private acc = 0; private alpha = 0; private phaseT = 0; private slow = 1; private stop = 0; private flash = 0; private under = 0; private opening = 0; private chroma = 0; private fade = 0; private goT = 9; private banner = ''; private bannerT = 0; private radial = 0;
   private summary: RaceSummary | null = null; private podium: Podium | null = null;
   private readonly stats = { tricks: 0, driftBoosts: 0, hitsGiven: 0, hitsTaken: 0, routes: new Set<string>(), topKmh: 0 };
   private near = 0; private readonly rec: GhostRecorder | null = null; private readonly ghost: GhostPlayer | null = null; private readonly lesson: Lesson | null = null;
@@ -280,7 +280,7 @@ export class Session {
     if (a.active && !a.stopped && vdt > 0) {
       { const q = this.front[6]; this.camera.behind.set(q.x, q.y, q.z); } const hw = m.at(m.hw, a.front) + 9; for (let i = 0; i < 13; i++) { const d = (i / 12 * 2 - 1) * hw, p = race.track.pointOn(m, a.front + 6 * (1 - (d / hw) ** 2), d, 0), f = this.front[i]; f.x = p.x; f.y = p.y; f.z = p.z; }
       this.fx.avalancheFront(this.front, hw * 2, clamp01(0.35 + a.t / 1.2), vdt); const gap = me.progress - a.front, near = gap > -10 ? clamp01(1.2 - gap / 62) : 0; if (near > 0) this.camera.shake(0.18 * near + 0.05);
-      if (near > 0 && this.camera.rear <= 0) { const sp = Math.max(14, me.speed); this.fx.avalancheAir(this.camera.fwd.x, this.camera.fwd.z, sp, me.vy / sp, near, vdt, me.buried); }
+      if (near > 0 && this.camera.rear <= 0) { const sp = Math.max(14, me.speed); this.fx.avalancheAir(this.camera.fwd.x, this.camera.fwd.z, sp, me.vy / sp, near * (1 - 0.65 * this.opening), vdt, me.buried * (1 - 0.8 * this.opening)); }
       if (near > 0) {
         const L = this.arms, lead = 26 + 34 * near; for (let i = 0; i < L.length; i++) { const f = L[i], side = i % 2 ? 1 : -1, s = Math.min(m.length - 6, Math.max(a.front, me.progress - 22) + (i >> 1) / (L.length / 2 - 1) * lead), p = race.track.pointOn(m, s, side * (m.at(m.hw, s) + 9 + (i % 3) * 4), 0); f.x = p.x; f.y = p.y; f.z = p.z; f.fx = m.at(m.fx, s); f.fz = m.at(m.fz, s); f.slope = m.at(m.grade, s); f.side = side; }
         this.fx.avalancheArms(L, Math.max(22, me.speed), near, vdt);
@@ -293,7 +293,7 @@ export class Session {
     this.fx.snowfall(race.mountain.weather * (1 - w.inside), 2.2, 1.2); this.fx.speedLines(racing ? clamp01((sp - 1.12) * 1.8) * 0.7 + (me.slipT > 0 ? me.slipT * 0.6 : 0) + (!me.grounded && me.airTime > 0.2 ? 0.5 * clamp01((me.airTime - 0.2) * 3) : 0) : 0, boost > 0.1, this.radial * 5);
     if (vdt > 0) for (const g of race.mountain.groomers) if (Math.hypot(g.x - cam.position.x, g.z - cam.position.z) < 210) this.fx.groomer(g.x, g.y, g.z, g.yaw, g.speed / GROOMER.speed, vdt);
     { const v = this.views[this.watch].pos; this.fx.hero.set(v.x, this.phase === 'intro' || this.podium ? -1e5 : v.y + 0.75, v.z); }
-    { const R = me.route, s = Math.min(R.length - 2, me.p.s + 30), g = race.track.ground(R, R.at(R.x, s), R.at(R.z, s), { s, d: 0 }); if (g > -1e5) this.fx.lane.set(R.at(R.x, s), g + 1.4, R.at(R.z, s), 0.78 * clamp01(this.gloom * 2.2)); }
+    { const R = me.route, s = Math.min(R.length - 2, me.p.s + 30), g = race.track.ground(R, R.at(R.x, s), R.at(R.z, s), { s, d: 0 }); if (g > -1e5) this.fx.lane.set(R.at(R.x, s), g + 1.4, R.at(R.z, s), lerp(0.78, 1.9, this.opening) * clamp01(this.gloom * 2.2)); }
     this.fx.update(vdt, cam);
     w.update(vdt, this.time, cam, this.focus, this.camera.fwd, race, this.phase === 'intro' || this.podium ? race.track.main : me.route, this.phase === 'intro' ? race.track.start : me.p.s);
     if (this.podium) { const l = w.lamp, f = this.podium.focus; l.color.set(0xffc58a); l.intensity = 46; l.position.set(f.x + (cam.position.x - f.x) * 0.62, f.y + 3.0, f.z + (cam.position.z - f.z) * 0.62); }
@@ -303,6 +303,8 @@ export class Session {
     // one look back when the avalanche breaks loose; if the player is tumbling or in the air just then, it waits a moment
     if (this.lookT > 0) { this.lookT -= dt; const g = me.progress - race.mountain.avalanche.front; if (this.phase !== 'race' || me.finished) this.lookT = 0; else if (!me.busy && me.grounded && g > 15 && g < 160) { this.lookT = 0; this.camera.rear = AVALANCHE.lookBack; race.handsOff = AVALANCHE.lookBack + 0.12; } }
     // swallowed by the avalanche: first it is dark and blue under the snow, then light breaks through
+    // ... and the road ahead opens before the sled is fast again
+    this.opening += ((this.under > 0.75 || this.opening > 0.3 && me.buried > 0.02 ? 1 : 0) - this.opening) * (1 - Math.exp(-(this.under > 0.75 ? 4.5 : 0.7) * dt));
     const was = this.under; this.under = me.buried > 0.05 ? this.under + dt : 0; if (was < 0.62 && this.under >= 0.62) this.flash = Math.max(this.flash, 0.42);
     const dark = this.under > 0 ? smoothstep(0, 0.14, this.under) * (1 - smoothstep(0.56, 0.86, this.under)) : 0;
     const L = this.look, base = w.theme.look; L.radial = this.radial; L.flash = this.flash + (me.buried > 0 ? me.buried * 0.10 : 0); L.chroma = this.chroma; L.fade = this.fade; L.exposure = (base.exposure ?? 1) * (1 + w.inside * 0.12) * (1 - 0.17 * this.gloom) * (1 - 0.56 * dark); L.warmth = (base.warmth ?? 0) - 3.4 * dark; L.saturation = (base.saturation ?? 1.1) * (1 - race.mountain.weather * 0.08);
