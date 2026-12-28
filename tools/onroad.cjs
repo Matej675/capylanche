@@ -1,0 +1,13 @@
+// Lists every object that reaches into a road at driving height (0.35 to 3 m above it) without being an obstacle with collision.
+//   node tools/onroad.cjs [url]       the dev server must be running; exit code 1 if anything stands in the way
+const { chromium } = require('playwright');
+(async()=>{ const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']}); const p=await b.newPage({viewport:{width:640,height:400}}); p.setDefaultTimeout(200000);
+p.on('pageerror',e=>console.log(e.message));
+await p.goto((process.argv[2]||'http://127.0.0.1:5173/')+'?debug=1&shot=1&clean=1&seed=7&auto=1&intro=0&capy=miso&sled=classic&q=high&mode=quick'); await p.waitForFunction(()=>window.game&&ui.current&&/title/.test(ui.current.el.className));
+const out=await p.evaluate(async()=>{ game.manual=true; await game.startRace(quick(),()=>{}); const G=game.session, W=G.d.world, T=G.race.track, lib=W.props??W.lib??G.d.props, res=[]; const items=[...W.structures.items.map(i=>[i,'str']),...W.dressing.items.map(i=>[i,'dre'])];
+ const roads=T.routes.concat(T.routes.includes(T.main)?[]:[T.main]).filter(r=>r.side?.look!=='cable');
+ for(const [it,src] of items){ let n=0,deep=0,where='',hit=false; const c=Math.cos(it.yaw||0), s=Math.sin(it.yaw||0), k=it.scale||1; let near=[]; for(const r of roads){ const R=lib.bounds(it.name).radius*k; for(let q=0;q<r.length;q+=6){ if(Math.hypot(r.at(r.x,q)-it.x,r.at(r.z,q)-it.z)<R+r.at(r.hw,q)+7){ near.push(r); break; } } } if(!near.length) continue;
+  for(const part of lib.parts(it.name,1)){ const P=part.geo.getAttribute('position'); for(let i=0;i<P.count;i++){ const x0=P.getX(i)*k,y0=P.getY(i)*k,z0=P.getZ(i)*k, x=it.x+x0*c+z0*s, z=it.z-x0*s+z0*c, y=it.y+y0; for(const r of near){ let best=1e18,bs=0; for(let q=0;q<r.length;q+=2){ const d=(r.at(r.x,q)-x)**2+(r.at(r.z,q)-z)**2; if(d<best){best=d;bs=q;} } if(bs<2||bs>r.length-4) continue; const d=-(x-r.at(r.x,bs))*r.at(r.fz,bs)+(z-r.at(r.z,bs))*r.at(r.fx,bs), o=r.at(r.hw,bs)-Math.abs(d); if(o<0.25) continue; const h=y-(r.at(r.y,bs)); if(h<0.35||h>3) continue; n++; if(o>deep){deep=o; hit=r.obstacles.some(q=>Math.hypot(r.at(r.x,q.s)-r.at(r.fz,q.s)*q.d-it.x,r.at(r.z,q.s)+r.at(r.fx,q.s)*q.d-it.z)<2.5); where=(r.side?.id??'main')+'@'+bs.toFixed(0)+' d'+d.toFixed(1);} } } }
+  if(n&&!hit&&deep>0.75&&!/^rail_|^icicles/.test(it.name)) res.push(`${it.name} reaches ${deep.toFixed(1)} m into ${where}`); }
+ const ob=T.main.obstacles.length; return {n:items.length,ob,res}; });
+console.log(out.n,'things,',out.ob,'obstacles on the main road'); console.log(out.res.length?out.res.join('\n'):'every road is clear'); await b.close(); process.exit(out.res.length?1:0); })();

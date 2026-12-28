@@ -49,7 +49,7 @@ export class Structures {
         }
         const up = (s: number, d: number): number => ceilingAt(r, s, d, a, b, look === 'cave');
         if (look === 'cave') {
-          for (let s = a + 4; s < b - 3; s += 9) { const sd = rng.sign(), hw = r.at(r.hw, s); const d = hw + 1.0, sc = rng.range(0.6, 1.25), big = rng.chance(0.5), floor = (q: number, w: number): number => track.profile(r, q, sd * w); put(big ? 'cave_crystal_b' : 'cave_crystal_a', P(r, s, sd * d, floor(s, d) - 0.34 * sc), rng.range(0, 6), sc * 1.08, 0);
+          for (let s = a + 4; s < b - 3; s += 9) { const sd = rng.sign(), hw = r.at(r.hw, s); const sc = rng.range(0.6, 1.25), big = rng.chance(0.5), d = hw + 1.0 + (big ? 0.55 * sc : 0), floor = (q: number, w: number): number => track.profile(r, q, sd * w); put(big ? 'cave_crystal_b' : 'cave_crystal_a', P(r, s, sd * d, floor(s, d) - 0.34 * sc), rng.range(0, 6), sc * 1.08, 0);
             // broken ice frozen fast around the foot, so that they grow out of the ground
             for (let k = 0, n = big ? 3 : 2; k < n; k++) { const q = s - 0.75 + 1.5 * k / (n - 1) + rng.range(-0.15, 0.15), w = d - (big ? 0.75 : 0.45) * sc + rng.range(-0.15, 0.2), z = rng.range(0.17, 0.30) * (big ? 1.25 : 1); put('ice_boulder', P(r, q, sd * w, floor(q, w) - 0.45 * z), rng.range(0, 6), z); }
             this.glows.push({ p: P(r, s, sd * hw, 1.2), r: 0.06, g: 0.62, b: 1.15 }); }
@@ -58,7 +58,7 @@ export class Structures {
           // a fringe of icicles hides the edge of both mouths
           for (const s of [a + 0.4, b - 0.4]) for (let d = -r.at(r.hw, s) * 0.95; d <= r.at(r.hw, s) * 0.95; d += rng.range(1.1, 1.7)) { const h = Math.min(up(s, d - 0.6), up(s, d + 0.6)); if (h > 2.6) put(rng.chance(0.5) ? 'icicles_a' : 'icicles_b', P(r, s, d, h + 0.18), r.at(r.yaw, s) + (rng.chance(0.5) ? 0 : Math.PI) + rng.range(-0.3, 0.3), rng.range(0.3, 0.62)); }
           // lanterns on the outside of the bends, so that the way ahead can be read from afar
-          for (let s = a + 10, k = 0; s < b - 4; s += 19, k++) { const bend = r.at(r.k, s), side = Math.abs(bend) > 0.006 ? Math.sign(bend) : k % 2 ? 1 : -1, hw = r.at(r.hw, s), d = -side * hw * 0.72, p = P(r, s, d, up(s, d) + 0.05); put('mine_lamp', p, 0, 1.15); this.glows.push({ p: p.clone().setY(p.y - 1.1), r: 4.6, g: 2.5, b: 1.05 }); }
+          for (let s = a + 10, k = 0; s < b - 4; s += 19, k++) { const bend = r.at(r.k, s), side = Math.abs(bend) > 0.006 ? Math.sign(bend) : k % 2 ? 1 : -1, hw = r.at(r.hw, s), d = -side * hw * (up(s, -side * hw * 0.72) < 4.2 ? 0.5 : 0.72), p = P(r, s, d, up(s, d) + 0.05); put('mine_lamp', p, 0, 1.15); this.glows.push({ p: p.clone().setY(p.y - 1.1), r: 4.6, g: 2.5, b: 1.05 }); }
         } else {
           if (lib.has('mine_frame')) for (const m of mineLining(r, a, b, lib, track.def.seed + 5)) { this.own.push(m.geometry); g.add(m); this.lit.push(m); }
           // a lamp on every third frame, hung from its beam; dark stretches in between
@@ -69,7 +69,7 @@ export class Structures {
       if (r.side?.rail) {
         const [a, b] = r.side.rail, gap = r.gaps.find(q => q.kind === 'mine');
         for (let s = a + 1; s < b; s += 2.94) { if (gap && s > gap.s0 - 1.5 && s < gap.s1 + 1.5) continue; const p = P(r, s, 0), ramp = r.ramps.find(q => s > q.s0 && s < q.s1); let dy = -0.06, tilt = -Math.atan(r.at(r.grade, s)); if (ramp) { const t = (s - ramp.s0) / (ramp.s1 - ramp.s0); dy += ramp.height * (0.35 * t + 0.65 * t * t); tilt -= Math.atan(ramp.height * (0.35 + 1.3 * t) / (ramp.s1 - ramp.s0)); } p.y += dy; put('rail_segment', p, r.at(r.yaw, s), 1, tilt); }
-        put('minecart', P(r, a - 8, r.at(r.hw, a) * 0.95, 0), r.at(r.yaw, a) + 0.5, 1);
+        { const p = P(r, a - 8, r.at(r.hw, a - 8) + 1.7); p.y = terrain.height(p.x, p.z) - 0.05; put('minecart', p, r.at(r.yaw, a) + 0.5, 1); }
       }
       if (look === 'bridge' && c) {
         const gap = r.gaps[0], place = (s: number, falls: number): void => {
@@ -84,9 +84,10 @@ export class Structures {
         for (let s = c[0] + 6; s < c[1]; s += 12) if (s < gap.s0 - 18 || s > gap.s1 + 14) for (const sd of [-3.2, 3.2]) { const p = P(r, s, sd), y = terrain.height(p.x, p.z), h = p.y - y; if (h > 1) this.posts.push({ x: p.x, y: y - 1, z: p.z, h: h + 0.6 }); }
       }
       if (look === 'cable') this.lift(r, rng, put);
-      if (look === 'icewall') for (const s of [r.sepS * 0.8, r.joinS + (r.length - r.joinS) * 0.25]) { const w = this.iceWall(r, s, mats.land); this.walls.push(w); g.add(w);
-        // broken blocks and spires close the wall off at both ends
-        const W = r.at(r.hw, s) + 6; for (const side of [-1, 1]) for (const [n, d, a, sc] of [['ice_spire_a', W - 0.6, 0.4, 1.25], ['ice_spire_b', W + 1.6, -1.4, 0.95], ['ice_boulder', W - 1.8, 2.4, 1.2], ['ice_boulder', W - 3.4, -2.6, 0.8]] as const) { const p = P(r, s + a, side * d); p.y = this.terrain.height(p.x, p.z) - 0.35; put(n, p, r.at(r.yaw, s) + d * 1.7 + side, sc); }
+      // the wall follows the edge of the main road, exactly where it also stops the sleds; nothing of it is left in the way once it is blown open
+      if (look === 'icewall') for (const [s0, s1] of [[r.forkS0 + 22, r.forkS1 + 13], [r.mergeS0 - 11, r.mergeS1 - 12]] as const) { const w = this.iceWall(track.main, s0, s1, mats.land); this.walls.push(w); g.add(w);
+        const m = track.main; let k = 0; for (const [s, dir] of [[s0, -1], [s1, 1]] as const) for (const [n, along, out, sc] of [['ice_spire_a', 1.5, 3.4, 1.25], ['ice_spire_b', 4.2, 4.6, 0.95], ['ice_boulder', 3.0, 2.2, 1.1], ['ice_spire_b', 7.0, 3.6, 0.7]] as const) {
+          for (let o = out; o < out + 6; o += 0.8) { const q = s + dir * along, p = P(m, q, m.at(m.hw, q) + o); p.y = terrain.height(p.x, p.z) - 0.45; const w = lib.bounds(n).radius * sc; if (terrain.near.out < w * 0.75 || [0, 1.57, 3.14, 4.71].some(e => Math.abs(terrain.height(p.x + Math.cos(e) * w, p.z + Math.sin(e) * w) - p.y - 0.45) > w * 0.75)) continue; put(n, p, r.at(r.yaw, 0) + ++k * 1.7, sc); break; } }
       }
       if (look === 'lake') for (const q of r.gaps) { const m = this.lakeHole(r, (q.s0 + q.s1) / 2, ((q.d0 ?? -3) + (q.d1 ?? 3)) / 2, (q.s1 - q.s0) / 2 + 1, ((q.d1 ?? 3) - (q.d0 ?? -3)) / 2 + 0.8); m.visible = false; g.add(m); this.holes.push({ m, t: -1 }); }
     }
@@ -161,9 +162,12 @@ export class Structures {
     void rng;
   }
 
-  private iceWall(r: Route, s: number, mat: THREE.Material): THREE.Mesh {
-    const o = P(r, s, 0), W = r.at(r.hw, s) + 6, H = 10, A = 26, B = 14, pos: number[] = [], w: number[] = [], idx: number[] = [], fx = r.at(r.fx, s), fz = r.at(r.fz, s), rx = -fz, rz = fx;
-    const face = (dir: number): void => { const b = pos.length / 3; for (let j = 0; j <= B; j++) for (let i = 0; i <= A; i++) { const u = i / A * 2 - 1, v = j / B, top = 1.0 + H * Math.max(0, 1 - 0.16 * u * u - 0.84 * u ** 8) * (0.80 + 0.26 * noise2(Math.floor(i * 0.55) * 1.7, 1, 3) + 0.08 * noise2(i * 0.9, 4, 5)), d = u * W, h = v * top - 1.4, th = (1.9 * (1 - v * v * 0.8) + noise2(i * 0.42, j * 0.5 + dir * 9, 12) * 0.9 + noise2(i * 1.1, j * 1.2 + dir * 5, 13) * 0.3) * Math.sqrt(Math.max(0.02, 1 - Math.pow(Math.abs(u), 6))) * (v > 0.98 ? 0.1 : 1); pos.push(o.x + rx * d + fx * th * dir, o.y + h, o.z + rz * d + fz * th * dir); w.push(1, 0, v > 0.92 ? 0.8 : 0, 0); }
+  private iceWall(r: Route, s0: number, s1: number, mat: THREE.Material): THREE.Mesh {
+    const H = 9.5, A = 44, B = 14, pos: number[] = [], w: number[] = [], idx: number[] = [], c = (s0 + s1) / 2, fx = -r.at(r.fz, c), fz = r.at(r.fx, c);   // f points away from the road
+    const face = (dir: number): void => { const b = pos.length / 3; for (let j = 0; j <= B; j++) for (let i = 0; i <= A; i++) {
+      const u = i / A * 2 - 1, v = j / B, s = lerp(s0, s1, i / A), top = 1.0 + H * Math.max(0, 1 - 0.20 * u * u - 0.62 * u ** 8) * (0.80 + 0.26 * noise2(Math.floor(i * 0.42) * 1.7, s0, 3) + 0.08 * noise2(i * 0.6, 4, 5)), h = v * top - 1.4;
+      const th = (1.7 * (1 - v * v * 0.7) + noise2(i * 0.32, j * 0.5 + dir * 9, 12) * 0.8 + noise2(i * 0.9, j * 1.2 + dir * 5, 13) * 0.3) * Math.sqrt(Math.max(0.05, 1 - Math.pow(Math.abs(u), 8))) * (v > 0.98 ? 0.1 : 1);
+      const p = P(r, s, r.at(r.hw, s) + 3.0 + 0.10 * h + Math.max(dir < 0 ? -2.75 - 0.10 * h : 0, th * dir), 0); p.y = r.at(r.y, s) + h; pos.push(p.x, p.y, p.z); w.push(1, 0, v > 0.92 ? 0.8 : 0, 0); }
       const n = A + 1; for (let j = 0; j < B; j++) for (let i = 0; i < A; i++) { const q = b + j * n + i; if (dir < 0) idx.push(q, q + n, q + 1, q + 1, q + n, q + n + 1); else idx.push(q, q + 1, q + n, q + 1, q + n + 1, q + n); } };
     face(-1); face(1);
     const g = this.geo(pos, w, idx), N = g.getAttribute('normal') as THREE.BufferAttribute, half = N.count / 2; let f = 0; for (let i = 0; i < half; i++) f += N.getX(i) * fx + N.getZ(i) * fz;
@@ -245,6 +249,8 @@ export class Structures {
     for (const f of this.falls) { f.o.updateMatrixWorld(true); f.o.traverse(o => { const m = o as THREE.Mesh; if (!m.isMesh) return; const e = byMat.get(m.material as THREE.Material) ?? { geo: [], m }; e.geo.push(m.geometry.clone().applyMatrix4(m.matrixWorld)); byMat.set(m.material as THREE.Material, e); }); f.o.visible = false; }
     for (const [mat, e] of byMat) { const g = mergeGeometries(e.geo); for (const q of e.geo) q.dispose(); if (!g) continue; const m = new THREE.Mesh(g, mat); m.customDepthMaterial = e.m.customDepthMaterial; m.castShadow = m.receiveShadow = true; m.name = 'deck'; this.deck.push(m); this.group.add(m); }
   }
+  /** Middle of the cracked wall at the far end of its shortcut, which breaks together with the first one. */
+  get farWall(): THREE.Vector3 | null { const g = this.walls[1]?.geometry; if (!g) return null; if (!g.boundingSphere) g.computeBoundingSphere(); return g.boundingSphere!.center; }
   /** Where a cornice hangs before it falls. */
   rim(id: string): THREE.Vector3 | undefined { return this.slabs.find(q => q.id === id)?.from; }
   reset(): void { this.bridgeT = -1; for (const d of this.deck) d.visible = true; for (const f of this.falls) { f.o.visible = false; f.vy = 0; f.o.position.copy(f.base); f.o.rotation.copy(f.rot); } for (const h of this.holes) { h.t = -1; h.m.visible = false; } for (const s of this.slabs) s.o.visible = false; for (const w of this.walls) w.visible = true; }

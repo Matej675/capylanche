@@ -39,6 +39,8 @@ export function dress(track: Track, terrain: Terrain, lib: PropLibrary, density:
   const beside = (name: string, s: number, d: number, face: number, scale = 1, sink = 0): void => { const p = P(m, s, d); put(name, p.x, terrain.height(p.x, p.z) - sink, p.z, m.at(m.yaw, s) + face, scale); };
   // places other things need: no trees there
   const keep: { x: number; z: number; r: number }[] = [...taken];
+  /** Would something here stand on a road, also on one of the side routes? */
+  const blocks = (x: number, z: number): boolean => { terrain.height(x, z); return terrain.near.out < 0.7; };
   const free = (x: number, z: number): boolean => { for (const k of keep) if ((x - k.x) ** 2 + (z - k.z) ** 2 < k.r * k.r) return false; return true; };
   for (const r of track.routes) {
     const look = r.side?.look; if (!look || terrain.open(r)) continue;
@@ -99,12 +101,26 @@ export function dress(track: Track, terrain: Terrain, lib: PropLibrary, density:
       if (track.partner(m, s) || track.gapAt(m, s, side * hw)) continue;
       if (edge[i] === 'fence' || (edge[i] === 'street' && s < track.finish - 66)) beside('fence', s, side * (hw + 1.1), Math.PI / 2);
       // the arrow stands where you look when the bend starts
-      if (outer && Math.abs(k) > 0.009 && Math.abs(m.at(m.k, s - 24)) < 0.006 && s - lastSign > 60) { lastSign = s; for (const o of [14, 30]) beside(k > 0 ? 'sign_arrow_right' : 'sign_arrow_left', s + o, side * (hw + 3.2), Math.PI, 1.15); }
+      if (outer && Math.abs(k) > 0.009 && Math.abs(m.at(m.k, s - 24)) < 0.006 && s - lastSign > 60) { lastSign = s; for (const o of [14, 30]) { let d = hw + 3.2; for (let p = P(m, s + o, side * d); d < hw + 16 && blocks(p.x, p.z); p = P(m, s + o, side * d)) d += 0.8; beside(k > 0 ? 'sign_arrow_right' : 'sign_arrow_left', s + o, side * d, Math.PI, 1.15); } }
     }
   }
+  // --- the tip of the island where two roads part or meet: a few rocks, seen from afar and from both sides
+  for (const r of track.routes) if (r.side && r.side.look !== 'cable' && r.side.look !== 'icewall') for (const end of [0, 1]) {
+    const q = { s: end ? r.mergeS0 : r.forkS0, d: 0 }; let n = 0;
+    for (let k = 0; k < 40 && n < 3; k++) {
+      const s = end ? r.joinS + 14 - k * 2 : r.sepS - 14 + k * 2; track.project(m, r.at(r.x, s), r.at(r.z, s), q, 60);
+      const E = P(m, q.s, Math.sign(q.d) * m.at(m.hw, q.s)), S = P(r, s, 0), L = Math.hypot(E.x - S.x, E.z - S.z), f = r.at(r.hw, s) / Math.max(1, L), gap = L - r.at(r.hw, s); if (gap < 2.6 + n * 1.7) continue;
+      const x = (E.x + S.x + (E.x - S.x) * f) / 2, z = (E.z + S.z + (E.z - S.z) * f) / 2, name = ['rock_c', 'rock_d', 'rock_e'][n]!, R = Math.min(gap * 0.4, 1.5 + n * 0.9); n++;
+      if (!lib.has(name) || blocks(x, z)) continue; let lo = 1e9; for (let a = 0; a < 6; a++) lo = Math.min(lo, terrain.height(x + Math.cos(a * 1.05) * R * 0.7, z + Math.sin(a * 1.05) * R * 0.7));
+      put(name, x, Math.max(lo, terrain.height(x, z) - R * 0.5) - 0.2, z, rng.range(0, 6.28), R / lib.bounds(name).radius); keep.push({ x, z, r: R + 1.5 });
+    }
+  }
+  // the outer wall right behind the mine would end in a square corner
+  { const r = track.routes.find(q => q.side?.look === 'mine'); if (r) for (const [ds, out, name, R] of [[-9, 3.3, 'rock_e', 3.0], [-3.5, 2.9, 'rock_d', 2.3], [2, 2.6, 'rock_c', 1.7]] as const) { const s = r.joinS + ds; let o = out, p = P(r, s, -(r.at(r.hw, s) + o)); while (blocks(p.x, p.z) && o < 7) { o += 0.5; p = P(r, s, -(r.at(r.hw, s) + o)); }
+    if (lib.has(name)) { put(name, p.x, Math.min(terrain.height(p.x, p.z), r.at(r.y, s) + 1.6) - 0.35 * R, p.z, s * 2.3, R / lib.bounds(name).radius); keep.push({ x: p.x, z: p.z, r: R + 1 }); } } }
   // --- what is ahead
   const sign = (n: string, s: number, side: number): void => {   // at the foot of the bank, deep enough that no side of it hangs in the air
-    const p = P(m, s, side * (m.at(m.hw, s) + 0.9)); let y = Infinity; for (let k = 0; k < 8; k++) y = Math.min(y, terrain.height(p.x + Math.cos(k * 0.785) * 0.75, p.z + Math.sin(k * 0.785) * 0.75));
+    let p = P(m, s, side * (m.at(m.hw, s) + 0.9)); for (let o = 1.7; o < 16 && blocks(p.x, p.z); o += 0.8) p = P(m, s, side * (m.at(m.hw, s) + o)); let y = Infinity; for (let k = 0; k < 8; k++) y = Math.min(y, terrain.height(p.x + Math.cos(k * 0.785) * 0.75, p.z + Math.sin(k * 0.785) * 0.75));
     put(n, p.x, y + 0.06, p.z, m.at(m.yaw, s) + Math.PI + side * 0.25, 1.25); };
   for (const r of track.routes) {
     const look = r.side?.look; if (!look) continue; const first = r.side!.points[0], right = 'main' in first && first.d > 0 ? 1 : -1;
@@ -120,7 +136,7 @@ export function dress(track: Track, terrain: Terrain, lib: PropLibrary, density:
   for (const q of m.ramps) if (q.kind === 'ice' && q.height > 5) { const hw = m.at(m.hw, q.s1);
     // columns of ice in both corners, where the falls meet the cliff
     for (const side of [-1, 1]) for (let k = 0; k < 6; k++) {
-      const d = side * (hw + 1.5 + k * 1.75 + rng.range(-0.4, 0.4)), s = q.s1 + rng.range(0.5, 1.5) + (k % 2) * 1.1, p = P(m, s, d); put(k % 3 === 2 ? 'ice_boulder' : k % 2 ? 'ice_spire_b' : 'ice_spire_a', p.x, terrain.height(p.x, p.z) - 0.5, p.z, rng.range(0, 6), k % 3 === 2 ? rng.range(1.5, 2.1) : rng.range(1.5, 2.3)); }
+      const d = side * (hw + 3.4 + k * 1.6 + rng.range(-0.4, 0.4)), s = q.s1 + rng.range(0.5, 1.5) + (k % 2) * 1.1, p = P(m, s, d); put(k % 3 === 2 ? 'ice_boulder' : k % 2 ? 'ice_spire_b' : 'ice_spire_a', p.x, terrain.height(p.x, p.z) - 0.5, p.z, rng.range(0, 6), k % 3 === 2 ? rng.range(1.5, 2.1) : rng.range(1.5, 2.3)); }
     for (let d = -hw - 5.5; d < hw + 5.5; d += rng.range(1.7, 2.9)) { const p = P(m, q.s1 - 0.1, d), y = track.ground(m, p.x, p.z, { s: q.s1 - 0.6, d }); if (y > -1e5) put(rng.next() < 0.5 ? 'icicles_a' : 'icicles_b', p.x, y - 0.15, p.z, m.at(m.yaw, q.s1) + rng.range(-0.2, 0.2), rng.range(0.7, 1.25)); } }
   // --- obstacles in the road
   for (const r of track.routes) for (const o of r.obstacles) {

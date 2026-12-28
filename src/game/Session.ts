@@ -425,7 +425,7 @@ export class Session {
       case 'slab': fx.snowSlab(x, y, z, 5); A.playAt('snowSlab', x, y, z); shake(0.8); break;
       case 'icicle': fx.icicleBreak(x, y, z); A.playAt('icicleFall', x, y, z); break;
       case 'geyser': fx.geyser(x, y, z); A.playAt('splash', x, y, z, { rate: 0.7 }); break;
-      case 'wall': case 'icewall': case 'wallOpen': fx.iceWallBreak(x, y + 2, z); A.playAt('iceShatter', x, y, z); shake(0.7); this.say('Shortcut open!'); break;
+      case 'wall': case 'icewall': case 'wallOpen': fx.iceWallBreak(x, y + 2, z); { const w = this.d.world.structures.farWall; if (w) fx.iceWallBreak(w.x, w.y, w.z); } A.playAt('iceShatter', x, y, z); shake(0.7); this.say('Shortcut open!'); break;
       case 'bridge': case 'bridgeDown': fx.bridgeBreak(x, y, z); A.playAt('bridgeCollapse', x, y, z); shake(0.7); break;
       case 'lake': case 'lakeBreak': fx.iceCrack(x, y, z, 4); A.playAt('iceShatter', x, y, z); shake(0.5); break;
       default: break;

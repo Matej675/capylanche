@@ -125,7 +125,8 @@ export class Terrain {
       const y0 = r.at(r.y, s);
       if (p.kind) {
         const [ca, cb] = covered(r)!, end = Math.min(s - ca, cb - s);
-        if (p.kind === 1) { const k = smoothstep(0, 4, end) * (1 - smoothstep(hw + 5, hw + 26, dd)); if (k > roofK) { roofK = k; roof = y0 + 9.5 + noise2(x * 0.08, z * 0.08, 7) * 1.4; } }
+        // in front of the mouth the hill ends quickly, else it stands beside the road like a cut block
+        if (p.kind === 1) { const past = Math.max(0, bi === p.i0 ? -(dx * fx + dz * fz) : bi === p.i1 ? dx * fx + dz * fz : 0), k = smoothstep(0, 4, end) * (1 - smoothstep(hw + 5, hw + 26, dd)) * (1 - smoothstep(1.5, 8, past)); if (k > roofK) { roofK = k; roof = y0 + 9.5 + noise2(x * 0.08, z * 0.08, 7) * 1.4; } }
         else { const k = smoothstep(-2, 9, end) * (1 - smoothstep(26, 74, dd)); if (k > pitK) { pitK = k; pit = y0 - 27 + noise2(x * 0.05, z * 0.05, 8) * 5 + dd * 0.12; } }
         continue;
       }

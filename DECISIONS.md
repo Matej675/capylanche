@@ -108,3 +108,5 @@ Choices made without asking, because the brief says to choose what makes the gam
 - **Zigzag drifts charge at half speed on a straight.** Only if the other drift ended less than 1.3 seconds before. Real bends are not affected.
 - **The camera keeps out of rock.** On the open road it stays a little inside the visible wall, even when the sled hugs it.
 - **A thumb roll stays a forward throw.** A critic wanted drift, item and back in one roll to throw backwards. The thumb makes that movement by accident, so backwards stays a clear swipe down, as the brief says.
+- **Nothing solid-looking stands on the road without collision.** Stations became a gate the road runs under, walls stand along the edge. A test tool checks it.
+- **Snow slabs fall from a rim you can see.** They wait there for the whole race, so an attentive player can expect them.
