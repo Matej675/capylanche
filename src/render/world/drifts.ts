@@ -5,7 +5,7 @@ import { propMaterial } from '../props/PropLibrary';
 /** A stone: its place, how wide it stands in the snow (m), where it is along the run, and the height of the ground around it. */
 export interface Stone { x: number; z: number; r: number; s: number; ground: (x: number, z: number) => number }
 
-const SEG = 22, RINGS = [0.55, 0.88, 1.08, 1.30, 1.62], RISE = [1, 0.95, 0.66, 0.22, -0.10], PIECE = 420, LEE = { x: 0.80, z: 0.60 };
+const SEG = 22, RINGS = [0.55, 0.84, 1.00, 1.17, 1.36], RISE = [1, 0.93, 0.68, 0.30, -0.16], PIECE = 420, LEE = { x: 0.80, z: 0.60 };
 
 export function snowDrifts(stones: readonly Stone[]): THREE.Mesh[] {
   const out: THREE.Mesh[] = [], groups = new Map<number, Stone[]>(); for (const q of stones) { const k = Math.floor(q.s / PIECE); (groups.get(k) ?? groups.set(k, []).get(k)!).push(q); }
@@ -20,7 +20,7 @@ export function snowDrifts(stones: readonly Stone[]): THREE.Mesh[] {
         pos.push(x, q.ground(x, z) + (RISE[k]! > 0 ? RISE[k]! * h : RISE[k]!), z); uv.push(x * 0.42, z * 0.42); } });
       for (let k = 0; k + 1 < RINGS.length; k++) for (let i = 0; i < SEG; i++) { const j = (i + 1) % SEG, a = o + k * SEG + i, b = o + k * SEG + j, c = a + SEG, d = b + SEG; idx.push(a, b, c, b, d, c); }
     }
-    const N = pos.length / 3, g = new THREE.BufferGeometry(), col = new Float32Array(N * 4), dat = new Float32Array(N * 4); for (let i = 0; i < N; i++) { col[i * 4] = 0.700; col[i * 4 + 1] = 0.692; col[i * 4 + 2] = 0.680; col[i * 4 + 3] = 1; }
+    const N = pos.length / 3, g = new THREE.BufferGeometry(), col = new Float32Array(N * 4), dat = new Float32Array(N * 4); for (let i = 0; i < N; i++) { col[i * 4] = 0.680; col[i * 4 + 1] = 0.674; col[i * 4 + 2] = 0.666; col[i * 4 + 3] = 1; }
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.BufferAttribute(col, 4)); g.setAttribute('aData', new THREE.BufferAttribute(dat, 4)); g.setIndex(idx); g.computeVertexNormals(); g.computeBoundingSphere();
     const m = new THREE.Mesh(g, propMaterial({ key: 'solid', inst: false })); m.name = 'drifts'; m.matrixAutoUpdate = false; m.receiveShadow = true; out.push(m);
   }
