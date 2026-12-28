@@ -176,8 +176,8 @@ export const ITEM_ODDS: Record<string, [number, number, number, number]> = {
 /** Small differences: about 5% between the extremes, so every sled can win. */
 export const SLED_STATS: Record<string, { top: number; accel: number; handling: number; weight: number; driftWide: number }> = {
   classic:  { top: 1.010, accel: 1.00, handling: 1.00, weight: 1.00, driftWide: 1.0 },
-  bob:      { top: 1.014, accel: 0.86, handling: 0.96, weight: 1.10, driftWide: 1.0 },
-  ring:     { top: 1.002, accel: 1.28, handling: 1.02, weight: 0.74, driftWide: 1.06 },
+  bob:      { top: 1.012, accel: 0.86, handling: 0.96, weight: 1.10, driftWide: 1.0 },
+  ring:     { top: 1.006, accel: 1.28, handling: 1.02, weight: 0.74, driftWide: 1.06 },
   skeleton: { top: 1.009, accel: 1.05, handling: 1.09, weight: 0.80, driftWide: 0.93 },
   log:      { top: 1.008, accel: 0.96, handling: 0.93, weight: 1.36, driftWide: 1.02 },
   tub:      { top: 1.008, accel: 0.91, handling: 0.97, weight: 1.20, driftWide: 1.12 },

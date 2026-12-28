@@ -14,7 +14,7 @@ export const PEAK: TrackDef = {
     { len: 100, turn: 58, grade: -0.17, right: 'bank', left: 'drop' },
     { len: 70, turn: -14, grade: -0.15, left: 'bank' },
     // 2. Pine forest: flowing drift corners
-    { len: 110, turn: 78, grade: -0.14, hw: 8.1, section: 'forest' },
+    { len: 18, grade: -0.14, hw: 8.1, section: 'forest' }, { len: 74, turn: 78, grade: -0.14 }, { len: 18, grade: -0.14 },
     { len: 46, grade: -0.15 },
     { len: 28, grade: -0.125 }, { len: 70, turn: -108, grade: -0.125 }, { len: 27, grade: -0.125 },   // hairpin: only a drift gets round it cleanly
     { len: 50, grade: -0.15 },
@@ -28,7 +28,7 @@ export const PEAK: TrackDef = {
     { len: 84, turn: 52, grade: -0.13, hw: 9.4 },
     { len: 60, grade: -0.16 },
     { len: 95, turn: -66, grade: -0.15, hw: 8.1 },
-    { len: 95, turn: 70, grade: -0.15 },
+    { len: 20, grade: -0.15 }, { len: 54, turn: 70, grade: -0.15 }, { len: 21, grade: -0.15 },   // tight enough that a drift pays off
     { len: 60, turn: -10, grade: -0.12 },
     // 3. Glacier: blue ice, canyon jump, crevasses, frozen lake
     { len: 70, grade: -0.18, hw: 11, surf: 'ice', left: 'ice', right: 'ice', section: 'glacier' },
