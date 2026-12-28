@@ -632,7 +632,10 @@ export class AudioEngine {
     const master = c.createGain(); master.connect(limiter);
 
     const g = (to: AudioNode, v = 1) => { const n = c.createGain(); n.gain.value = v; n.connect(to); return n; };
-    this.sfxVol = g(master); this.uiVol = g(master); this.voiceVol = g(master); this.musicVol = g(master);
+    // the noises of the race have a limiter of their own: an explosion presses the wind and the snow down, but it does not make the music pump
+    const loud = c.createDynamicsCompressor(); loud.threshold.value = -12; loud.knee.value = 6; loud.ratio.value = 6; loud.attack.value = 0.003; loud.release.value = 0.18;
+    const even = g(master, 0.57); loud.connect(even);
+    this.sfxVol = c.createGain(); this.sfxVol.connect(loud); this.uiVol = g(master); this.voiceVol = g(master); this.musicVol = g(master);
     this.worldMute = g(this.sfxVol);
     this._world = g(this.worldMute); this._bed = g(this._world);
     this.uiBus = g(this.uiVol);
