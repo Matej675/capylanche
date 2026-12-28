@@ -83,7 +83,7 @@ export class Session {
     }
     this.fx = new Effects(d.assets.fx, scene, { quality: d.level, groundHeight: (x, z, y) => this.ground(x, z, y) });
     const th = w.theme; this.fx.setLight(w.sun.dir, _c.set(th.sunColor).multiplyScalar(th.sunPower * 0.3), new THREE.Color(0.42, 0.55, 0.78));
-    this.contact = new Contact(scene, this.race.sleds.length); this.items = new Projectiles(this.race, scene, this.fx, d.audio); this.yeti = new YetiView(d.level); scene.add(this.yeti.root, this.shade); this.shade.visible = false; this.shade.renderOrder = 2; this.yeti.root.visible = false;
+    this.contact = new Contact(scene, this.race.sleds.length, (x, z, y) => this.ground(x, z, y)); this.items = new Projectiles(this.race, scene, this.fx, d.audio); this.yeti = new YetiView(d.level); scene.add(this.yeti.root, this.shade); this.shade.visible = false; this.shade.renderOrder = 2; this.yeti.root.visible = false;
     this.camera.shakeOn = d.shake; this.look = { ...th.look };
     this.hud = { visible: false, place: me.place, total: this.race.sleds.length, item: null, roulette: 0, itemArmed: false, time: 0, kmh: 0, boosting: false, driftLevel: 0, driftCharge: 0, avalanche: -1, chasers: [0, 1].map(() => ({ capy: me.capyId, color: '#fff', x: 0, near: 0 })), racers: this.race.sleds.map(s => ({ capy: s.capyId, color: color((s.isPlayer ? cfg.player.outfit : CAPYS.find(c => c.id === s.capyId)!.outfit).color).ui, u: 0, isPlayer: s.isPlayer, place: s.place })), warn: 0, warnSide: 0, warnKind: 'rocket', countdown: -1, finalStretch: false, finalText: false, finished: false, ghostDelta: NaN, banner: '' };
     if (cfg.mode === 'trial') { this.rec = new GhostRecorder(); if (cfg.ghost) this.ghost = new GhostPlayer(cfg.ghost, d.assets, scene); }
