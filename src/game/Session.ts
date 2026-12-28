@@ -59,7 +59,7 @@ export class Session {
   private readonly items: Projectiles; private readonly yeti: YetiView; private yetiKind = '';
   private readonly sounds: SledSound[] = []; private readonly loops = new Map<LoopName, LoopHandle>();
   private readonly mark = markMaterial();
-  private finalCued = false; private acc = 0; private alpha = 0; private phaseT = 0; private slow = 1; private stop = 0; private flash = 0; private under = 0; private chroma = 0; private fade = 0; private goT = 9; private banner = ''; private bannerT = 0; private radial = 0;
+  private finalCued = false; private lookT = 0; private acc = 0; private alpha = 0; private phaseT = 0; private slow = 1; private stop = 0; private flash = 0; private under = 0; private chroma = 0; private fade = 0; private goT = 9; private banner = ''; private bannerT = 0; private radial = 0;
   private summary: RaceSummary | null = null; private podium: Podium | null = null;
   private readonly stats = { tricks: 0, driftBoosts: 0, hitsGiven: 0, hitsTaken: 0, routes: new Set<string>(), topKmh: 0 };
   private near = 0; private readonly rec: GhostRecorder | null = null; private readonly ghost: GhostPlayer | null = null; private readonly lesson: Lesson | null = null;
@@ -197,7 +197,7 @@ export class Session {
     if (v.s.index === this.watch || this.podium) return 1;
     const c = this.camera.cam, x = v.s.x - c.position.x, y = v.s.y + 0.8 - c.position.y, z = v.s.z - c.position.z, e = c.matrixWorld.elements, ahead = -(x * e[8] + y * e[9] + z * e[10]), side = Math.abs(x * e[0] + y * e[1] + z * e[2]);
     const reach = 2.7 + 1.6 * (1 - smoothstep(0.3, 0.85, side / Math.max(0.3, ahead)));
-    return cd < 1.9 || ahead < 0.6 ? 0 : cd < reach - 0.9 ? 0.25 : cd < reach ? 0.5 : 1;
+    return cd < 2.35 || ahead < 2.2 ? 0 : cd < reach - 0.55 ? 0.25 : cd < reach ? 0.5 : 1;
   }
   private draw(vdt: number, dt: number): void {
     const race = this.race, me = race.sleds[this.watch], shells = SHELLS[this.d.level];
@@ -210,7 +210,10 @@ export class Session {
       this.fx.sled(s.index, v.fx, vdt);
       this.contact.set(s.index, v.pos.x, v.pos.y, v.pos.z, v.yaw, s.grounded ? v.pos.y : this.ground(v.pos.x, v.pos.z, v.pos.y), s.nx, s.ny, s.nz, v.root.visible && cd < 120 && !s.onRail);
     }
-    this.contact.flush(); this.hoist.update(vdt, i => race.sleds[i].rescueT > 0); { const R = me.route, S = me.p.s + 8, want = R.surf[R.idx(S)] === 'ice' ? 1 - Math.min(1, 2.5 * R.at(R.pipe, S)) : 0; this.flat += (want - this.flat) * (dt > 0 ? 1 - Math.exp(-5 * dt) : 1); }   // a mirror only where the whole road is ice: small patches in the snow just shine if (me.grounded && !me.onRail) this.slope.lerp(_slope.set(me.nx, me.ny, me.nz), Math.min(1, dt * 9)).normalize();
+    this.contact.flush(); this.hoist.update(vdt, i => race.sleds[i].rescueT > 0);
+    // a mirror only where the whole road is ice: small patches in the snow just shine
+    { const R = me.route, S = me.p.s + 8, want = R.surf[R.idx(S)] === 'ice' ? 1 - Math.min(1, 2.5 * R.at(R.pipe, S)) : 0; this.flat += (want - this.flat) * (dt > 0 ? 1 - Math.exp(-5 * dt) : 1); }
+    if (me.grounded && !me.onRail) this.slope.lerp(_slope.set(me.nx, me.ny, me.nz), Math.min(1, dt * 9)).normalize();
     if (this.phase !== 'intro') {
       const v = this.views[this.watch]; this.focus.copy(v.pos);
       if (this.phase === 'finish') this.finishCam(dt); else this.camera.update(this.stop > 0 ? dt * 0.25 : dt, me, v.pos, v.yaw, (x, z, y) => this.ground(x, z, y), 2.75 + 2 * (1 - this.d.world.inside));
@@ -296,6 +299,8 @@ export class Session {
     // ---- picture mood
     this.flash *= Math.exp(-5 * dt); this.chroma *= Math.exp(-3 * dt); if (this.phase !== 'intro') this.fade = Math.max(0, this.fade - dt * 2.4);
     this.radial += ((racing ? clamp01((sp - 1.25) * 1.3) * 0.34 + boost * 0.2 : 0) - this.radial) * (1 - Math.exp(-6 * dt));
+    // one look back when the avalanche breaks loose; if the player is tumbling or in the air just then, it waits a moment
+    if (this.lookT > 0) { this.lookT -= dt; const g = me.progress - race.mountain.avalanche.front; if (this.phase !== 'race' || me.finished) this.lookT = 0; else if (!me.busy && me.grounded && g > 15 && g < 160) { this.lookT = 0; this.camera.rear = AVALANCHE.lookBack; race.handsOff = AVALANCHE.lookBack + 0.12; } }
     // swallowed by the avalanche: first it is dark and blue under the snow, then light breaks through
     const was = this.under; this.under = me.buried > 0.05 ? this.under + dt : 0; if (was < 0.62 && this.under >= 0.62) this.flash = Math.max(this.flash, 0.42);
     const dark = this.under > 0 ? smoothstep(0, 0.14, this.under) * (1 - smoothstep(0.56, 0.86, this.under)) : 0;
@@ -390,7 +395,7 @@ export class Session {
       case 'rescue': { const s = S[e.id]; A.playAt('rescueWhistle', s.x, s.y, s.z); if (e.reason === 'fall') fx.landing(e.fx, e.fy, e.fz, 1, 'powder'); say(s, 'surprised'); if (mine(e.id)) { this.fade = 0.55; link.haptic([50, 50, 50]); } break; }
       case 'rescueHook': if (mine(e.id)) this.camera.snap(); break;
       case 'rescueEnd': { const s = S[e.id]; A.playAt('rescueDrop', s.x, s.y, s.z); fx.landing(s.x, s.y, s.z, 0.7, 'snow'); break; }
-      case 'route': if (mine(e.id)) { this.stats.routes.add(e.route); const r = race.track.routes.find(q => q.id === e.route); if (r) this.say(r.name); } break;
+      case 'route': if (mine(e.id)) { this.stats.routes.add(e.route); } break;
       case 'railStart': fx.bump(e.x, e.y, e.z, 0.7); if (mine(e.id)) link.haptic(40); break;
       case 'slipstream': if (mine(e.id)) link.pulse('boost'); break;
       case 'overtake': { const s = S[e.id]; if (mine(e.id)) { A.play('placeUp'); if (Math.random() < 0.5) say(s, 'smug'); } else if (mine(e.other)) { A.play('placeDown'); v(e.id).wave(); say(s, 'smug'); } else if (Math.random() < 0.3) v(e.id).wave(); break; }
@@ -411,7 +416,7 @@ export class Session {
       case 'yetiSwat': A.playAt('yetiSwat', e.x, e.y, e.z); fx.yetiStomp(e.x, e.y, e.z); if (mine(e.target)) { cam.shake(e.hit ? 1 : 0.4); if (e.hit && this.phase === 'race') { cam.beast.set(e.x, e.y, e.z); cam.aside = 0.95; cam.blockers = this.d.world.dressing.items.filter(q => /^(pine|rock|cliff|ice_)/.test(q.name) && Math.hypot(q.x - e.x, q.z - e.z) < 18).map(q => ({ x: q.x, z: q.z, r: /pine/.test(q.name) ? 2.3 * q.scale : 1.3 * q.scale })); } } break;
       case 'event': this.event(e); break;
       case 'iceCrack': fx.iceCrack(e.x, e.y, e.z, e.level); A.playAt(e.level > 2 ? 'iceCrackBig' : 'iceCrackSmall', e.x, e.y, e.z); if (near(e.x, e.z, 25) > 0) { cam.shake(0.2); link.haptic(30); } break;
-      case 'avalancheStart': { const p = race.track.pointOn(race.track.main, Math.max(0, race.mountain.avalanche.front), 0, 3); A.playAt('avalancheStart', p.x, p.y, p.z); this.say('Avalanche!'); this.avOn = true; cam.shake(0.8); { const me = S[this.watch], g = me.progress - race.mountain.avalanche.front; if (!me.finished && !me.busy && g > 15 && g < 160 && this.phase === 'race') { cam.rear = AVALANCHE.lookBack; race.handsOff = AVALANCHE.lookBack + 0.12; } } link.haptic([200, 80, 200]); break; }
+      case 'avalancheStart': { const p = race.track.pointOn(race.track.main, Math.max(0, race.mountain.avalanche.front), 0, 3); A.playAt('avalancheStart', p.x, p.y, p.z); this.say('Avalanche!'); this.avOn = true; cam.shake(0.8); this.lookT = 1.6; link.haptic([200, 80, 200]); break; }
       case 'avalancheHit': { const s = S[e.id]; A.playAt('avalancheHit', s.x, s.y, s.z); fx.landing(s.x, s.y, s.z, 1, 'powder'); if (mine(e.id)) { cam.shake(0.7); link.haptic([80, 40, 80]); } break; }
       case 'final': this.hud.finalStretch = true; break;
       case 'finish': this.finished(e.id); break;
@@ -441,7 +446,7 @@ export class Session {
       case 'slab': fx.snowSlab(x, y, z, 5); A.playAt('snowSlab', x, y, z); shake(0.8); break;
       case 'icicle': fx.icicleBreak(x, y, z); A.playAt('icicleFall', x, y, z); break;
       case 'geyser': fx.geyser(x, y, z); A.playAt('splash', x, y, z, { rate: 0.7 }); break;
-      case 'wall': case 'icewall': case 'wallOpen': fx.iceWallBreak(x, y + 2, z); { const w = this.d.world.structures.farWall; if (w) fx.iceWallBreak(w.x, w.y, w.z); } A.playAt('iceShatter', x, y, z); shake(0.7); this.say('Shortcut open!'); break;
+      case 'wall': case 'icewall': case 'wallOpen': fx.iceWallBreak(x, y + 2, z); { const w = this.d.world.structures.farWall; if (w) fx.iceWallBreak(w.x, w.y, w.z); } A.playAt('iceShatter', x, y, z); shake(0.7); break;
       case 'bridge': case 'bridgeDown': fx.bridgeBreak(x, y, z); A.playAt('bridgeCollapse', x, y, z); shake(0.7); break;
       case 'lake': case 'lakeBreak': fx.iceCrack(x, y, z, 4); A.playAt('iceShatter', x, y, z); shake(0.5); break;
       default: break;

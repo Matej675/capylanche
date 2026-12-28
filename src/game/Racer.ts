@@ -11,6 +11,7 @@ import { defaultPose, type DriverPose } from '../render/capybara/types';
 import { SledView } from '../render/sled/SledView';
 import type { SledPose } from '../render/sled/types';
 import type { SledFx } from '../render/fx/Effects';
+import { Heap } from '../render/fx/Heap';
 import { makeItem, type ItemModelId } from '../render/items/ItemModels';
 import type { RacerAssets } from './assets';
 
@@ -35,6 +36,7 @@ export class RacerView {
   private roll = 0; private pitch = 0; private bounce = 0; private boosters = 0; private brake = 0; private drift = 0; private airK = 0; private aim = 0; private tuck = 0; private duck = 0; private look = 0; private angry = 0; private idleT = 1.5 + Math.random() * 2; private idleK = 0; private idleKind = 0; private idleSide = 1; private idleLen = 1; private shift = 0; private frost = 0;
   private readonly throwA = new Act(0.55); private readonly sipA = new Act(1.25); private readonly hornA = new Act(1.5); private readonly waveA = new Act(1.7);
   private heldId = ''; private held: THREE.Object3D | null = null; private useT = 0; private back = false; private swing = 0;
+  private readonly heap = new Heap();
   private readonly shield: THREE.Object3D; private shieldK = 0;
   private readonly mark: THREE.Sprite;
   warned = false; ended = 0; flip = 0;
@@ -49,6 +51,7 @@ export class RacerView {
     this.sled.seat.add(this.capy.root); this.root.add(this.sled.root); this.body = new BodyFade(this.root, this.capy.materials);
     this.pose.inside = s.sledId === 'tub'; this.pose.posture = SLEDS.find(q => q.id === s.sledId)!.posture;
     this.shield = makeItem('yuzu'); this.shield.visible = false; this.root.add(this.shield);
+    this.root.add(this.heap.mesh);
     this.mark = new THREE.Sprite(this.markMat); this.mark.visible = false; this.root.add(this.mark);
     this.fx = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, nx: 0, ny: 1, nz: 0, speed01: 0, surface: 'snow', grounded: true, driftDir: 0, wallX: 0, wallZ: 0, roomR: 99, roomL: 99, driftLevel: 0, boost01: 0, boosters01: 0, brake01: 0, grind: false, singed: 0, buried: 0, isPlayer: s.isPlayer, sledId: s.sledId, runnerL: new THREE.Vector3(), runnerR: new THREE.Vector3() };
   }
@@ -95,6 +98,7 @@ export class RacerView {
     tx += this.flip; if (this.flip) tz += Math.sin(this.flip * 0.5) * 0.5;
     // in the avalanche: up to the chest in snow and thrown about like a cork
     const bury = s.buried; if (bury > 0) { tz += bury * (Math.sin(time * 5.1) * 0.27 + Math.sin(time * 8.3 + 1) * 0.08); tx += bury * (Math.sin(time * 3.9 + 0.7) * 0.20 - 0.06); ty += bury * Math.sin(time * 2.9) * 0.22; }
+    this.heap.update(dt, bury, speed);
     this.sled.root.quaternion.setFromEuler(_e.set(tx, ty, tz, 'YXZ'));
     // somersaults turn around the middle, not around the runners
     const c = 0.55 * (1 - Math.cos(tx)) + 0.5 * (1 - Math.cos(tz)); this.sled.root.position.set(bury * Math.sin(time * 6) * 0.12, c * 0.9 - bury * (0.52 - 0.14 * Math.sin(time * 4.3)), 0);
@@ -156,5 +160,5 @@ export class RacerView {
   /** World position of the launcher's mouth, for flashes. */
   muzzle(out: THREE.Vector3): THREE.Vector3 { const o = this.held?.getObjectByName('muzzle'); if (o) return o.getWorldPosition(out); return out.copy(this.pos).addScaledVector(UP, 1.2); }
 
-  dispose(): void { this.body.dispose(); this.held?.removeFromParent(); this.capy.dispose(); this.sled.dispose(); this.root.removeFromParent(); }
+  dispose(): void { this.heap.dispose(); this.body.dispose(); this.held?.removeFromParent(); this.capy.dispose(); this.sled.dispose(); this.root.removeFromParent(); }
 }

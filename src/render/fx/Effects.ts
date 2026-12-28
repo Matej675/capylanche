@@ -328,6 +328,7 @@ export class Effects {
     // white-hot flash
     P.tint(16, 12, 7.5, 1, size * 0.62); P.spawn(PRE.glow, x, y + 0.5 * k, z, 0, 0, 0); P.tint(10, 7, 4, 1, size * 0.8); P.spawn(PRE.flare, x, y + 0.5 * k, z, 0, 0, 0);
     P.tint(6, 3.2, 1.2, 0.8, size * 1.15); P.spawn(PRE.streak, x, y + 0.6 * k, z, 0, 0, 0);
+    P.tint(4.2, 2.1, 0.75, 1, size * 0.44); P.spawn(PRE.core, x, y + 1.3 * k, z, c.x, 2.4, c.z);
     this.lightUp(x, y + 1.6 * k, z, 1, 0.56, 0.22, 620 * k * k, 0.75);
     // rolling fire: one big ball in the middle, smaller ones thrown out around it
     P.tint(1, 1, 1, 1, k * 0.98, 1, 1.4); P.spawn(PRE.fireball, x, y + 1.3 * k, z, c.x, 1.4, c.z);
@@ -340,7 +341,7 @@ export class Effects {
     }
     // the first instant: long white-hot rays, dark smoke already pushed out between the flames
     P.tint(2.4, 2.2, 1.9, 1, 2.6 * k); this.ball(PRE.bigSpark, 30, x, y + 0.9 * k, z, 1.2 * k, 26 * k, 48 * k, 7, c.x, 0, c.z);
-    P.tint(1, 1, 1, 0.95, k * 0.95, 0.7); this.ball(PRE.smokeCol, 8, x, y + 1.4 * k, z, 1.5 * k, 1.5 * k, 4 * k, 2.5, c.x, 0, c.z);
+    P.tint(1, 1, 1, 0.95, k * 0.95, 0.7); this.ball(PRE.smokeCol, 7, x, y + 2.0 * k, z, 1.6 * k, 1.5 * k, 4 * k, 2.8, c.x, 0, c.z);
     P.tint(1, 1, 1, 1, k);
     this.ball(PRE.bigSpark, 46, x, y + 0.6 * k, z, 0.5, 8 * k, 24 * k, 6, c.x, 0, c.z); this.ball(PRE.ember, 16, x, y + 1.6 * k, z, 1.6 * k, 1, 5, 2.5, c.x, 0, c.z);
     this.debris(CHUNK.stone, 14, x, y + 0.3, z, 0.7 * k, 4 * k, 12 * k, 6, 15, 0.06, 0.24, 2.2, [0.075, 0.066, 0.06], 0.45, c.x, c.z);

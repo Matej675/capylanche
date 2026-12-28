@@ -21,7 +21,7 @@ def sm(a, b, x): t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t
 CY, RI, RO, HALF = 2.6, 8.55, 9.75, 15.0
 def trunk(lod):
     """Lies along Z, the road runs through it. Roots at -Z where the racers go in, broken off at +Z."""
-    reseed(401); hi = lod == 0; nu, nv = (54, 60) if hi else (16, 26); A0, A1 = math.radians(-34), math.radians(214); r = np.random.default_rng(12); g, ice = Geo(), Geo()
+    reseed(401); hi = lod == 0; nu, nv = (52, 66) if hi else (17, 28); A0, A1 = math.radians(-34), math.radians(214); r = np.random.default_rng(12); g, ice = Geo(), Geo()
     jag = [r.uniform(0, 1) for _ in range(23)]
     def z_end(a, inner):
         k = (a - A0) / (A1 - A0) * 22; i = int(k); f = k - i; s = jag[i % 23] * (1 - abs(2 * f - 1)) ** .8 * 2.6; return HALF - .6 + s + 1.0 * n1(a * 1.3, seed=5) - (.7 if inner else 0)
@@ -31,17 +31,24 @@ def trunk(lod):
         G = np.zeros((nu, nv, 3))
         for i in range(nu):
             for j in range(nv):
-                a = A0 + (A1 - A0) * j / (nv - 1); u = i / (nu - 1); z = z_beg(a, inner) + (z_end(a, inner) - z_beg(a, inner)) * u; fl = sm(-7.5, -16.2, z) ** 1.5
+                a = A0 + (A1 - A0) * j / (nv - 1); lipn = 6 if hi else 2; u = max(0, i - lipn) / (nu - 1 - lipn); z = z_beg(a, inner) + (z_end(a, inner) - z_beg(a, inner)) * u; fl = sm(-7.5, -16.2, z) ** 1.5
                 lobe = .5 + .5 * math.cos(8 * a + 1.1 + .5 * n1(a * 2, seed=3))
                 if inner:
                     R = RI + .30 * n1(a * 3.1, z * .16, seed=1) + .16 * n1(a * 9, z * .5, seed=2) + fl * .9
                     x, y = math.cos(a) * R, CY + math.sin(a) * R
                     if y < 3.4: x = math.copysign(max(abs(x), 8.12), x)
                 else:
-                    ridge = 1 - abs(n1(a * 7.0 + .6 * n1(a * 2, z * .12, seed=4), z * .10, seed=6)); R = RO + .42 * n1(a * 1.7, z * .07, seed=7) + .55 * (ridge ** 2 - .45) + fl * (1.1 + 2.6 * lobe ** 1.4); x, y = math.cos(a) * R, CY + math.sin(a) * R
+                    ridge = 1 - abs(n1(a * 7.0 + .6 * n1(a * 2, z * .12, seed=4), z * .10, seed=6)); R = RO + .42 * n1(a * 1.7, z * .07, seed=7) + .55 * (ridge ** 2 - .45) + fl * (1.1 + 2.6 * lobe ** 1.4); th = sm(HALF - 5.5, HALF + .8, z); R = R * (1 - th) + (RI + .42 + .12 * n1(a * 9, seed=16)) * th; x, y = math.cos(a) * R, CY + math.sin(a) * R
+                if i < lipn:   # the way in is a thick rolled lip and no cut edge: from the inner skin round to the outer one
+                    ph = i / lipn * math.pi * .5; ri = RI + .30 * n1(a * 3.1, z * .16, seed=1) + fl * .9; ro = math.hypot(x, y - CY)
+                    if not inner: q_ = ri + (ro - ri) * math.sin(ph) ** .8; x, y = math.cos(a) * q_, CY + math.sin(a) * q_; z -= math.cos(ph) * 1.15 * (1 + .25 * n1(a * 5, seed=15)) - .0
+                    if inner: z -= math.cos(ph) * 1.0
+                    if y < 3.4 and inner: x = math.copysign(max(abs(x), 8.12), x)
                 G[i, j] = x, y, z
         Pn.append(G)
-    O, I = Pn; keep = np.ones((nu - 1, nv - 1), bool)
+    O, I = Pn; ln = 6 if hi else 2
+    for i in range(ln): k = i / ln; I[i] = O[0] * (1 - k) + I[ln] * k
+    keep = np.ones((nu - 1, nv - 1), bool)
     holes = ((-3.4, 58, 3.6, 19), (6.4, 121, 2.9, 15), (9.6, 74, 1.5, 7))        # places where the wood has rotted through: light falls in
     for i in range(nu - 1):
         for j in range(nv - 1):
@@ -54,7 +61,7 @@ def trunk(lod):
         for i in range(nu - 1):
             for j in range(nv - 1):
                 if keep[i, j]: q = i * nv + j; f = [[q, q + 1, q + nv + 1], [q, q + nv + 1, q + nv]]; F += [t[::-1] for t in f] if flip else f
-        jj, ii = np.meshgrid(np.arange(nv), np.arange(nu)); uv = np.stack([jj / (nv - 1) * (A1 - A0) * RO / tile, G[:, :, 2] / tile], 2).reshape(-1, 2)
+        jj, ii = np.meshgrid(np.arange(nv), np.arange(nu)); uv = np.stack([jj / (nv - 1) * (A1 - A0) * RO / tile, np.concatenate([np.zeros((1, nv)), np.cumsum(np.linalg.norm(np.diff(G, axis=0), axis=2), 0)]) / tile], 2).reshape(-1, 2)
         return Geo(G.reshape(-1, 3), F, np.zeros((nu * nv, 3)), uv, layer=layer, color=color, snow=snow).smooth(80)
     def outward(m, s):   # turn the faces so that they look away from (s = 1) or towards (s = -1) the axis
         fn = m.fn(); c = m.P[m.F].mean(1) - np.array([0, CY, 0]); c[:, 2] = 0
@@ -70,17 +77,35 @@ def trunk(lod):
     for i in range(nu):
         for j in range(nv - 1):
             up, dn = i > 0 and keep[i - 1, j], i < nu - 1 and keep[i, j]
-            if up != dn: rim(O[i, j], O[i, j + 1], I[i, j], I[i, j + 1])
+            if up != dn and i > 0: rim(O[i, j], O[i, j + 1], I[i, j], I[i, j + 1])
     for i in range(nu - 1):
         for j in range(1, nv - 1):
             if keep[i, j - 1] != keep[i, j]: rim(O[i, j], O[i + 1, j], I[i, j], I[i + 1, j])
     B = Geo(np.array(vs), np.array(fs), np.zeros((len(vs), 3)), np.array(uvs), layer='timber', color=pale, snow=.3); f = B.F[::2] if False else B.F; B.F = f; B.N = np.zeros_like(B.P)
     for t in B.F[np.arange(len(B.F)) % 4 < 2]: nn = nz(np.cross(B.P[t[1]] - B.P[t[0]], B.P[t[2]] - B.P[t[0]])); c = B.P[t].mean(0); nn = nn if nn @ np.array([0, 0, np.sign(c[2]) if abs(c[2]) > 13 else 0]) + nn[1] * .2 >= 0 else -nn; B.N[t] = nn
     e = B.P[:, 2] < -13; B.D[e, 0] = LI['bark']; B.C[e, :3] = (.74, .60, .47); B.UV[e] = np.column_stack([B.P[e, 0], B.P[e, 1]]) / T      # the way in is overgrown with bark, only the broken end shows fresh wood
+    h_ = np.abs(B.P[:, 2]) < 11.5; B.D[h_, 2] = 0; B.C[h_, :3] = np.array(wood)[:3] * .8; B.C[h_, 3] = 0                                         # round the holes: dark old wood
+    for q in np.nonzero(h_)[0]:                                             # their light comes from the middle of the hole, not from single crooked faces
+        p = B.P[q]; best = min(((p[2] - hz) ** 2 + (math.hypot(p[0], p[1] - CY) * (math.atan2(p[1] - CY, p[0]) - math.radians(ha))) ** 2, hz, ha) for hz, ha, sz, sa in holes); a = math.radians(best[2])
+        B.N[q] = nz(np.array([math.cos(a) * RI, CY + math.sin(a) * RI, best[1]]) - p)
     g.add(B)
     # splinters standing out of the broken end
-    for _ in range(26 if hi else 9):
-        a = r.uniform(A0 + .5, A1 - .5); R = r.uniform(RI + .25, RO - .2); L = r.uniform(.9, 2.6); z = HALF - 1.4; c = np.array([math.cos(a) * R, CY + math.sin(a) * R, z]); g.add(tube([c, c + [math.cos(a) * .08, math.sin(a) * .08, L * .9], c + [math.cos(a) * .3, math.sin(a) * .3, 1.2 + L]], [.26, .16, .01], 5 if hi else 3, 'timber', pale, snow=.4))
+    def splinter(a, R, z, L, w, lean=(0, 0, 1.)):
+        c = np.array([math.cos(a) * R, CY + math.sin(a) * R, z]); d = nz(np.array(lean, float)); t_ = np.array([-math.sin(a), math.cos(a), 0.]); o_ = np.array([math.cos(a), math.sin(a), 0.])
+        P = np.array([c - t_ * w - o_ * w * .45, c + t_ * w - o_ * w * .35, c + o_ * w * .55, c + d * L * .62 - t_ * w * .55 + o_ * r.normal(0, .06), c + d * L * .55 + t_ * w * .45, c + d * L * .58 + o_ * w * .4, c + d * L + t_ * r.normal(0, w * .7) + o_ * r.normal(0, .12)])
+        F = np.array([[0, 1, 4], [0, 4, 3], [1, 2, 5], [1, 5, 4], [2, 0, 3], [2, 3, 5], [3, 4, 6], [4, 5, 6], [5, 3, 6]]); m = P.mean(0); 
+        F = np.array([f if np.cross(P[f[1]] - P[f[0]], P[f[2]] - P[f[0]]) @ (P[f].mean(0) - (c + d * L * .4)) > 0 else f[::-1] for f in F])
+        return Geo(P, F, np.zeros((7, 3)), np.stack([P[:, 0] * .5 + P[:, 1] * .5, P @ d * .45], 1), layer='timber', color=np.array(pale) * r.uniform(.72, 1.05), snow=.25).smooth(35)
+    def end_z(a): j = (a - A0) / (A1 - A0) * (nv - 1); j0 = min(int(j), nv - 2); f = j - j0; return O[-1, j0, 2] * (1 - f) + O[-1, j0 + 1, 2] * f
+    m_ = 120 if hi else 26
+    for q in range(m_):
+        a = A0 + (A1 - A0) * (q + r.uniform(.1, .9)) / m_; k_ = r.uniform(0, 1); R = RI + .10 + .40 * k_; L = r.uniform(.9, 2.3) + (1.4 if q % 9 == 0 else 0); g.add(splinter(a, R, end_z(a) - .75, L, r.uniform(.16, .34) * (1 if hi else 2.2), (math.cos(a) * .06, math.sin(a) * .06, 1)))
+    # the same round the holes, pointing into them
+    if hi:
+        for hz, ha, sz, sa in holes:
+            m2 = int(19 * sz ** .5)
+            for q in range(m2):
+                t0 = 6.2832 * (q + r.uniform(0, .6)) / m2; a = math.radians(ha + sa * 1.22 * math.sin(t0)); z = hz + sz * 1.22 * math.cos(t0); tg = np.array([-math.sin(a), math.cos(a), 0]) * -math.sin(t0) * .8 + np.array([0, 0, -math.cos(t0) * 1.3]) + np.array([math.cos(a), math.sin(a), 0]) * r.uniform(-.25, .1); g.add(splinter(a, r.uniform(RI + .02, RI + .5), z, r.uniform(1.1, 2.1), r.uniform(.20, .38), tg))
     # roots: a crown around the way in, never in the way
     for k_, deg in enumerate(np.linspace(-14, 194, 15 if hi else 11)):
         a = math.radians(deg + r.uniform(-4, 4)); L = r.uniform(4.2, 7.2) * (1.15 if 30 < deg < 150 else 1.); R0 = RO + r.uniform(1.0, 1.9); d = np.array([math.cos(a), math.sin(a), 0]); c = np.array([0, CY, -14.6]) + d * R0 * .96; side = r.uniform(-.35, .35); t_ = np.array([-d[1], d[0], 0]) * side
@@ -96,7 +121,7 @@ def trunk(lod):
         for i in range(m if hi else 5): a = math.radians(r.uniform(38, 142)); c = np.array([math.cos(a) * (RI + .15), CY + math.sin(a) * (RI + .15), zz + r.uniform(-.2, .4)]); L = r.uniform(.5, 1.7); w = .05 + .07 * L; ice.add(lathe([(w, .3), (w * .8, 0), (w * .42, -L * .55), (.008, -L)], 6 if hi else 4, 'ice', (1, 1.03, 1.06), snow=0, angle=70).move(*c))
     # shelf mushrooms, the size of a sled
     for i in range(17 if hi else 7):
-        side = 1 if i % 2 else -1; a = math.radians(r.uniform(12, 52)); a = a if side > 0 else math.pi - a; z = r.uniform(-11, 12); inside = i % 3 == 0; R = (RI - .05) if inside else RO + .1; w = r.uniform(.55, 1.15); c = np.array([math.cos(a) * R, CY + math.sin(a) * R, z]); q = lathe([(.02, -.10), (w * .75, .02), (w, .16), (w * .96, .25), (w * .6, .36), (0, .42)], 12 if hi else 7, 'paint', ORANGE, snow=.7, angle=60); q.C[q.P[:, 1] < .10, :3] = CREAM; q.scale(1, .85, 1.15); g.add(q.rz(-.18 * side * (1 if not inside else -1)).move(*c))
+        side = 1 if i % 2 else -1; a = math.radians(r.uniform(12, 52)); a = a if side > 0 else math.pi - a; z = r.uniform(-10, 9); inside = False; R = (RI - .05) if inside else RO + .1; w = r.uniform(.55, 1.15); c = np.array([math.cos(a) * R, CY + math.sin(a) * R, z]); q = lathe([(.02, -.10), (w * .75, .02), (w, .16), (w * .96, .25), (w * .6, .36), (0, .42)], 12 if hi else 7, 'paint', ORANGE, snow=.7, angle=60); q.C[q.P[:, 1] < .10, :3] = CREAM; q.scale(1, .85, 1.15); g.add(q.rz(-.18 * side * (1 if not inside else -1)).move(*c))
     # hanging lanterns light the inside
     LAMPS = [(-9.0, -1.4), (0.5, 1.5), (9.0, -1.2)]
     for z, x in LAMPS: top = CY + RI - .2; y = 7.6; g.add(tube([(x, top, z), (x, y, z)], .025, 4, 'rope', (.7, .55, .4), snow=0)); g.add(lantern(lod).scale(1.9).move(x, y, z))
