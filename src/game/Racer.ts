@@ -97,7 +97,7 @@ export class RacerView {
     // ---- sled
     this.bounce *= Math.exp(-7 * dt);
     this.boosters += ((s.boosterT > 0 ? 1 : 0) - this.boosters) * k(9);
-    const q = this.sp; q.speed = speed; q.steer = s.steer; q.drift = this.drift; q.air = this.airK; q.bounce = this.bounce; q.boosters = this.boosters < 0.01 ? 0 : this.boosters; q.time = time; this.sled.update(dt, q);
+    const q = this.sp; q.speed = speed; q.steer = s.steer; q.drift = this.drift; q.air = this.airK; q.bounce = this.bounce; q.boosters = this.boosters < 0.01 ? 0 : this.boosters; q.time = time; q.freeL = this.capy.free[0]; q.freeR = this.capy.free[1]; this.sled.update(dt, q);
     // ---- driver
     const it = s.itemRoulette > 0 || s.busy || this.flip ? null : s.item, held = it && HELD[it] || null;   // stowed away while tumbling
     if (this.useT > 0) this.useT -= dt;
@@ -119,7 +119,7 @@ export class RacerView {
     const act = this.idleKind, on = this.idleK, side = this.idleSide; let up = 0; if (on > 0) { if (act === 0) want += (side * 1.35 - want) * on; else if (act === 1) { want += (side * 0.75 - want) * on; up = 0.16 * on; } else if (act === 3 && this.idleT + dt >= 0) this.bounce += 0.9; }
     this.shift += ((act === 2 ? side * 0.62 * on : act === 1 ? -side * 0.22 * on : 0) - this.shift) * k(7);
     this.look += (clamp(want, -1.35, 1.35) - this.look) * k(6); this.angry += (glare - this.angry) * k(5);
-    p.speed = speed; p.steer = s.steer; p.lean = clamp(s.steer * 0.55 + this.drift * 0.6 + this.shift, -1, 1); p.drift = this.drift; p.air = this.airK; p.bounce = this.bounce * 2.2; p.trick = s.trick; p.trickT = trick; p.tuck = this.tuck; p.aim = this.aim;
+    p.speed = speed; p.steer = s.steer; p.lean = clamp(s.steer * 0.55 + this.drift * 0.6 + this.shift, -1, 1); p.drift = this.drift; p.air = this.airK; p.bounce = this.bounce * 2.2; p.trick = s.trick; p.trickT = trick; p.tuck = this.tuck; p.aim = this.aim; p.aimYaw = this.swing;
     p.throwT = this.throwA.step(dt); p.sipT = this.sipA.step(dt); p.hornT = this.hornA.step(dt); const w = this.waveA.step(dt); p.wave = w < 0 ? 0 : Math.sin(Math.PI * w) ** 0.4;
     p.hit = s.hit ? 1 : this.flip ? 0.7 : s.stallT > 0 ? 0.4 : 0; p.singed = s.singed; p.lookYaw = this.look; p.lookPitch = this.airK * -0.15 + up; p.duck = this.duck; p.brake = this.brake; p.angry = this.angry;
     if (s.finished) { this.ended = Math.min(1, this.ended + dt * 1.2); p.celebrate = s.place <= 3 ? this.ended : 0; p.sad = s.place > 5 ? this.ended * 0.7 : 0; }
@@ -139,7 +139,7 @@ export class RacerView {
   private hold(h: { model: ItemModelId; at: 'shoulder' | 'paw' } | null): void {
     const id = h ? (Object.keys(HELD) as ItemId[]).find(i => HELD[i] === h)! : ''; if (id === this.heldId) return;
     this.held?.removeFromParent(); this.held = null; this.heldId = id; this.swing = 0;
-    if (h) { this.held = makeItem(h.model, this.s.isPlayer ? 0 : 1); (h.at === 'shoulder' ? this.capy.shoulderMount : this.capy.rightPaw).add(this.held); if (h.at === 'paw' && h.model === 'grenade') this.held.scale.setScalar(1); }
+    if (h) { this.held = makeItem(h.model, this.s.isPlayer ? 0 : 1); (h.at === 'shoulder' ? this.capy.shoulderMount : this.capy.rightPaw).add(this.held); if (h.at === 'paw' && h.model === 'grenade') this.held.scale.setScalar(1); const g = this.held.getObjectByName(h.model === 'harpoon' ? 'grip2' : 'grip'); if (g && h.at === 'shoulder') { this.pose.aimY = g.position.y; this.pose.aimZ = g.position.z; } }
   }
   /** The tube on the shoulder points where the shot goes: along the way the sled travels, not along its nose in a drift, and to the rear for a shot backwards. */
   private barrel(k: number): void {

@@ -58,7 +58,7 @@ export class Podium {
       q.v.update(dt, q.p);
       if (q.place === 1) { const c = this.cup; q.o.updateMatrixWorld(true); q.o.worldToLocal(q.v.wrist(true, this.hl)); q.o.worldToLocal(q.v.wrist(false, this.hr)); c.position.set((this.hl.x + this.hr.x) / 2, (this.hl.y + this.hr.y) / 2 + 0.05, (this.hl.z + this.hr.z) / 2 + 0.062); c.rotation.set(-0.06, 0.2 * Math.sin(q.t * 0.9), Math.atan2(this.hl.y - this.hr.y, this.hl.x - this.hr.x)); }
     }
-    for (const s of this.sleds) s.update(dt, { speed: 0, steer: 0, drift: 0, air: 0, bounce: 0, boosters: 0, time });
+    for (const s of this.sleds) s.update(dt, { speed: 0, steer: 0, drift: 0, air: 0, bounce: 0, boosters: 0, time, freeL: 1, freeR: 1 });
     this.fireworks(dt); this.party -= dt; if (this.party <= 0) { this.party = 1.6; for (const a of [-6.6, 6.6]) this.fx.confetti(r.position.x + Math.cos(yaw) * a + Math.sin(yaw) * 1.5, r.position.y + 0.8, r.position.z - Math.sin(yaw) * a + Math.cos(yaw) * 1.5, -Math.sign(a) * Math.cos(yaw), Math.sign(a) * Math.sin(yaw)); }
     // starts wide, drifts in on the winner, then circles slowly
     const k = smooth(clamp01(T / 3)), a = yaw + 0.42 - k * 0.42 + Math.sin(T * 0.16) * 0.2, d = 12 - k * 4.7, c = this.camera.cam; c.up.set(0, 1, 0); c.position.set(r.position.x + Math.sin(a) * d, r.position.y + 2.5 - k * 0.95, r.position.z + Math.cos(a) * d); c.lookAt(r.position.x, r.position.y + 1.62, r.position.z); if (Math.abs(c.fov - 42) > 0.1) { c.fov = 42; c.updateProjectionMatrix(); }

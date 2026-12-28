@@ -37,6 +37,7 @@ The account's 5-hour limit was hit at about 02:35 UTC with seven workers running
 | 15 (23:15) | 8.4 | 8.4 | 8.1 | 8.6 | 7.9 | 8.5 | 8.5 | 8.2 (unheard) | 8.3 | the avalanche up close is plain fog; ice cave and mine too short and slow for a shortcut; spectators all in the same pose |
 | 16 (00:30) | 8.0 | 8.3 | 7.8 | 7.8 | 8.2 | 8.6 | 8.6 | 8.1 (unheard) | 8.1 | the camera never looks into a bend; the gully's right wall is a smooth mound with smeared rock; being swallowed by the avalanche looks like parking in fog |
 | 17 (01:25) | 8.0 | 7.9 | 7.6 | 8.1 | 7.9 | 8.6 | 8.3 | 7.8 (unheard) | 8.0 | the ice looks painted and throws cotton balls; smooth facets of the avalanche's shell show between the clouds; the village, the finale, is the slowest part |
+| 18 (02:25) | 8.2 | 7.8 | 8.3 | 8.1 | 8.0 | 8.4 | 8.4 | 8.0 (unheard) | 8.0 | near trees are paper cards; sleds sink into each other; the launcher is held with one paw only |
 
 *Loop 1: five effect pictures were taken with a stuck camera (fault of the picture tool), so effects were scored provisionally.
 

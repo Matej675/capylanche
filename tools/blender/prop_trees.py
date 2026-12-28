@@ -28,6 +28,39 @@ def bough(p0, az, L, W, pitch, droop, tile, na=4, nu=4, fold=.62, tip=.35, heigh
             co.append(np.clip((.34 + .66 * t ** .7) * (1 - .10 * au) * occ, 0, 1)); wi.append(255 * (.15 + .85 * t) * t * min(1, L / 2.2))
         PG.append(row); UVG.append(uv); N.append(no); C.append(co); Wd.append(wi)
     uv = np.array(UVG); return fgeo(np.array(PG), tile_uv(tile, uv[..., 0], uv[..., 1]), np.array(C)[..., None] * np.array([1, 1, 1.]), np.array(Wd), np.array(N), flip=True)
+SNOWPAD = 4; DUSTED = 2   # flags in aData.w for the foliage shader: solid snow, needles with only a dusting
+def pads(p0, az, L, W, pitch, droop, na=4, fold=.62, tip=.35, occ=1., seed=0, seg=8):
+    """Snow lying on a bough as real, rounded pillows: one row along the spine, one on every side branch. Same curve as bough(), so they sit on the card."""
+    r = np.random.default_rng(seed); out = np.array([math.sin(az), 0, math.cos(az)]); side = np.array([math.cos(az), 0, -math.sin(az)]); up = np.array([0, 1., 0]); pts = [np.array(p0, float)]; dirs = []
+    for i in range(na):
+        t = (i + .5) / na; ang = pitch - droop * (t ** 1.15) + tip * max(0, t - .7) / .3 * .5; d = out * math.cos(ang) + up * math.sin(ang); dirs.append(d); pts.append(pts[-1] + d * L / na)
+    pts = np.array(pts); dirs = np.array(dirs)
+    def at(a, b):
+        """a metres along, b metres across -> point on the bough, normal"""
+        t = np.clip(a / L, 0, 1.04); x = t * na; i = min(int(x), na - 1); f = x - i; q = pts[i] + (pts[i + 1] - pts[i]) * f; k = np.clip(t * na - .5, 0, na - 1); j = min(int(k), na - 2); d = nz(dirs[j] + (dirs[j + 1] - dirs[j]) * (k - j)); n = nz(np.cross(d, side)); n = n if n[1] > 0 else -n
+        u = np.clip(b / (W / 2), -1.05, 1.05); au = abs(u); drop = fold * (au ** 1.45) * (.75 + .5 * t); sp = math.sqrt(max(.2, 1 - .42 * fold ** 2 * au)); return q + side * u * W / 2 * sp - n * drop * W / 2 * .55 - up * drop * W / 2 * .55, nz(n * (1 - .35 * au) + side * u * .7 + up * .2), t
+    spec = []   # centre a, b, half length, half width, turned outwards by
+    if L > 1.5:
+        spec += [(.72 * L, 0, .27 * L, .095 * W, 0)]
+        for sd in (-1, 1): spec += [(.55 * L, sd * .25 * W, .21 * L, .080 * W, sd * .62)]
+        if r.uniform() < .45: spec += [(.33 * L, r.choice([-1, 1]) * .17 * W, .13 * L, .075 * W, r.uniform(-.8, .8))]
+    elif L > .75: spec += [(.68 * L, 0, .29 * L, .115 * W, 0)] + [(.52 * L, sd * .24 * W, .20 * L, .09 * W, sd * .65) for sd in (-1, 1) if r.uniform() < .75]
+    else: spec += [(.62 * L, 0, .34 * L, .19 * W, 0)]
+    P, F, C, Wd = [], [], [], []
+    for a0, b0, la, lb, tw in spec:
+        a0 += r.uniform(-.05, .05) * L; b0 += r.uniform(-.03, .03) * W; la *= r.uniform(.85, 1.2); lb *= r.uniform(.85, 1.25); tw += r.uniform(-.15, .15); hh = min(.36, .95 * min(la, lb) + .03) * r.uniform(.85, 1.2); ph = r.uniform(0, 6.28, 3); ct, st = math.cos(tw), math.sin(tw); o = len(P)
+        def put(q, th, h, shade):
+            w = 1 + .15 * math.sin(2 * th + ph[0]) + .17 * math.sin(3 * th + ph[1]); x, y = la * q * w * math.cos(th), lb * q * w * math.sin(th) * (1 - .22 * math.cos(th)); p, n, t = at(a0 + x * ct - y * st, b0 + x * st + y * ct); P.append(p + (n * .55 + up * .55) * h); C.append(np.clip((.62 + .38 * t ** .7) * occ, 0, 1) * shade); Wd.append(255 * (.15 + .85 * t) * t * min(1, L / 2.2))
+        put(0, 0, hh * r.uniform(.95, 1.1), 1)
+        for q, h, sh in ((.62, .84, 1.), (1., .36, .86), (.88, -.12, .40)):
+            for k in range(seg): put(q, k / seg * 2 * np.pi, hh * h * r.uniform(.90, 1.1), sh)
+        for k in range(seg):
+            k1 = (k + 1) % seg; F.append([o, o + 1 + k, o + 1 + k1])
+            for g in (0, seg): a, b, c, d = o + 1 + g + k, o + 1 + g + k1, o + 1 + g + seg + k, o + 1 + g + seg + k1; F += [[a, c, d], [a, d, b]]
+    P = np.array(P); F = np.array(F); fn = np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]]); N = np.zeros_like(P)
+    for k in range(3): np.add.at(N, F[:, k], fn)
+    if N[0] @ up < 0: F = F[:, ::-1]; N = -N
+    c = np.ones((len(P), 4)); c[:, :3] = np.array(C)[:, None]; D = np.zeros((len(P), 4)); D[:, 2] = np.clip(Wd, 0, 255); D[:, 3] = SNOWPAD; return Geo(P, F, nz(N), P[:, [0, 2]] * .5, c, D)
 def curtain(c, az, W, H, occ=.6, tilt=.12, bend=.10, nu=2):
     """Hanging twigs around the trunk, facing outwards."""
     out = np.array([math.sin(az), 0, math.cos(az)]); side = np.array([math.cos(az), 0, -math.sin(az)]); PG, UVG, N, C, Wd = [], [], [], [], []
@@ -50,14 +83,16 @@ def trunk(H, r0, seg=7, top=.9, rows=5, seed=0, flare=1.35):
 def pine(H, R0, seed, tiles, y0=.9, step=.55, per=(7, 4), pitch=(-.42, .20), droop=(.62, .95), fat=.74, taper=.92, lod=0, bulge=.0, fold=.62, r0=None, lean=0., small=False):
     r = np.random.default_rng(seed); fol, sol = Geo(), Geo()
     rad = lambda y: R0 * np.clip(1 - (y - y0) / (H - y0), .0, 1) ** taper * (1 + bulge * math.sin(math.pi * np.clip((y - y0) / (H - y0), 0, 1))) + .10
-    if lod == 0:
+    if lod in (0, 2):   # 2: the same tree from close up, with the snow as solid pillows
         y, az = y0, r.uniform(0, 6); k = 0
         while y < H * .90:
             q = (y - y0) / (H - y0); Rr = rad(y); n = max(4, int(round(per[0] + (per[1] - per[0]) * q)))
             for i in range(n):
                 a = az + (i + r.uniform(-.22, .22)) / n * 2 * np.pi; big = r.uniform(.80, 1.14); L = Rr * big * 1.22; p = np.array([math.sin(a), 0, math.cos(a)]) * .04 + [0, y + r.uniform(-.3, .3) * step, 0]
                 pi_ = pitch[0] + (pitch[1] - pitch[0]) * q ** 1.4 + r.uniform(-.08, .08); dr = droop[0] + (droop[1] - droop[0]) * q + r.uniform(-.1, .15); W = max(.42, L * fat * r.uniform(.88, 1.15) * (1 + .35 * q)); fine = L > 1.15
-                fol.add(bough(p, a, L, W, pi_, dr, tiles[r.integers(len(tiles))], 4 if fine else 3, 4 if L > .8 else 2, fold * r.uniform(.85, 1.15), occ=1. - .22 * (1 - q)))
+                na = 4 if fine else 3; ti = tiles[r.integers(len(tiles))]; fo = fold * r.uniform(.85, 1.15); g = bough(p, a, L, W, pi_, dr, ti, na, 4 if L > .8 else 2, fo, occ=1. - .22 * (1 - q))
+                if lod == 2: g.D[:, 3] = DUSTED; fol.add(pads(p, a, L, W, pi_, dr, na, fo, occ=1. - .22 * (1 - q), seed=seed * 1000 + k * 20 + i, seg=7 if L > .9 else 6))
+                fol.add(g)
             az += 2.4; y += step * (1.08 - .46 * q); k += 1
         yy = y0 + .1
         while yy < H * .62:
@@ -104,6 +139,6 @@ SPEC = {
 if __name__ == '__main__':
     props = {}
     for n, s in SPEC.items():
-        props[n] = dict(lods=[pine(**s, lod=0), pine(**s, lod=1)], extra=dict(impostor=True))
+        props[n] = dict(lods=[pine(**s, lod=0), pine(**s, lod=1), pine(**s, lod=2)], extra=dict(impostor=True))
     props['pine_dead'] = dict(lods=[dead(8.2, 3, 0), dead(8.2, 3, 1)], extra=dict(impostor=True))
     pack(props, f'{OUT_MODELS}/trees.glb')

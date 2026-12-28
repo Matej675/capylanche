@@ -7,6 +7,10 @@
 {
 "foliage": 424,
 "solid": 20
+},
+{
+"foliage": 13033,
+"solid": 56
 }
 ],
 "pine_b": [
@@ -17,6 +21,10 @@
 {
 "foliage": 352,
 "solid": 20
+},
+{
+"foliage": 11258,
+"solid": 56
 }
 ],
 "pine_c": [
@@ -27,6 +35,10 @@
 {
 "foliage": 392,
 "solid": 20
+},
+{
+"foliage": 13065,
+"solid": 56
 }
 ],
 "pine_small": [
@@ -37,6 +49,10 @@
 {
 "foliage": 256,
 "solid": 20
+},
+{
+"foliage": 4454,
+"solid": 56
 }
 ],
 "pine_dead": [

@@ -11,6 +11,8 @@ const SHOTS = [
   ['brake', [T(700)[0], 1.2, 'steer(0, false); hold[3] = true', 0.45]], ['brakeice', [T(2420)[0], 1.2, 'steer(0.1, false); hold[3] = true', 0.45]], ['boost', [T(900)[0], 0.8, 'game.session.race.player.boost({ time: 1.6, power: 1.42, kick: 4 }, "drift", 3)', 0.35]],
   // the same from the side: camera beside the player
   ...[['brakeside', 1330, 'steer(0, false); hold[3] = true'], ['rideside', 1330, 'steer(0, false)']].map(([n, at, act]) => [n, [T(at)[0], 0.7, act, 0.35, '{ const R = game.session.race, m = R.player, F = R.track.finish; camAt(m.p.s - F + 4.2, m.p.d + 3.2, 1.3, m.p.s - F + 1.2, m.p.d, 0.7); }', 0.034]]),
+  // aiming, seen from close up: straight on, drifting both ways, from behind
+  ...[['aim1', 'rpg', 0, false, 4.6, 2.6], ['aim2', 'rpg', 0.8, true, 4.6, 2.6], ['aim3', 'rpg', -0.8, true, 4.6, 2.6], ['aim4', 'harpoon', 0, false, 4.6, 2.6], ['aim5', 'rpg', 0, false, -4.4, 2.2], ['aim6', 'harpoon', 0.8, true, -4.4, 2.2]].map(([n, it, x, dr, ds, dd]) => [n, [T(1330)[0], 0.5, `steer(${x}, ${dr}); game.session.give('${it}')`, 0.5, `{ const R = game.session.race, m = R.player, F = R.track.finish; camAt(m.p.s - F + ${ds} + 0.8, m.p.d + ${dd}, 1.5, m.p.s - F + 0.8, m.p.d, 0.85); }`, 0.034]]),
   // an explosion step by step, ahead of the player
   ['bang1', [T(1500)[0], 0.5, 'blast(17)', 0.067]], ...[[2, 0.066], [3, 0.1], [4, 0.134], [5, 0.2], [6, 0.3], [7, 0.5], [8, 0.8]].map(([n, t]) => ['bang' + n, [t]]),
   // the piste machine: from the sled, then close from the front and from behind

@@ -140,14 +140,17 @@ export class Race {
   }
 
   private contacts(): void {
-    const a = this.sleds, L = BUMP.half * 2 + BUMP.radius * 1.15, W = BUMP.radius * 1.28;
+    const a = this.sleds;
     for (let i = 0; i < a.length; i++) for (let j = i + 1; j < a.length; j++) {
       const p = a[i], q = a[j];
       if (p.rescueT > 0 || q.rescueT > 0) continue;
       const dx = q.x - p.x, dz = q.z - p.z; if (dx > 4 || dx < -4 || dz > 4 || dz < -4 || Math.abs(q.y - p.y) > 1.3) continue;
       const yaw = p.route.at(p.route.yaw, p.p.s), fx = Math.sin(yaw), fz = Math.cos(yaw);
       const al = dx * fx + dz * fz, la = dx * -fz + dz * fx;       // q relative to p: ahead, right
-      const pl = L - Math.abs(al), pw = W - Math.abs(la);
+      const [pwid, plen] = BUMP.size[p.sledId], [qwid, qlen] = BUMP.size[q.sledId];
+      // how far each one reaches sideways and forwards at the angle it stands to the road right now
+      const ps = Math.abs(Math.sin(p.yaw - yaw)), qs = Math.abs(Math.sin(q.yaw - yaw)), pc = Math.sqrt(1 - ps * ps), qc = Math.sqrt(1 - qs * qs);
+      const pw = pwid * pc + plen * ps * 0.8 + qwid * qc + qlen * qs * 0.8 + BUMP.gap - Math.abs(la), pl = plen * pc + pwid * ps + qlen * qc + qwid * qs - Math.abs(al);
       if (pl <= 0 || pw <= 0) continue;
       const wa = p.stats.weight, wb = q.stats.weight, sum = wa + wb;
       if (pw < pl) {

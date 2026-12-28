@@ -12,7 +12,7 @@ const ROCKS: Mix = [['rock_a', 1], ['rock_b', 1], ['rock_c', 0.7], ['rock_d', 0.
 /** trees/rocks = share of 5.5 m cells that get one, edge = metres outside the road where they start */
 const ZONES: Record<string, Zone> = {
   summit: { trees: 0.012, mix: [['pine_dead', 1], ['pine_small', 1]], edge: 9, rocks: 0.035, rockMix: ROCKS },
-  forest: { trees: 0.86, mix: PINES, edge: 2.6, rocks: 0.02, rockMix: ROCKS },
+  forest: { trees: 0.86, mix: PINES, edge: 3.6, rocks: 0.02, rockMix: ROCKS },
   glacier: { trees: 0.03, mix: PINES, edge: 26, rocks: 0.018, rockMix: ROCKS, extra: [['ice_spire_a', 1], ['ice_spire_b', 1], ['ice_boulder', 1.2]], extras: 0.075 },
   lake: { trees: 0.42, mix: PINES, edge: 5, rocks: 0.02, rockMix: ROCKS },
   split: { trees: 0.42, mix: PINES, edge: 11, rocks: 0.05, rockMix: ROCKS },

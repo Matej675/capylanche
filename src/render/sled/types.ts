@@ -9,4 +9,6 @@ export interface SledPose {
   bounce: number;     // landing squash impulse, 0..1
   boosters: number;   // 0..1 rocket boosters strapped on (scale/pop-in handled by the view)
   time: number;
+  freeL?: number;     // 0..1: this paw has let go of its rein, which drops onto the seat
+  freeR?: number;
 }

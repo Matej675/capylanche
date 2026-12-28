@@ -111,8 +111,9 @@ export const SLIP = {
 };
 
 export const BUMP = {
-  radius: 0.95,            // sled collision radius (two circles, front and back)
-  half: 0.6,               // distance of the circles from the middle
+  /** Half width and half length of every sled with its driver, metres (measured on the models). A sled that stands across the road takes more room. */
+  size: { classic: [0.58, 1.17], bob: [0.53, 1.18], ring: [0.66, 1.0], skeleton: [0.53, 1.13], log: [0.69, 1.19], tub: [0.68, 1.2] } as Record<string, readonly [number, number]>,
+  gap: 0.05,               // air left between two sleds, metres
   bounce: 0.55,
   slamSteer: 0.45,         // steering into the neighbour this much makes it a slam
   slamPush: 5.2,           // sideways speed given to the neighbour by a slam

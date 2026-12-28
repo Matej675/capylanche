@@ -15,7 +15,7 @@ const IMPOSTOR_ROWS = ['pine_a', 'pine_b', 'pine_c', 'pine_small', 'pine_dead'];
 
 export interface PropItem { name: string; x: number; y: number; z: number; yaw: number; scale: number; tilt?: number; tint?: number }
 interface Part { key: MatKey; geo: THREE.BufferGeometry }
-interface PropDef { name: string; lods: Part[][]; radius: number; height: number; impostor: number; extra: Record<string, unknown> }
+interface PropDef { name: string; lods: Part[][]; near: Part[] | null; radius: number; height: number; impostor: number; extra: Record<string, unknown> }
 
 /** Loads every prop pack and texture. base is import.meta.env.BASE_URL. */
 export async function loadProps(base: string, onProgress?: (f: number) => void): Promise<PropLibrary> {
@@ -61,7 +61,7 @@ export class PropLibrary {
     this.hasImpostors = textures.impostorD !== null;
     for (const s of scenes) s.traverse((o) => {
       const [name, lod, key] = (o.userData.name as string ?? o.name).split('|'); if (!name || lod === undefined) return;
-      let d = this.defs.get(name); if (!d) { d = { name, lods: [], radius: 0, height: 0, impostor: -1, extra: {} }; this.defs.set(name, d); }
+      let d = this.defs.get(name); if (!d) { d = { name, lods: [], near: null, radius: 0, height: 0, impostor: -1, extra: {} }; this.defs.set(name, d); }
       if (lod === 'extra') { d.extra = { ...o.userData }; return; }
       if (!(o as THREE.Mesh).isMesh) return;
       const src = (o as THREE.Mesh).geometry; const geo = new THREE.BufferGeometry(); geo.setIndex(src.index);
@@ -70,6 +70,8 @@ export class PropLibrary {
       const l = Number(lod); (d.lods[l] ??= []).push({ key: key as MatKey, geo });
       if (l === 0) { const bb = geo.boundingBox!; d.height = Math.max(d.height, bb.max.y); d.radius = Math.max(d.radius, Math.hypot(Math.max(-bb.min.x, bb.max.x), Math.max(-bb.min.z, bb.max.z))); }
     });
+    // trees come with a third version for close up: snow as solid pillows
+    for (const d of this.defs.values()) if (d.extra.impostor === true && d.lods[2]) { d.near = d.lods[2]; d.lods.length = 2; }
     for (const n of FAR) { const d = this.defs.get(n), l = d?.lods[1]; if (d && l && !d.lods[2]) d.lods[2] = l.map(p => ({ key: p.key, geo: lighter(p.geo, 0.2) })); }
     if (this.hasImpostors) IMPOSTOR_ROWS.forEach((n, i) => { const d = this.defs.get(n); if (d) { d.impostor = i; const s = impostorSize(d); impostorDims[i]!.set(s.w, s.h, i, IMPOSTOR_ROWS.length); } });
     this.quad = new THREE.BufferGeometry(); this.quad.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-.5, 0, 0, .5, 0, 0, .5, 1, 0, -.5, 1, 0]), 3)); this.quad.setIndex([0, 1, 2, 0, 2, 3]);
@@ -123,11 +125,12 @@ class Batch {
   }
   dispose(): void { /* Shared vertex buffers stay alive, only the instance buffer goes. */ for (const g of this.geos) { for (const k of Object.keys(g.attributes)) if (k !== 'iA' && k !== 'iB') g.deleteAttribute(k); g.index = null; g.dispose(); } }
 }
-interface Kind { def: PropDef; lods: Batch[]; shadow: Batch | null; imp: Batch | null; impRow: number; d0: number; d1: number; cull: number; size: number }
+interface Kind { def: PropDef; lods: Batch[]; shadow: Batch | null; imp: Batch | null; near: Batch | null; impRow: number; d0: number; d1: number; cull: number; size: number }
 interface Chunk { x: number; y: number; z: number; r: number; groups: Int32Array /* kind, start, end */; maxCull: number }
 
 const LOD_Q = [0.62, 0.82, 1.0] as const;
 const SHADOW_Q = [26, 42, 60] as const;
+const NEAR_TREE = 21; // metres: closer than this, snow lies on the boughs as solid pillows
 const BAND = 0.14; // width of the dithered cross-fade, as a fraction of the switch distance
 
 /**
@@ -155,7 +158,7 @@ export class PropField {
       const cull = tree ? 1100 : (d.name === 'fence' ? 135 : d.name === 'chalet' ? 360 : d.extra.cull as number | undefined) ?? Math.min(1100, 55 + size * 75); const d0 = tree ? 26 + d.height * 1.7 : (size > 6 ? 9 + size * 2.5 : 14 + size * 5.5);
       const lods = d.lods.map((p, l) => new Batch(l === 0 ? near : n, p, this.object, false, l === 0 || !tree, `${d.name}.${l}`));
       const sp = d.lods[Math.min(1, d.lods.length - 1)]!.filter((p) => p.key !== 'water');
-      this.kinds.push({ def: d, lods, shadow: this.hasShadow && d.extra.noShadow !== true ? new Batch(Math.min(n, 900), sp, this.object, true, false, `${d.name}.shadow`, opts.shadowFar === true) : null, imp: null, impRow: imp, d0, d1: tree ? 58 + d.height * 4.2 : Infinity, cull, size });
+      this.kinds.push({ def: d, lods, shadow: this.hasShadow && d.extra.noShadow !== true ? new Batch(Math.min(n, 900), sp, this.object, true, false, `${d.name}.shadow`, opts.shadowFar === true) : null, imp: null, near: d.near ? new Batch(Math.min(n, 160), d.near, this.object, false, true, `${d.name}.near`) : null, impRow: imp, d0, d1: tree ? 58 + d.height * 4.2 : Infinity, cull, size });
       if (!tree && lods[2]) { const K = this.kinds[this.kinds.length - 1]!; K.imp = lods[2]; K.d1 = 62 + size * 4; }
     });
     if (trees && quad) { this.imp = new Batch(trees, [{ key: 'impostor', geo: quad }], this.object, false, false, 'impostors'); for (const k of this.kinds) if (k.impRow >= 0) k.imp = this.imp; }
@@ -179,7 +182,7 @@ export class PropField {
    */
   update(cameraPos: THREE.Vector3, quality: 0 | 1 | 2, camera?: THREE.Camera): void {
     const cx = cameraPos.x, cy = cameraPos.y, cz = cameraPos.z, Q = LOD_Q[quality], sd = this.hasShadow ? SHADOW_Q[quality] : 0, src = this.src, kinds = this.kinds;
-    for (let k = 0; k < kinds.length; k++) { const q = kinds[k]!; for (let l = 0; l < q.lods.length; l++) q.lods[l]!.n = 0; if (q.shadow) q.shadow.n = 0; } if (this.imp) this.imp.n = 0;
+    for (let k = 0; k < kinds.length; k++) { const q = kinds[k]!; for (let l = 0; l < q.lods.length; l++) q.lods[l]!.n = 0; if (q.near) q.near.n = 0; if (q.shadow) q.shadow.n = 0; } if (this.imp) this.imp.n = 0;
     if (camera) { this.m4.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); this.frustum.setFromProjectionMatrix(this.m4, camera.coordinateSystem, camera.reversedDepth); }
     const sp = this.sphere;
     for (let c = 0; c < this.chunks.length; c++) {
@@ -195,6 +198,8 @@ export class PropField {
           if (!vis) continue; if (camera && K.size > 3) { sp.center.set(x, y + K.def.height * .5 * s, z); sp.radius = K.size * s; if (!this.frustum.intersectsSphere(sp)) continue; }   // big things one by one, the rest as a whole group
           const cull = K.cull * sc; if (D > cull) continue;
           const t0 = K.d0 * Q * sc, t1 = K.d1 * Q * sc, edge = cull * (1 - BAND); const fe = D > edge ? (cull - D) / (cull - edge) : 1;
+          const tn = K.near && quality > 0 ? NEAR_TREE * Q * sc : 0;
+          if (D < tn) { const f = D > tn * (1 - BAND) ? (tn - D) / (tn * BAND) : 1; push(K.near!, src, o, f, -1); if (f < 1) push(L0, src, o, -f, -1); continue; }
           if (D < t0 || !L1) push(L0, src, o, !L1 ? fe : D > t0 * (1 - BAND) ? (t0 - D) / (t0 * BAND) : 1, -1);
           if (L1 && D >= t0 * (1 - BAND) && D < t1) push(L1, src, o, D < t0 ? -(t0 - D) / (t0 * BAND) : far && D > t1 * (1 - BAND) ? (t1 - D) / (t1 * BAND) : fe, -1);
           if (far && D >= t1 * (1 - BAND)) push(far, src, o, D < t1 ? -(t1 - D) / (t1 * BAND) : fe, K.impRow);
@@ -202,11 +207,11 @@ export class PropField {
       }
     }
     const st = this.stats; st.instances = st.triangles = st.drawCalls = st.shadowInstances = 0;
-    for (let k = 0; k < kinds.length; k++) { const q = kinds[k]!; for (let l = 0; l < q.lods.length; l++) this.done(q.lods[l]!); if (q.shadow) { q.shadow.flush(); st.shadowInstances += q.shadow.n; } }
+    for (let k = 0; k < kinds.length; k++) { const q = kinds[k]!; for (let l = 0; l < q.lods.length; l++) this.done(q.lods[l]!); if (q.near) this.done(q.near); if (q.shadow) { q.shadow.flush(); st.shadowInstances += q.shadow.n; } }
     if (this.imp) this.done(this.imp);
   }
   private done(b: Batch): void { b.flush(); if (!b.n) return; const st = this.stats; st.instances += b.n; for (let i = 0; i < b.geos.length; i++) { st.drawCalls++; st.triangles += b.n * b.geos[i]!.index!.count / 3; } }
-  dispose(): void { for (const k of this.kinds) { for (const l of k.lods) l.dispose(); k.shadow?.dispose(); } this.imp?.dispose(); this.object.clear(); this.object.removeFromParent(); }
+  dispose(): void { for (const k of this.kinds) { for (const l of k.lods) l.dispose(); k.near?.dispose(); k.shadow?.dispose(); } this.imp?.dispose(); this.object.clear(); this.object.removeFromParent(); }
 }
 function push(b: Batch, src: Float32Array, o: number, fade: number, row: number): void {
   const d = b.data, p = b.n * F; if (p >= d.length) return;

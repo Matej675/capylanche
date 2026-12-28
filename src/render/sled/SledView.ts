@@ -86,7 +86,7 @@ function readSled(id: SledId, scene: THREE.Object3D, water: HotWaterMaterial, em
   });
   for (const p of Object.values(m.parts)) { p[1] ??= p[0]; p[0] ??= p[1]; }
   if (id === 'classic' && m.parts.steer) {
-    m.parts.steer.forEach(p => { tighten(p, m.points.handL); addRopeMorph(p, m.points.handL); });
+    m.parts.steer.forEach(p => { tighten(p, m.points.handL); addRopeMorph(p, m.points.handL, m.points.seat?.y ?? 0.45); });
     for (const n of ['handL', 'handR']) { m.points[n].z -= REIN; m.points[n].y += REIN * 0.3; }
   }
   if (id === 'ring') m.parts.body.forEach(p => addRingMorphs(p.geo));
@@ -105,14 +105,15 @@ function tighten(p: PartDef, hand: THREE.Vector3): void {
   for (let i = 0; i < a.count; i++) { const w = THREE.MathUtils.smoothstep(z0 - (a.getZ(i) + z0), 0, z0 - hand.z); a.setZ(i, a.getZ(i) - w * REIN); a.setY(i, a.getY(i) + w * REIN * 0.3); }
 }
 
-/** One morph: the rope is pulled back by one paw and let out by the other. */
-function addRopeMorph(p: PartDef, hand: THREE.Vector3): void {
-  const a = p.geo.getAttribute('position'), out = new Float32Array(a.count * 3), z0 = p.pos.z;
+/** Morph 0: the rope is pulled back by one paw and let out by the other. Morphs 1 and 2: the left or right paw lets go, that end drops onto the seat in a loose bow. */
+function addRopeMorph(p: PartDef, hand: THREE.Vector3, seat: number): void {
+  const a = p.geo.getAttribute('position'), out = new Float32Array(a.count * 3), z0 = p.pos.z, falls = [new Float32Array(a.count * 3), new Float32Array(a.count * 3)];
   for (let i = 0; i < a.count; i++) {
     const x = a.getX(i), z = a.getZ(i) + z0, w = THREE.MathUtils.smoothstep(z0 - z, 0, z0 - hand.z), s = THREE.MathUtils.clamp(x / hand.x, -1, 1);
     out[i * 3 + 1] = Math.abs(s) * w * -0.01; out[i * 3 + 2] = s * w * -0.075;
+    falls.forEach((f, j) => { const k = THREE.MathUtils.smoothstep(j ? -s : s, -0.7, 0.8), low = seat + 0.045 - (a.getY(i) + p.pos.y); f[i * 3] = Math.sin(w * 7 + j) * 0.05 * w * k; f[i * 3 + 1] = Math.min(0, low) * k * THREE.MathUtils.smoothstep(w, 0.05, 0.75); f[i * 3 + 2] = 0.15 * w * k; });
   }
-  p.geo.morphAttributes.position = [new THREE.BufferAttribute(out, 3)]; p.geo.morphTargetsRelative = true;
+  p.geo.morphAttributes.position = [out, ...falls].map(f => new THREE.BufferAttribute(f, 3)); p.geo.morphTargetsRelative = true;
 }
 
 /** Morph 0: pressed flat, bulging outwards. Morph 1: oval wobble. */
@@ -259,7 +260,7 @@ export class SledView {
     this.seat.position.set(this.seat0.x, this.seat0.y - drop, this.seat0.z);
     if (this.steerMesh) {
       if (this.id === 'classic') {
-        this.steerMesh.morphTargetInfluences![0] = -this.steerS; const d = this.steerS * 0.075;
+        const f = this.steerMesh.morphTargetInfluences!; f[0] = -this.steerS; const kf = Math.min(1, h * 14); f[1] += ((pose.freeL ?? 0) - f[1]) * kf; f[2] += ((pose.freeR ?? 0) - f[2]) * kf; const d = this.steerS * 0.075;
         this.handL.z = this.hl0.z + d; this.handR.z = this.hr0.z - d; this.steerMesh.position.y = this.model.parts.steer[this.lod].pos.y + Math.sin(pose.time * 17) * 0.004 * pose.speed;
       } else { this.steerMesh.rotation.y = -this.steerS * F.steer; const d = this.steerS * 0.05; this.handL.z = this.hl0.z + d; this.handR.z = this.hr0.z - d; }
     }

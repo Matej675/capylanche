@@ -184,18 +184,23 @@ vec4 pA = texture2D(uFoliageD, vPUv); vec4 pM = texture2D(uFoliageN, vPUv);
   vec2 dx = dFdx(vPUv * vec2(2048., 1024.)), dy = dFdy(vPUv * vec2(2048., 1024.)); float lod = max(0., .5 * log2(max(dot(dx, dx), dot(dy, dy))));
   pA.a *= 1. + lod * .22;
 }
-bool pCore = mod(vPD.w, 2.) > .5;
-float pCov = propCut(pCore ? 1. : pA.a, vPI.w);
+bool pCore = mod(vPD.w, 2.) > .5, pPad = vPD.w > 3.5; bool pBare = vPD.w > 1.5;   // close up the snow is made of real pillows, the needles only carry a dusting
+float pCov = propCut(pCore || pPad ? 1. : pA.a, vPI.w);
 vec3 pTint = vPC.rgb * vPC.rgb * 2.; float pFace = gl_FrontFacing ? 1. : 0.;
-pSnow = pCore ? 0. : pFace * smoothstep(.40, .56, pM.b + (uSnow - .5) * .45);
+if (pBare && !pPad && !pCore) { // no needles were painted where the texture has its snow: take them from the hanging twigs
+  float k = smoothstep(.36, .5, pM.b); if (k > 0.) { vec2 t = fract(vPUv * vec2(4., 2.)), q = abs(fract(vec2(t.x * 1.3 + t.y * .5, t.y * 1.1 - abs(t.x - .5) * .9) * 1.0 + .13) * 2. - 1.); vec2 a = vec2(3., 0.) + vec2(.14 + .72 * q.x, .22 + .52 * q.y);
+    vec2 gx = dFdx(vPUv) * 1.7, gy = dFdy(vPUv) * 1.7; vec4 d = textureGrad(uFoliageD, a / vec2(4., 2.), gx, gy), n = textureGrad(uFoliageN, a / vec2(4., 2.), gx, gy); pA.rgb = mix(pA.rgb, d.rgb * mix(.45, 1.25, d.a), k); pM.xy = mix(pM.xy, n.xy, k); } }
+pSnow = pPad ? 1. : pCore ? 0. : pFace * smoothstep(.40, .56, pM.b + (uSnow - .5) * .45) * (pBare ? .10 : 1.);
+vec4 sT = vec4(.8); vec3 sM = vec3(.5); if (pPad) { vec3 sw = abs(normalize(vPN)); vec2 su = sw.y > .55 ? vPW.xz : sw.x > sw.z ? vPW.zy : vPW.xy; sT = texture(uSolidD, vec3(su * .6, 0.)); sM = texture(uSolidN, vec3(su * .6, 0.)).xyz; }
 float pVar = fract(sin(dot(vPI.rgb, vec3(1.)) + vPW.y * 0.) * 43758.5);
 vec3 pNeedle = pA.rgb * vec3(1.55, 1.75, 1.75) * vPI.rgb * pTint * (pFace > .5 ? 1. : .8);
-diffuseColor.rgb = mix(pNeedle, uSnowTint * mix(vec3(1.), pTint, .55), pSnow); diffuseColor.a = pCov;
+diffuseColor.rgb = mix(pNeedle, uSnowTint * (sT.rgb / .80) * mix(vec3(1.), pTint, pPad ? .9 : .55), pSnow); diffuseColor.a = pCov;
 `;
 const FOLIAGE_NORMAL = /* glsl */`
 {
-  normal = normalize(vNormal); vec3 mN = vec3(pM.xy * 2. - 1., 0.); mN.z = sqrt(max(.05, 1. - dot(mN.xy, mN.xy))); mN.xy *= vec2(1., -1.) * mix(.8, 1.05, pSnow);
-  normal = normalize(propTBN(-vViewPosition, normal, vPUv) * mN);
+  normal = normalize(vNormal); if (pPad) { vec2 q = (sM.xy * 2. - 1.) * .55; normal = normalize(normal + (viewMatrix * vec4(q.x, 0., q.y, 0.)).xyz); } else {
+  vec3 mN = vec3(pM.xy * 2. - 1., 0.); mN.z = sqrt(max(.05, 1. - dot(mN.xy, mN.xy))); mN.xy *= vec2(1., -1.) * mix(.8, 1.05, pSnow);
+  normal = normalize(propTBN(-vViewPosition, normal, vPUv) * mN); }
 }`;
 const IMPOSTOR_MAP = /* glsl */`
 vec2 iDx = dFdx(vPUv), iDy = dFdy(vPUv); vec2 iUv = ign(gl_FragCoord.yx + 17.) < vPMix ? vPUv1 : vPUv;
@@ -300,7 +305,7 @@ const FRAG: Partial<Record<MatKey, { pars: string; map: string; normal: string; 
     pars: `uniform sampler2DArray uSolidD, uSolidN; varying vec3 vPObj; varying vec3 vPObjN; flat varying vec2 vPYw;\n#define ROCK_FREQ .23\nvec3 propFragRot(vec3 v){ return vec3(vPYw.y * v.x + vPYw.x * v.z, v.y, vPYw.y * v.z - vPYw.x * v.x); }`,
     map: ROCK_MAP, normal: ROCK_NORMAL, rough: 'float roughnessFactor = mix(clamp(pM.z, .55, 1.), .82, pSnow);',
   },
-  foliage: { pars: 'uniform sampler2D uFoliageD, uFoliageN;', map: FOLIAGE_MAP, normal: FOLIAGE_NORMAL, rough: 'float roughnessFactor = mix(.78, .84, pSnow);' },
+  foliage: { pars: 'uniform sampler2D uFoliageD, uFoliageN; uniform sampler2DArray uSolidD, uSolidN;', map: FOLIAGE_MAP, normal: FOLIAGE_NORMAL, rough: 'float roughnessFactor = mix(.78, .84, pSnow);' },
   water: { pars: 'uniform sampler2DArray uSolidD, uSolidN;', map: WATER_MAP, normal: WATER_NORMAL, rough: 'float roughnessFactor = .06;', emissive: 'totalEmissiveRadiance += wC * mix(.04, .35, uNight);' },
   impostor: { pars: 'uniform sampler2D uImpD, uImpN; uniform vec2 uImpSize; varying vec2 vPUv1; flat varying vec3 vPYaw; varying float vPMix;', map: IMPOSTOR_MAP, normal: IMPOSTOR_NORMAL, rough: 'float roughnessFactor = .85;' },
   ice: {

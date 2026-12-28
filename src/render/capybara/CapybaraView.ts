@@ -26,6 +26,8 @@ export class CapybaraView {
   readonly root = new THREE.Object3D();
   /** On the right shoulder, +Z = barrel direction, origin where the tube rests. */
   readonly shoulderMount = new THREE.Object3D();
+  /** 0..1 per paw (left, right): how far it is away from its rein. */
+  readonly free: [number, number] = [0, 0];
   /** In the right paw: +Y = up along a held cup or handle, +Z = away from the wrist. */
   readonly rightPaw = new THREE.Object3D();
   readonly headTop = new THREE.Object3D();
@@ -168,7 +170,7 @@ export class CapybaraView {
     // the inside knee opens and the outside foot braces
     for (const s of [1, -1]) { const o = s > 0 ? C.FL : C.FR, inside = -s * dr; c[o] += s * .05 * Math.max(0, inside); c[o + 1] += .03 * Math.max(0, inside); c[o + 2] += .03 * Math.max(0, -inside) - .05 * Math.max(0, inside); c[o + 3] += s * .6 * Math.max(0, inside); }
     // in a drift the inside paw is stretched out flat over the snow, for balance
-    if (ad > .04) { const s = dr > 0 ? -1 : 1, o = s > 0 ? C.HL : C.HR; L1.set(c); hand(L1, s, .78, .40 + .030 * Math.sin(t * 7.3) + .012 * Math.sin(t * 19), .10 + .03 * Math.sin(t * 5.1), .25, -.55, -.80, .93, -.10, .34, .12, .99, .02, -.25); lerpInto(c, L1, ss(.18, .70, ad) * (1 - p.air), o, o + HAND); }
+    if (ad > .04) { const s = dr > 0 ? -1 : 1, o = s > 0 ? C.HL : C.HR; L1.set(c); hand(L1, s, .78, .40 + .030 * Math.sin(t * 7.3) + .012 * Math.sin(t * 19), .10 + .03 * Math.sin(t * 5.1), .25, -.55, -.80, .93, -.10, .34, .12, .99, .02, -.25); lerpInto(c, L1, ss(.18, .70, ad) * (1 - p.air) * (1 - p.aim), o, o + HAND); }
     // a trick is pure bliss, a deep drift a matter of concentration: small changes, the face stays calm
     if (this.trickW > .01) { c[C.SMILE] += 1.0 * this.trickW; c[C.LID] += .42 * this.trickW; } c[C.BROW] += .30 * Math.abs(p.drift);
     // airborne: the seat lifts off, paws keep hold, feet dangle
@@ -185,10 +187,10 @@ export class CapybaraView {
 
   private actions(c: Chan, p: DriverPose): void {
     const t = this.t;
-    // aiming: right paw on the trigger grip under the tube, left paw steadies it, one eye shut
+    // aiming: right paw on the grip under the tube (solve() puts it there), left paw stays on the reins, chest and head turn with the barrel, one eye shut
     if (p.aim > .002) {
-      const w = p.aim; L1.set(c); L1[C.S] = c[C.S] * .5 - .02; L1[C.S + 1] = .10; L1[C.H] = .05; L1[C.H + 1] = -.05; L1[C.H + 2] = .10; hand(L1, -1, .285, .705, .34, .8, -.8, -.2, .10, .10, .95, .95, .20, -.1, .95); hand(L1, 1, -.20, .755, .50, .4, -.9, .1, -.85, .15, .45, .20, -.96, .1, .55);
-      lerpInto(c, L1, w, C.S, C.HL); lerpInto(c, L1, w, C.HR, C.HR + HAND); lerpInto(c, L1, w * .0, C.HL, C.HL + HAND); c[C.BROW] += .35 * w;
+      const w = p.aim; L1.set(c); L1[C.S] = c[C.S] * .5 - .02; const y = clamp(p.aimYaw, -.8, .8); L1[C.S + 1] = .06 + y * .85; L1[C.H] = .05; L1[C.H + 1] = y * .75 - .05; L1[C.H + 2] = .10; hand(L1, -1, .345, .62, .32, .9, -.7, -.3, .10, .75, .60, .95, .10, -.2, .95);
+      lerpInto(c, L1, w, C.S, C.HL); lerpInto(c, L1, w, C.HR, C.HR + HAND); c[C.BROW] += .35 * w;
     }
     if (p.throwT >= 0) {
       const k = p.throwT, on = ss(0, .10, k) * (1 - ss(.82, 1, k)), wind = 1 - ss(.30, .46, k), th = ss(.32, .50, k); L1.set(c);
@@ -281,6 +283,11 @@ export class CapybaraView {
     e.set(c[9] - lp - pitch * .8 + .010 * br, c[10] + ly * .72, c[11] + roll * .9 + ly * .03); q1.setFromEuler(e); q2.copy(chestQ).multiply(B.neck.quaternion);
     q2.invert().multiply(q1); if (look < 1) { e.set(c[9], ly * .5, c[11]); q0.setFromEuler(e); q2.slerp(q0, 1 - look); }
     const hw = Math.min(1, Math.abs(q2.w)), ha = 2 * Math.acos(hw); if (ha > 1.35) q2.slerp(Q_ID, 1 - 1.35 / ha); B.head.quaternion.copy(q2);
+    // the launcher lies on the right shoulder; the paw goes to its grip wherever the barrel points
+    const sm = this.shoulderMount; v1.set(-.352, .172, .0); v1.applyQuaternion(chestQ).add(chestP); sm.position.copy(v1); e.set(clamp(-p.lookPitch * .5, -.3, .3), 0, 0); sm.quaternion.setFromEuler(e); sm.quaternion.slerp(chestQ, 1 - Math.max(.75, p.aim));
+    if (p.aim > .002) { const w = p.aim * (1 - ss(.95, 1.4, Math.abs(p.aimYaw))); v2.set(Math.sin(p.aimYaw) * p.aimZ, p.aimY - .035, Math.cos(p.aimYaw) * p.aimZ).applyQuaternion(sm.quaternion).add(sm.position); c[C.HR] += (v2.x - c[C.HR]) * w; c[C.HR + 1] += (v2.y - c[C.HR + 1]) * w; c[C.HR + 2] += (v2.z - c[C.HR + 2]) * w; }
+    // a rein falls when its paw is elsewhere
+    this.free[0] = this.hasL ? ss(.07, .20, Math.hypot(c[C.HL] - this.gL.x, c[C.HL + 1] - this.gL.y, c[C.HL + 2] - this.gL.z)) : 0; this.free[1] = this.hasR ? ss(.07, .20, Math.hypot(c[C.HR] - this.gR.x, c[C.HR + 1] - this.gR.y, c[C.HR + 2] - this.gR.z)) : 0;
     // shoulders rise with raised paws, then the arms reach
     this.shoulder(B.clavL, 1, c[C.HL + 1], chestP); this.shoulder(B.clavR, -1, c[C.HR + 1], chestP);
     v1.copy(B.clavL.position).applyQuaternion(chestQ).add(chestP); q1.copy(chestQ).multiply(B.clavL.quaternion); this.armL.solve(v1, q1, c, C.HL, 1.25);
@@ -299,7 +306,6 @@ export class CapybaraView {
     B.earL.rotation.set(-.55 * Math.max(0, -ear) * ek + (.15 * Math.max(0, ear)) * ek + ((this.flickSide > 0 ? .5 * fk : 0) + el * .6) * ek, 0, -this.idn.earOut * ek - .28 * Math.max(0, -ear) * ek + (flap + el) * ek - this.wear.earTilt, 'XYZ'); B.earL.scale.setScalar(k);
     B.earR.rotation.set(-.55 * Math.max(0, -ear) * ek + (.15 * Math.max(0, ear)) * ek + ((this.flickSide < 0 ? .5 * fk : 0) + er * .6) * ek, 0, this.idn.earOut * ek + .28 * Math.max(0, -ear) * ek - (flap + er) * ek + this.wear.earTilt, 'XYZ'); B.earR.scale.setScalar(k);
     // ---- attachment points
-    const sm = this.shoulderMount; v1.set(-.315, .155, -.02); v1.applyQuaternion(chestQ).add(chestP); sm.position.copy(v1); e.set(clamp(-p.lookPitch * .5, -.3, .3), clamp(p.lookYaw * .35, -.35, .35), 0); sm.quaternion.setFromEuler(e); q1.copy(chestQ); sm.quaternion.slerp(q1, 1 - Math.max(.75, p.aim));
     this.rightPaw.position.set(.004, -.080, .050);
   }
 
