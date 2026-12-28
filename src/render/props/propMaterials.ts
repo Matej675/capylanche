@@ -8,7 +8,7 @@ import * as THREE from 'three';
  *   color  rgb = sqrt(tint / 2), a = how much falling snow can settle here
  *   aData  x = texture layer, y = emission, z = wind weight, w = flags (1 dark core, 2 metal, 4 cloth wave, 8 hanging swing, 16 no snow)
  * Instance layout (interleaved, 8 floats):
- *   iA = x, y, z, scale     iB = yaw, tilt, packed tint, lod fade
+ *   iA = x, y, z, scale     iB = yaw, tilt, packed tint, lod fade (2 + strength = see-through, right in front of the camera)
  */
 export type MatKey = 'solid' | 'rock' | 'foliage' | 'ice' | 'impostor' | 'water' | 'fur';
 export const LAYERS = ['snow', 'rock', 'cliff', 'bark', 'plank', 'siding', 'timber', 'logend', 'stone', 'plaster', 'shingle', 'rust', 'metal', 'cloth', 'rope', 'hay', 'ice', 'glow', 'cedar', 'paint'] as const;
@@ -101,8 +101,8 @@ uniform float uSnow, uNight, uCover; uniform vec3 uSnowTint; uniform float uTime
 float pSnow = 0.; float pAo = 1.;
 float ign(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(.06711056, .00583715)))); }
 /** Cross-fade without holes: the arriving LOD (f < 0) fades in while the leaving one (f >= 0) is still whole, then that one fades out. */
-float propPart(float f){ return f >= 1. ? 1. : clamp(2. * (f >= 0. ? f : 1. + f), 0., 1.); }
-void propFade(float f){ if (f < 1. && ign(gl_FragCoord.xy) >= propPart(f)) discard; }
+float propPart(float f){ if (f > 1.5) { float v = (f - 2.) * 4.; return (floor(v) + step(ign(gl_FragCoord.xy), fract(v))) * .25; } return f >= 1. ? 1. : clamp(2. * (f >= 0. ? f : 1. + f), 0., 1.); }
+void propFade(float f){ if (f > 1.5) { if (uCover < .5 ? ign(gl_FragCoord.xy) >= f - 2. : propPart(f) < .1) discard; } else if (f < 1. && ign(gl_FragCoord.xy) >= propPart(f)) discard; }
 /** Sharp cut-out edge as pixel coverage. */
 float propCut(float a, float f){ if (uCover < .5) { propFade(f); if (a < .5) discard; return 1.; } a = clamp((a - .5) / max(fwidth(a), .0001) + .5, 0., 1.) * propPart(f); if (a < .03) discard; return a; }
 mat3 propTBN(vec3 eye, vec3 N, vec2 uv){
@@ -120,7 +120,7 @@ const SNOW_LIGHT = /* glsl */`
 
 /** Fragment pieces per material family. */
 const SOLID_MAP = /* glsl */`
-propFade(vPI.w);
+propFade(vPI.w); diffuseColor.a = vPI.w > 1.5 && uCover > .5 ? propPart(vPI.w) : 1.;
 vec3 pTint = vPC.rgb * vPC.rgb * 2.;
 vec3 pUv = vec3(vPUv, vPD.x);
 vec4 pA = texture(uSolidD, pUv), pM = texture(uSolidN, pUv);
@@ -320,7 +320,7 @@ export function propMaterial(o: PatchOpts): THREE.MeshStandardMaterial {
   const f = FRAG[o.key] ?? FRAG.solid!;
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0, side: o.key === 'foliage' || o.key === 'impostor' ? THREE.DoubleSide : THREE.FrontSide });
   m.name = `prop_${id}`; m.envMapIntensity = 1;
-  if ((o.key === 'foliage' || o.key === 'impostor') && !o.bake) {
+  if ((o.key === 'foliage' || o.key === 'impostor' || (o.key === 'solid' && o.inst)) && !o.bake) {
     // needles: smooth edges through the samples. The alpha channel also marks mirrors (see Pipeline), so it always ends up at 1 here
     m.alphaToCoverage = true; m.blending = THREE.CustomBlending; m.blendSrc = THREE.OneFactor; m.blendDst = THREE.ZeroFactor; m.blendSrcAlpha = THREE.OneFactor; m.blendDstAlpha = THREE.OneMinusSrcAlphaFactor;
   }

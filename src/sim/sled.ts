@@ -644,7 +644,7 @@ export class Sled {
     else {
       if (1 - before / RESCUE.time < 0.3) { this.px = this.x = this.rescueX; this.pz = this.z = this.rescueZ; this.py = this.y = this.rescueY + 7; this.pyaw = this.yaw = sYaw; this.emit({ type: 'rescueHook', id: this.index }); }
       const v = smooth((u - 0.3) / 0.7);
-      this.x = this.rescueX; this.z = this.rescueZ; this.y = this.rescueY + 7 * (1 - v) + 0.1; this.yaw = sYaw; this.vx = this.vz = 0;
+      const y0 = this.y; this.x = this.rescueX; this.z = this.rescueZ; this.y = this.rescueY + 7 * (1 - v) + 0.1; this.vy = (this.y - y0) / dt; this.yaw = sYaw; this.vx = this.vz = 0;
     }
     if (this.rescueT <= 0) {
       this.rescueT = 0; this.y = this.rescueY + 0.1; this.grounded = false; this.hop = true; this.vy = 0; this.airTime = 0; this.protectT = 1.6;

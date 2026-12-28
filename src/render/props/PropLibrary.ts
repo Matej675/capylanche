@@ -125,11 +125,13 @@ class Batch {
   }
   dispose(): void { /* Shared vertex buffers stay alive, only the instance buffer goes. */ for (const g of this.geos) { for (const k of Object.keys(g.attributes)) if (k !== 'iA' && k !== 'iB') g.deleteAttribute(k); g.index = null; g.dispose(); } }
 }
-interface Kind { def: PropDef; lods: Batch[]; shadow: Batch | null; imp: Batch | null; near: Batch | null; impRow: number; d0: number; d1: number; cull: number; size: number }
+interface Kind { def: PropDef; lods: Batch[]; shadow: Batch | null; imp: Batch | null; near: Batch | null; impRow: number; d0: number; d1: number; cull: number; size: number; tree: boolean }
 interface Chunk { x: number; y: number; z: number; r: number; groups: Int32Array /* kind, start, end */; maxCull: number }
 
 const LOD_Q = [0.62, 0.82, 1.0] as const;
 const SHADOW_Q = [26, 42, 60] as const;
+const VEIL = [0.3, 0.5, 0.25] as const; // what is left of a tree right in front of the camera: steps the samples can show
+const smooth = (t: number): number => { const u = Math.min(1, Math.max(0, t)); return u * u * (3 - 2 * u); };
 const NEAR_TREE = 21; // metres: closer than this, snow lies on the boughs as solid pillows
 const BAND = 0.14; // width of the dithered cross-fade, as a fraction of the switch distance
 
@@ -158,7 +160,7 @@ export class PropField {
       const cull = tree ? 1100 : (d.name === 'fence' ? 135 : d.name === 'chalet' ? 360 : d.extra.cull as number | undefined) ?? Math.min(1100, 55 + size * 75); const d0 = tree ? 26 + d.height * 1.7 : (size > 6 ? 9 + size * 2.5 : 14 + size * 5.5);
       const lods = d.lods.map((p, l) => new Batch(l === 0 ? near : n, p, this.object, false, l === 0 || !tree, `${d.name}.${l}`));
       const sp = d.lods[Math.min(1, d.lods.length - 1)]!.filter((p) => p.key !== 'water');
-      this.kinds.push({ def: d, lods, shadow: this.hasShadow && d.extra.noShadow !== true ? new Batch(Math.min(n, 900), sp, this.object, true, false, `${d.name}.shadow`, opts.shadowFar === true) : null, imp: null, near: d.near ? new Batch(Math.min(n, 160), d.near, this.object, false, true, `${d.name}.near`) : null, impRow: imp, d0, d1: tree ? 58 + d.height * 4.2 : Infinity, cull, size });
+      this.kinds.push({ def: d, lods, shadow: this.hasShadow && d.extra.noShadow !== true ? new Batch(Math.min(n, 900), sp, this.object, true, false, `${d.name}.shadow`, opts.shadowFar === true) : null, imp: null, near: d.near ? new Batch(Math.min(n, 160), d.near, this.object, false, true, `${d.name}.near`) : null, impRow: imp, d0, d1: tree ? 58 + d.height * 4.2 : Infinity, cull, size, tree });
       if (!tree && lods[2]) { const K = this.kinds[this.kinds.length - 1]!; K.imp = lods[2]; K.d1 = 62 + size * 4; }
     });
     if (trees && quad) { this.imp = new Batch(trees, [{ key: 'impostor', geo: quad }], this.object, false, false, 'impostors'); for (const k of this.kinds) if (k.impRow >= 0) k.imp = this.imp; }
@@ -198,6 +200,8 @@ export class PropField {
           if (!vis) continue; if (camera && K.size > 3) { sp.center.set(x, y + K.def.height * .5 * s, z); sp.radius = K.size * s; if (!this.frustum.intersectsSphere(sp)) continue; }   // big things one by one, the rest as a whole group
           const cull = K.cull * sc; if (D > cull) continue;
           const t0 = K.d0 * Q * sc, t1 = K.d1 * Q * sc, edge = cull * (1 - BAND); const fe = D > edge ? (cull - D) / (cull - edge) : 1;
+          // a tree right in front of the camera turns see-through as a whole, so that it never hides the road
+          if (K.tree && D < 16) { const R = K.def.radius * s, h = Math.sqrt(ex * ex + ez * ez), v = smooth((h - R - 1.2) / 3), w = VEIL[quality]; if (v < 0.99) { const c = v > 0 ? w + (0.999 - w) * v : w * smooth((h - R * 0.7) / (R * 0.3 + 1)); if (c > 0.03) push(K.near && quality > 0 ? K.near : L0, src, o, 2 + c, -1); continue; } }
           const tn = K.near && quality > 0 ? NEAR_TREE * Q * sc : 0;
           if (D < tn) { const f = D > tn * (1 - BAND) ? (tn - D) / (tn * BAND) : 1; push(K.near!, src, o, f, -1); if (f < 1) push(L0, src, o, -f, -1); continue; }
           if (D < t0 || !L1) push(L0, src, o, !L1 ? fe : D > t0 * (1 - BAND) ? (t0 - D) / (t0 * BAND) : 1, -1);

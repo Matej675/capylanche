@@ -1,7 +1,7 @@
 // One racer on screen: sled, capybara, whatever they are holding, and the pose that sells it.
 import { BodyFade } from '../render/nearFade';
 import * as THREE from 'three';
-import { SPEED } from '../tuning';
+import { RESCUE, SPEED } from '../tuning';
 import { SLEDS, type ItemId, type Outfit } from '../shared/roster';
 import { clamp, clamp01, smoothstep, wrapPi } from '../sim/math';
 import type { Sled } from '../sim/sled';
@@ -76,6 +76,8 @@ export class RacerView {
     // ---- attitude: along the slope on the ground, along the flight path in the air
     _n.set(s.nx, s.ny, s.nz);
     if (!s.grounded) { const hv = Math.max(8, Math.hypot(s.vx, s.vz)), a = clamp(s.vy / hv, -0.7, 0.55) * 0.8; _n.set(-Math.sin(vyaw) * a, 1, -Math.cos(vyaw) * a).normalize(); }
+    // on the hook of the rescue it hangs level, whatever it was doing before
+    if (s.rescueT > 0 && s.rescueT < RESCUE.time * 0.7) { this.flip = 0; this.up.set(0, 1, 0); }
     this.up.lerp(_n, k(s.grounded ? 16 : 5)).normalize();
     this.drift += (s.driftDir * (0.62 + 0.38 * clamp01(s.driftCharge / 2)) - this.drift) * k(11);
     this.airK += ((s.grounded ? 0 : 1) - this.airK) * k(s.grounded ? 14 : 8);
