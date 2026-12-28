@@ -124,7 +124,7 @@ void main() {
   vW = max(vec3(dot(l, vec3(0.7071, 0.4082, 0.5774)), dot(l, vec3(-0.7071, 0.4082, 0.5774)), dot(l, vec3(0.0, -0.8165, 0.5774))), 0.0); vW *= vW;
   vec3 uv3 = mat3(viewMatrix) * vec3(0.0, 1.0, 0.0), k = normalize(vec3(dot(uv3.xy, r), dot(uv3.xy, u), uv3.z + 0.35)); vU = max(vec3(dot(k, vec3(0.7071, 0.4082, 0.5774)), dot(k, vec3(-0.7071, 0.4082, 0.5774)), dot(k, vec3(0.0, -0.8165, 0.5774))), 0.0); vU *= vU;   // the sky lights them from above, also against the sun
   float tow = max(dot(normalize(mv.xyz), sv), 0.0); tow *= tow;
-  vUv = position.xy * 0.5 + 0.5; float up_ = smoothstep(0.35, 1.0, s) * (0.6 + 0.4 * c); vC = vec4(c1.w * mix(1.0, mix(0.66, 1.22, smoothstep(0.05, 0.98, s * (1.0 - 0.45 * foot))), (1.0 - uRear) * (1.0 - arm)) * mix(0.66, 1.03, max(foot * 0.8, smoothstep(0.0, 0.85, s))), (0.10 + 0.80 * tow * tow) * up_, 0.0, 1.0 - grow * uGrow); vG = vec4(dot(wp.xz - p.xz, dir), wp.y - p.y, lie); vF = vec2(mix(c1.z, c1.z + 7.0, t), near * smoothstep(0.0, 0.75, end));   // the ends of the arms are thin air
+  vUv = position.xy * 0.5 + 0.5; float up_ = smoothstep(0.35, 1.0, s) * (0.6 + 0.4 * c); vC = vec4(c1.w * mix(1.0, mix(0.86, 1.14, smoothstep(0.05, 0.98, s * (1.0 - 0.45 * foot))), (1.0 - uRear) * (1.0 - arm)) * mix(mix(0.66, 0.84, uRear), 1.0, max(foot * 0.8, smoothstep(0.0, 0.85, s))), (0.10 + 0.80 * tow * tow) * up_, 0.0, 1.0 - grow * uGrow); vG = vec4(dot(wp.xz - p.xz, dir), wp.y - p.y, lie); vF = vec2(mix(c1.z, c1.z + 7.0, t), near * smoothstep(0.0, 0.75, end));   // the ends of the arms are thin air
   vec4 mvPosition = mv; window(mv, size); gl_Position = projectionMatrix * mv;
   // a cloud is a ball, not a card: its depth is that of the side facing the camera, so the solid core behind it does not cut it into shapes
   { vec4 q = projectionMatrix * vec4(0.0, 0.0, min(mv.z + size * 1.05, -0.5), 1.0); gl_Position.z = q.z / q.w * gl_Position.w; }
@@ -142,8 +142,8 @@ void main() {
   float f0 = floor(vF.x), k = vF.x - f0, f1 = min(f0 + 1.0, 15.0);
   vec4 t = mix(cell(vUv - motion(vUv, f0) * k, f0), cell(vUv + motion(vUv, f1) * (1.0 - k), f1), k);
   float al = clamp((t.a - vC.w * 0.95) / max(1.0 - vC.w * 0.95, 0.05), 0.0, 1.0) * smoothstep(-0.2, 2.2, vG.y - vG.x * (vG.x < 0.0 ? vG.z : vG.w));
-  vec2 eb = min(vUv, 1.0 - vUv); al *= smoothstep(0.0, 0.09, min(eb.x, eb.y));   // nothing may reach the border of its picture
-  al = smoothstep(0.0, 1.0, al * 1.15); al = (1.0 - pow(1.0 - min(al, 0.996), vF.y * vF.y)) * smoothstep(0.0, 0.25, vF.y) * ${SEEN}; if (al < 0.012) discard;   // close to the camera a cloud loses its edges first, not all of it at once
+  vec2 eb = min(vUv, 1.0 - vUv); al *= smoothstep(0.0, 0.09, min(eb.x, eb.y)) * smoothstep(0.93, 0.58, length(vUv - 0.5) * 2.0 + clamp(0.5 - dot(t.rgb, vec3(0.45)), -0.35, 0.35) * 0.30);   // nothing may reach the border of its picture, and the corners are rounded off along its own bumps
+  al = smoothstep(0.0, 1.0, al * 1.05); al = (1.0 - pow(1.0 - min(al, 0.996), vF.y * vF.y)) * smoothstep(0.0, 0.25, vF.y) * ${SEEN}; if (al < 0.012) discard;   // close to the camera a cloud loses its edges first, not all of it at once
   // the light of the sun, the glow that comes through the thin crest when it stands behind the cloud, and the sky from above
   float thin = 1.0 - t.a, sky = dot(t.rgb, vU), sun = dot(t.rgb, vW) * 1.05 + vC.y * (0.30 + 0.45 * thin + 0.35 * sky); sun = max(sun, 0.06) + 0.08 + 0.36 * sky * sky;
   // snow, not smoke: the shaded side is a clear cold blue, the lit side slightly warm
