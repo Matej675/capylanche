@@ -84,10 +84,11 @@ export class ChaseCamera {
     c.up.set(0, 1, 0); c.position.set(x, y, z); this.target.set(mx, my + 2.0, mz); c.lookAt(this.target); if (this.trauma > 0) c.rotateZ(Math.sin(this.t * 47) * this.trauma * this.trauma * 0.04); this.fwd.subVectors(this.target, c.position).normalize();
     if (Math.abs(c.fov - 54) > 0.01) { c.fov = 54; c.updateProjectionMatrix(); }
   }
-  /** In front of the sled, looking back up the mountain. A long lens lets the wall of snow loom behind it. */
+  /** In front of the sled, looking back up the mountain: the driver in the lower third, behind it the whole wall of snow, from its foot to its crest, and sky above. */
   private rearView(pos: THREE.Vector3, fx: number, fz: number, ground: (x: number, z: number, y: number) => number): void {
-    const c = this.cam, u = this.rear, dd = 9.6 + u, sd = 1.7 - u * 0.7, rx = -fz, rz = fx, bx = pos.x + fx * dd + rx * sd, bz = pos.z + fz * dd + rz * sd, by = Math.max(pos.y + 1.35 + this.slope * dd, ground(bx, bz, pos.y + 1) + 0.7);
-    c.up.set(0, 1, 0); c.position.set(bx, by, bz); this.target.set(pos.x - fx * 26 + rx * 0.8, pos.y + 4.4 - this.slope * 26, pos.z - fz * 26 + rz * 0.8); c.lookAt(this.target); this.fwd.set(-fx, -this.slope, -fz).normalize();
-    if (Math.abs(c.fov - 34) > 0.01) { c.fov = 34; c.updateProjectionMatrix(); }
+    const c = this.cam, u = this.rear, fov = 42, dd = 8.2 + u, sd = 1.5 - u * 0.5, rx = -fz, rz = fx, bx = pos.x + fx * dd + rx * sd, bz = pos.z + fz * dd + rz * sd;
+    const far = Math.hypot(this.behind.x - bx, this.behind.z - bz), aim = Math.atan2(this.behind.y + 9 - pos.y, Math.max(far, 20)), by = Math.max(pos.y + 0.9 - dd * Math.tan(aim - fov * 0.0174533 * 0.26), ground(bx, bz, pos.y + 1) + 0.6);
+    c.up.set(0, 1, 0); c.position.set(bx, by, bz); this.target.set(this.behind.x + rx * 5, this.behind.y + 9, this.behind.z + rz * 5); c.lookAt(this.target); this.fwd.subVectors(this.target, c.position).normalize();
+    if (Math.abs(c.fov - fov) > 0.01) { c.fov = fov; c.updateProjectionMatrix(); }
   }
 }

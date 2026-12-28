@@ -259,11 +259,15 @@ export class Particles {
   }
 
   private cursor = 0;
+  /** Where the camera stood in the last frame and which way it looked (x z, x z). */
+  private readonly eye = [0, 0, 0, 1];
   /** Big soft clouds travel far: a few at a time look up the real ground below them again, so they never cut into a slope that bends. */
   reground(height: (x: number, z: number, y: number) => number, budget: number): void {
-    const n = this.n; for (let k = Math.min(n, budget); k > 0; k--) {
+    // only those that can be seen, so that every one of them has its turn a few times in its life
+    const n = this.n, E = this.eye; for (let k = Math.min(n, budget * 8), left = budget; k > 0 && left > 0; k--) {
       const i = this.cursor = (this.cursor + 1) % n; if ((this.kind[i].soft ?? 0) < 1.5) continue;
-      const x = this.x[i], z = this.z[i], y = this.y[i] + 4, h = height(x, z, y); if (h < -1e5) continue;
+      const x = this.x[i], z = this.z[i], ex = x - E[0], ez = z - E[1]; if (ex * E[2] + ez * E[3] < -4 || ex * ex + ez * ez > 8100) continue; left--;
+      const y = this.y[i] + 4, h = height(x, z, y); if (h < -1e5) continue;
       // the lie of the ground around it as well: in the half-pipe and on banks it is not the one under the sled
       const w = Math.max(1, this.s1[i] * 0.6), to = (v: Float32Array, dx: number, dz: number, sign: number): void => { const q = height(x + dx, z + dz, y + w), a = (q - h) / w * sign; if (q > -1e5 && Math.abs(a) < 1.9) v[i] += (a - v[i]) * 0.7; };
       to(this.ga, w, 0, 1); to(this.ha, -w, 0, -1); to(this.gb, 0, w, 1); to(this.hb, 0, -w, -1);
@@ -272,7 +276,7 @@ export class Particles {
   }
 
   /** Sorts far to near and writes the instance buffer. */
-  write(cam: THREE.PerspectiveCamera): void { for (let i = 0; i < 8; i++) { if (this.seen[i] > 0) this.seen[i]--; else this.sleds[i].w = 0; }
+  write(cam: THREE.PerspectiveCamera): void { { const m = cam.matrixWorld.elements, E = this.eye; E[0] = m[12]; E[1] = m[14]; E[2] = -m[8]; E[3] = -m[10]; } for (let i = 0; i < 8; i++) { if (this.seen[i] > 0) this.seen[i]--; else this.sleds[i].w = 0; }
     const e = cam.matrixWorldInverse.elements, zx = e[2], zy = e[6], zz = e[10], zw = e[14], head = this.head, next = this.next, n = this.n;
     head.fill(-1);
     const lg = BUCKETS / Math.log2(1 + 900);

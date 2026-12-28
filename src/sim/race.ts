@@ -98,15 +98,19 @@ export class Race {
     }
     if (before < 0) this.go();
     const p = this.player;
+    const raw = p && !this.rivals[p.index] && !p.finished ? p.ctl.steer : NaN;
     for (const s of this.sleds) {
       const r = this.rivals[s.index];
       if (r) { r.think(dt); s.pace = s.isPlayer ? this.playerPace : r.pace(p); }
       else if (s.finished) { (this.autopilot ??= new Rival(this, s, 'normal', 5)).think(dt); s.pace = 0.9; }
-      else if (this.handsOff > 0) { this.handsOff -= dt; (this.autopilot ??= new Rival(this, s, 'normal', 5)).think(dt); s.pace = 1; }
+      else if (this.handsOff > 0) {   // looking back: whoever steers keeps the sled, it only holds the road by itself while the stick rests
+        this.handsOff -= dt; const c = s.ctl, mine = { ...c }; (this.autopilot ??= new Rival(this, s, 'normal', 5)).think(dt); s.pace = 1; const own = c.steer; Object.assign(c, mine); if (Math.abs(mine.steer) < 0.25) c.steer = own;
+      }
       else if (this.assist) this.help(s);
     }
     for (const s of this.sleds) if (s.ctl.item !== 0) { const back = s.ctl.item < 0; s.ctl.item = 0; if (!s.finished) this.items.use(s, back); }
     for (const s of this.sleds) s.step(dt, false);
+    if (raw === raw) p!.ctl.steer = raw;   // the help never piles up on the thumb: the same at every frame rate
     this.contacts(); this.slipstream(dt); this.pickups(dt);
     this.items.step(dt); this.mountain.step(dt);
     if (this.tick % 4 === 0) this.standings();

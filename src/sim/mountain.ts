@@ -140,8 +140,9 @@ export class Mountain {
     const [s0, s1] = def;
     if (!a.active) {
       const player = race.player;
-      if (player ? player.progress > s0 + 70 : race.leader.progress > s0 + 260) {
-        a.active = true; a.front = Math.max(s0 - 30, (player ?? race.leader).progress - AVALANCHE.startBehind); a.speed = AVALANCHE.speed; a.t = 0; race.emit({ type: 'avalancheStart' });
+      // it breaks loose while the player flies over the frozen waterfall: there is time to look back then
+      if (player ? player.progress > s0 + 70 || player.progress > s0 + 4 && !player.grounded && !player.busy : race.leader.progress > s0 + 260) {
+        a.active = true; a.front = Math.max(s0 - 60, (player ?? race.leader).progress - AVALANCHE.startBehind); a.speed = AVALANCHE.speed; a.t = 0; race.emit({ type: 'avalancheStart' });
       }
       return;
     }

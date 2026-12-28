@@ -229,12 +229,12 @@ export const AI_STYLES: Record<string, { aggression: number; drift: number; rout
 };
 
 /** Gentle steering help (on by default at Easy). */
-export const ASSIST = { centre: 0.22, wall: 0.55, lookahead: 0.75 };
+export const ASSIST = { centre: 0.33, wall: 0.8, lookahead: 0.75 };
 
 export const AVALANCHE = {
   speed: 27.5,             // m/s along the track
   speedMax: 33,            // when far behind the pack
-  startBehind: 56,         // metres behind the player when it breaks loose
+  startBehind: 56,         // metres behind the player when it breaks loose, at the top of the frozen waterfall
   catchUp: 0.12,           // extra speed per metre when further than wanted behind the last racer
   wantGap: 36,
   sight: 20,               // races without a player: distance kept to the last racer
@@ -247,7 +247,7 @@ export const AVALANCHE = {
   caughtSlow: 0.45,        // ... at this share of the normal speed. Costs about two seconds
   caughtWhite: 1.45,       // seconds in the thick of it before the wave starts to fall back
   caughtRest: 3.95,        // seconds the wave needs to gather itself again after breaking over the player
-  lookBack: 1.1,           // seconds the camera looks back when it breaks loose (the sled steers itself meanwhile)
+  lookBack: 1.1,           // seconds the camera looks back when it breaks loose (you are in the air then; the sled only steers itself while the stick rests)
   pushSpeed: 24,           // speed of a sled swallowed by the snow (you are carried along, never stopped)
 };
 

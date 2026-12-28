@@ -179,6 +179,10 @@ const LIP = [[1.5, -0.04], [0.95, 0.10], [0.45, 0.21], [0.05, 0.24], [-0.28, 0.1
 
 /** Ice walls of canyons and crevasses, plus the dark bottom of crevasses. */
 export function gapMeshes(r: Route, track: Track, material: THREE.Material, terrain: Terrain): THREE.Mesh[] {
+  // one piece for each place, so that only the one in the picture is drawn
+  return [...r.gaps.map(g => gapMesh(r, track, material, terrain, [g], [])), ...r.ramps.map(q => gapMesh(r, track, material, terrain, [], [q]))].flat();
+}
+function gapMesh(r: Route, track: Track, material: THREE.Material, terrain: Terrain, gaps: Route['gaps'], ramps: Route['ramps']): THREE.Mesh[] {
   const pos: number[] = [], nor: number[] = [], w: number[] = [], rd: number[] = [], idx: number[] = [];
   const P = (s: number, d: number): [number, number, number] => { const cx = r.at(r.x, s), cz = r.at(r.z, s), fx = r.at(r.fx, s), fz = r.at(r.fz, s); return [cx - fz * d, r.at(r.y, s) + track.profile(r, s, d), cz + fx * d]; };
   // the same surface as the road with its banks
@@ -214,20 +218,20 @@ export function gapMeshes(r: Route, track: Track, material: THREE.Material, terr
     for (let j = 0; j < R; j++) for (let i = 0; i < n - 1; i++) { const a = b + j * n + i; idx.push(a, a + 1, a + n, a + 1, a + n + 1, a + n); }
   };
   // wind-packed snow hangs over the edge of the road, broken off unevenly. dir = towards the gap
-  const lip = (s0: number, dir: number, hw: number): void => {
+  const lip = (s0: number, dir: number, hw: number, deep = 1): void => {
     const M = 7, n = Math.round(hw * 2 / 0.3), b = pos.length / 3, fx = r.at(r.fx, s0) * dir, fz = r.at(r.fz, s0) * dir;
     for (let i = 0; i <= n; i++) {
       const d = -hw + 2 * hw * i / n, k = smoothstep(0, 1.2, hw - Math.abs(d)), q = 0.22 + (0.95 * noise2(d * 0.42, s0, 81) + 0.5 * noise2(d * 1.4, s0, 82) * noise2(d * 0.3, s0, 84) + (Math.floor(noise2(d * 0.75, s0, 83) * 3) - 1) * 0.16) * k, back = 0.7 + 1.5 * noise2(d * 0.6, s0, 85), H = 0.07 + 0.17 * noise2(d * 0.8, s0, 86) * k;
-      const rows: [number, number][] = [[-back, -0.04], [-back * 0.55, H * 0.62], [0, H], [q * 0.75, H * 0.75 - 0.03], [q, -0.10], [q * 0.86, -0.34 - 0.3 * q], [q * 0.2, -0.85 - 0.5 * q]];
+      const rows: [number, number][] = [[-back, -0.04], [-back * 0.55, H * 0.62], [0, H], [q * 0.75, H * 0.75 - 0.03], [q, -0.10], [q * 0.86, (-0.34 - 0.3 * q) * deep], [q * 0.2, (-0.85 - 0.5 * q) * deep]];
       for (let j = 0; j < M; j++) { const [o, h] = rows[j], [x, y0, z] = P(s0, d), y = o < 0 ? P(s0 + dir * o, d)[1] : y0; pos.push(x + fx * o, y + h, z + fz * o); nor.push(j > 3 ? fx : fx * 0.1, j > 3 ? 0.1 : 1, j > 3 ? fz : fz * 0.1); w.push(j > 4 ? 0.7 : 0, 0, j > 4 ? 0.2 : 1, 0); rd.push(-0.005, 0, 0); }
     }
     for (let i = 0; i < n; i++) for (let j = 0; j < M - 1; j++) { const v = b + i * M + j; idx.push(v, v + M, v + 1, v + 1, v + M, v + M + 1); }
   };
-  for (const g of r.gaps) {
+  for (const g of gaps) {
     if (g.kind !== 'canyon' && g.kind !== 'crevasse') continue;
     const full = g.d0 === undefined, hw = r.at(r.hw, g.s0), a = Math.max(-hw - (full ? 36 : 1.5), g.d0 ?? -99), b = Math.min(hw + (full ? 36 : 1.5), g.d1 ?? 99), n = full ? 84 : 9, depth = full ? 42 : 9;
     const row = (s: number): [number, number, number][] => Array.from({ length: n + 1 }, (_, i) => P(s, a + (b - a) * i / n)), fx = r.at(r.fx, g.s0), fz = r.at(r.fz, g.s0);
-    if (full) { const rim = (s: number): [number, number, number][] => Array.from({ length: n + 1 }, (_, i) => top(s, a + (b - a) * i / n)); cliff(rim(g.s0), fx, fz, depth, a, b, hw); cliff(rim(g.s1), -fx, -fz, depth, a, b, hw); brim(g.s0, -1, a, b, n, hw); brim(g.s1, 1, a, b, n, hw); lip(g.s1, -1, hw); continue; }
+    if (full) { const rim = (s: number): [number, number, number][] => Array.from({ length: n + 1 }, (_, i) => top(s, a + (b - a) * i / n)); cliff(rim(g.s0), fx, fz, depth, a, b, hw); cliff(rim(g.s1), -fx, -fz, depth, a, b, hw); brim(g.s0, -1, a, b, n, hw); brim(g.s1, 1, a, b, n, hw); lip(g.s1, -1, hw, 2.6); continue; }
     sheet(row(g.s0), fx, fz, depth, -0.6, 9); sheet(row(g.s1), -fx, -fz, depth, -0.6, 9);
     const side = (d: number): [number, number, number][] => Array.from({ length: 5 }, (_, i) => P(g.s0 + (g.s1 - g.s0) * i / 4, d));
     for (const [d, sg] of [[a, 1], [b, -1]] as const) sheet(side(d), -fz * sg, fx * sg, depth, -0.6, 9);
@@ -245,7 +249,7 @@ export function gapMeshes(r: Route, track: Track, material: THREE.Material, terr
     for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) { const v = k + i * (M + 1) + j; idx.push(v, v + M + 1, v + 1, v + 1, v + M + 1, v + M + 2); }
   }
   // the frozen falls: a curtain of thick ribs hangs over the back of a giant ice ramp and ends in a frozen splash
-  for (const q of r.ramps) if (q.kind === 'ice' && q.height > 7) {
+  for (const q of ramps) if (q.kind === 'ice' && q.height > 7) {
     const hw = r.at(r.hw, q.s1), n = 150, R = 26, F = 5, W = hw + 3.6, fx = r.at(r.fx, q.s1), fz = r.at(r.fz, q.s1), k0 = pos.length / 3;
     // the last F rows run out over the ground: heaps of frozen spray and fallen ice with snow on them
     for (let j = 0; j <= R; j++) for (let i = 0; i <= n; i++) {

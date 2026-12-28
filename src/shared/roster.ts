@@ -60,7 +60,7 @@ export interface CapyDef {
 }
 
 export const CAPYS: CapyDef[] = [
-  { id: 'miso', name: 'Miso', blurb: 'Has never once been in a hurry.', scale: 1.0, girth: 1.0, fur: { base: '#8a5a34', belly: '#b98a5c', snout: '#4d3322', dark: '#38261b' }, eyeOpen: 0.45, voice: 1.0, outfit: { hat: 'yuzu', scarf: 'short', color: 'cherry' }, sled: 'classic', style: 'balanced' },
+  { id: 'miso', name: 'Miso', blurb: 'Has never once been in a hurry.', scale: 1.0, girth: 1.0, fur: { base: '#8a5a34', belly: '#b98a5c', snout: '#4d3322', dark: '#38261b' }, eyeOpen: 0.45, voice: 1.0, outfit: { hat: 'bobble', scarf: 'short', color: 'cherry' }, sled: 'classic', style: 'balanced' },
   { id: 'bruno', name: 'Bruno', blurb: 'Large. Knows it.', scale: 1.14, girth: 1.16, fur: { base: '#5a3a26', belly: '#7d5638', snout: '#2f2119', dark: '#241812' }, eyeOpen: 0.35, voice: 0.78, outfit: { hat: 'ushanka', scarf: 'chunky', color: 'pine' }, sled: 'log', style: 'bully' },
   { id: 'pipa', name: 'Pipa', blurb: 'Smallest sled dog that is not a dog.', scale: 0.86, girth: 0.96, fur: { base: '#b98548', belly: '#dcb57e', snout: '#6d4a2c', dark: '#50361f' }, eyeOpen: 0.7, voice: 1.32, outfit: { hat: 'bobble', scarf: 'long', color: 'honey' }, sled: 'ring', style: 'daredevil' },
   { id: 'yuki', name: 'Yuki', blurb: 'Pale as fresh powder. Twice as quiet.', scale: 0.98, girth: 0.98, fur: { base: '#cdb797', belly: '#e9dcc4', snout: '#8a705a', dark: '#6b5646' }, eyeOpen: 0.5, voice: 1.12, outfit: { hat: 'earmuffs', scarf: 'long', color: 'glacier' }, sled: 'skeleton', style: 'precise' },

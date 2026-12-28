@@ -42,8 +42,8 @@ export class Podium {
       // everybody has something of their own to do: the fourth drinks mate, the fifth waves to the crowd, the sixth blows the horn, the seventh claps, the last hangs its head
       if (i === 3) v.rightPaw.add(makeItem('mate', 1)); if (i === 5) v.rightPaw.add(makeItem('horn', 1));
       if (top) { o.position.set(stands[i][0], stands[i][1] + 0.1, stands[i][2]); o.scale.setScalar([1.14, 0.96, 0.92][i]); }
-      else { const k = i - 3, side = k % 2 ? 1 : -1, row = Math.floor(k / 2); o.position.set(side * (3.5 + row * 1.2), 0, -0.9 - row * 0.8); o.rotation.y = -side * (0.5 + row * 0.12); }
-      const sh = new THREE.Mesh(this.spot, this.spotMat); sh.position.set(o.position.x, o.position.y + (top ? 0.01 : 0.07), o.position.z + 0.06); sh.scale.setScalar(o.scale.x); sh.renderOrder = 2; this.root.add(sh);
+      else { const k = i - 3, side = k % 2 ? 1 : -1, row = Math.floor(k / 2); o.position.set(side * (3.5 + row * 1.2), 0, -0.9 - row * 0.8); o.rotation.y = -side * (0.5 + row * 0.12); { const x = p.x + Math.cos(yaw) * o.position.x + Math.sin(yaw) * o.position.z, z = p.z - Math.sin(yaw) * o.position.x + Math.cos(yaw) * o.position.z, q = { s, d: 0 }; t.project(m, x, z, q); o.position.y = t.ground(m, x, z, q) - this.root.position.y - 0.015; } }
+      const sh = new THREE.Mesh(this.spot, this.spotMat); sh.position.set(o.position.x, o.position.y + (top ? 0.01 : 0.035), o.position.z + 0.06); sh.scale.setScalar(o.scale.x); sh.renderOrder = 2; this.root.add(sh);
       this.people.push({ v, p: pose, place: i + 1, t: i * 0.31, o, y: o.position.y });
       if (top) { const sl = new SledView(assets.sleds, r.sled, { lod: 1 }); sl.root.position.set([0, -4.9, 4.9][i], 0, [2.15, 1.35, 1.35][i]); sl.root.rotation.y = [0.5, 0.75, -0.75][i]; if (i > 0) { this.root.add(sl.root); this.sleds.push(sl); } void SLEDS; }
     });

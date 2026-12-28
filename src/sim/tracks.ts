@@ -174,13 +174,13 @@ export const PEAK: TrackDef = {
       points: [{ main: 1416, d: -6.9, dy: 4.4 }, { main: 1432, d: -7, dy: 5.4 }, { u: 0.5, off: 0, y: 3.5 }, { main: 1686, d: 0, dy: 6.2 }, { main: 1702, d: 0, dy: 5.4 }],
     },
     {
-      id: 'lake', name: 'Frozen lake', entry: 'fork', look: 'lake', edge: 'bank', surf: 'ice', hw: 9, difficulty: 0.3, flow: 0.855,
+      id: 'lake', name: 'Frozen lake', entry: 'fork', look: 'lake', edge: 'bank', surf: 'ice', hw: 9, difficulty: 0.3, flow: 0.905,
       points: [{ main: 2302, d: -5 }, { main: 2332, d: -7 }, { main: 2358, d: -13 }, { u: 0.3, off: 9 }, { u: 0.62, off: 14 }, { main: 2672, d: -13 }, { main: 2702, d: -7 }, { main: 2738, d: -4 }],
       gaps: [{ id: 'hole1', s0: 134, s1: 152, d0: -5, d1: 2.5, open: false, kind: 'lake' }, { id: 'hole2', s0: 178, s1: 194, d0: -1, d1: 5.5, open: false, kind: 'lake' }],
       crates: [{ s: 165, ds: [-4, 0, 4] }],
     },
     {
-      id: 'cave', name: 'Ice cave', entry: 'fork', look: 'cave', edge: 'tunnel', surf: 'ice', hw: 4.4, difficulty: 0.55, flow: 0.89,
+      id: 'cave', name: 'Ice cave', entry: 'fork', look: 'cave', edge: 'tunnel', surf: 'ice', hw: 4.4, difficulty: 0.55, flow: 0.91,
       points: [{ main: 2822, d: -3.5 }, { main: 2848, d: -4.5 }, { main: 2874, d: -8 }, { u: 0.177, off: -62.4 }, { u: 0.369, off: -66.2 }, { u: 0.49, off: -33.6 }, { u: 0.556, off: 35.2 }, { u: 0.754, off: 51 }, { main: 3220, d: -10 }, { main: 3246, d: -5 }, { main: 3275, d: -3.5 }],
       crates: [{ s: 152, ds: [-1.6, 1.6] }],
       ramps: [{ s0: 230, s1: 240, height: 1.2, kind: 'ice' }],

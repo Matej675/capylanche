@@ -22,7 +22,7 @@ Choices made without asking, because the brief says to choose what makes the gam
 - **Sunset over the last quarter** of the mountain, so the lantern-lit village has a mood of its own.
 
 ## Play
-- **The avalanche gets a 1.1 second look back** (it was 1.5 seconds; a critic felt it took the controls away for too long). When it breaks loose behind the player, the camera cuts to the front of the sled and the sled steers itself. Without it nobody would ever see the avalanche.
+- **The avalanche gets a 1.1 second look back, in mid-air.** It breaks loose while the player flies over the frozen waterfall, so looking back costs no steering. Without it nobody would ever see the avalanche. Three critics disliked the earlier version, which took the controls away on the road.
 - **The avalanche carries you along** instead of stopping you, because no hit may make the player stand still.
 - **The yeti runs beside the sled**, not between the camera and the sled, where it filled the whole screen.
 - **Rivals stay closer to the player.** Catch-up help is small (today's numbers: see "Only some rivals have a favourite place" below). Before that change the player was often alone on the mountain.
@@ -120,9 +120,11 @@ Choices made without asking, because the brief says to choose what makes the gam
 - **Rails want balance.** The sled tips to one side by itself and the stick holds it upright. Without that the cable and the mine were free time; now they pay about 2 seconds ridden well and cost 1 to 2 ridden badly. Steering help on Easy holds the sled upright.
 - **Rivals may fall behind a clearly faster player.** Help for the pursuers went from 8.5 % to 5 % and now builds up over 16 m instead of 7. A faster player should win by a gap you can feel; the race still stays close for equal riders.
 - **The avalanche shows the road again before it gives the speed back.** The white-out is the fun part, driving blind at 90 km/h is not.
-- **The look back steers itself.** For a little over a second the camera faces the avalanche, and the sled follows the road alone meanwhile.
+- **During the look back the stick stays the player's.** Only while it rests does the sled hold the road by itself.
 - **Second wind for the pursuers.** If the player leads with nobody within 10 m for 6 seconds, the two best rivals make fewer mistakes and ride up to 10 % faster while they are more than 10 to 22 m back, and keep their rockets for the player. It stops as soon as they are close. In 24 simulated races a clearly faster player still wins as often as before, but rides alone much less.
 - **Steering answers faster (45 ms).** The drift, the grip and the 8 % dead zone did not change.
 - **Landmarks are made from the capybara itself.** The snow figure, the ice figure and the totem heads use the same sculpted shape as the racers, so they fit the style, are our own work and need no new textures.
 - **Rivals are faster by nature and wait, instead of slower and pulled along.** Same difficulty, but they are in the picture: on Normal seven favourite places from 28 m ahead to 9 m behind you, which fall back by 46 m over the last third so that good driving wins. All help together stays below 12 %.
 - **One misfortune at a time.** The avalanche does not bury a sled that was just hit, and a buried sled cannot be hit. Two penalties in a row felt unfair and cost more than the 2.5 seconds a single hit may cost.
+- **Rivals keep waiting for a slow player.** One critic wished for less of it. Tested: with less waiting a slow player rides alone in last place for up to two minutes. A race with company is more fun; the help stays capped at 12 % and good driving still decides (average place 5.9 at 88 % pace, 3.1 at 100 %, 1.9 at 105 %).
+- **Steering help is worked out from the raw stick in every step.** It must feel the same at 30, 60 and 120 pictures a second.

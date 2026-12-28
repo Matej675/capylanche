@@ -5,6 +5,7 @@ import sys
 from prop_track import *
 from prop_village import lantern, pane
 from prop_common import _bpy
+from mathutils import Vector as _V
 ORANGE, CREAM, RED, TEAL, GOLD = (1.45, .62, .18), (1.40, 1.26, .98), (1.10, .13, .07), (.12, .62, .66), (1.5, .95, .25)
 wood, bark, pale = (1.30, .86, .50), (1.02, .86, .70), (1.62, 1.18, .74)
 
@@ -16,6 +17,28 @@ def curve(path, rr, k):
         for t in np.arange(k) / k: a, b, c, d = q[i - 1:i + 3]; out.append(.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3))
     out = np.array(out + [p[-1]]); return out[:, :3], np.maximum(out[:, 3], .02)
 def sm(a, b, x): t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
+
+def skirt(sn, under):
+    """The broken edge of a snow cap: from its border down into the wood, so that nobody sees it float."""
+    from prop_common import bvh_of
+    from collections import Counter
+    b = bvh_of(under); E = Counter(); O_ = {}
+    for t in sn.F:
+        for i in range(3): p, q = int(t[i]), int(t[(i + 1) % 3]); E[frozenset((p, q))] += 1; O_[frozenset((p, q))] = (p, q)
+    V, F, N, UV = [], [], [], []
+    def foot(p):
+        for up in (.05, .6):
+            h = b.ray_cast(_V((p[0], p[1] + up, p[2])), _V((0, -1, 0)), 2.2)
+            if h[0] is not None: return min(h[0].y - .12, p[1] - .10)
+        return p[1] - .55
+    for k, c in E.items():
+        if c != 1: continue
+        p, q = O_[k]; a, d = sn.P[p], sn.P[q]; e = d - a; n = np.array([-e[2], 0, e[0]]); n = n / max(np.linalg.norm(n), 1e-6); m = sn.P[[t for t in sn.F if p in t and q in t][0]].mean(0); n = n if n @ (a - m) > 0 else -n
+        ya, yd = foot(a), foot(d); w = len(V); inn = n * -.12
+        V += [a, d, [d[0] + inn[0], yd, d[2] + inn[2]], [a[0] + inn[0], ya, a[2] + inn[2]]]; N += [nz(n + [0, .7, 0])] * 2 + [nz(n + [0, -.1, 0])] * 2; T = TILE['snow']; L = np.linalg.norm(e); u0 = a[0] + a[2]
+        UV += [[u0 / T, a[1] / T], [(u0 + L) / T, d[1] / T], [(u0 + L) / T, yd / T], [u0 / T, ya / T]]
+        f = [[w, w + 1, w + 2], [w, w + 2, w + 3]]; fn = np.cross(np.array(V[w + 1]) - V[w], np.array(V[w + 2]) - V[w]); F += f if fn @ n > 0 else [t[::-1] for t in f]
+    return Geo(np.array(V, float), np.array(F), np.array(N), np.array(UV), layer='snow', snow=1.)
 
 # ---------------------------------------------------------------- hollow giant
 CY, RI, RO, HALF = 2.6, 8.55, 9.75, 15.0
@@ -129,7 +152,7 @@ def trunk(lod):
     for z, x in LAMPS:                                                    # their light on the wood
         d2 = ((g.P - np.array([x, 7.0, z])) ** 2).sum(1); ins = np.hypot(g.P[:, 0], g.P[:, 1] - CY) < RI + .7; g.C[:, :3] *= 1 + (ins * 1.15 / (1 + d2 / 16))[:, None] * np.array([1.0, .62, .26])
     # thick snow on its back, thinner on the roots
-    cell = .55 if hi else 1.3; sn = snow_field([o], cell=cell, thick=.95, edge=1.7, slope=.70, ymin=6.0, target=1500 if hi else 260, jump=cell * 1.4, noise=.4, smooth=1.4, seed=6, nscale=.35); g.add(sn)
+    cell = .55 if hi else 1.3; sn = snow_field([o], cell=cell, thick=.95, edge=1.7, slope=.70, ymin=6.0, target=1500 if hi else 260, jump=cell * 1.4, noise=.4, smooth=1.4, seed=6, nscale=.35); g.add(sn, skirt(sn, o))
     return dict(solid=g, ice=ice)
 
 # ---------------------------------------------------------------- frozen ship

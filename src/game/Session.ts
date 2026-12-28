@@ -265,7 +265,7 @@ export class Session {
 
   /** The body of the avalanche: across the valley behind the player, and along both sides past the player. */
   private snowWall(front: number, grow: number, near: number, gap: number): void {
-    const T = this.race.track, m = T.main, W = this.fx.wall.points, land = this.d.world.terrain, reach = clamp(gap, 10, 90) + 24 + 58 * near, half = m.at(m.hw, front) + 26, tall = this.camera.rear > 0 ? 1.3 : 1;
+    const T = this.race.track, m = T.main, W = this.fx.wall.points, land = this.d.world.terrain, reach = clamp(gap, 10, 90) + 24 + 58 * near, half = m.at(m.hw, front) + 26, tall = this.camera.rear > 0 ? 0.78 : 1;
     const put = (i: number, s: number, d: number, h: number, fwd: number, inn: number): void => {
       const q = W[i], S = clamp(s, 2, m.length - 4), p = T.pointOn(m, S, d, 0), fx = m.at(m.fx, S), fz = m.at(m.fz, S), side = d < 0 ? -1 : 1;
       const at = (s1: number, d1: number): number => { const a = T.pointOn(m, clamp(s1, 2, m.length - 4), d1, 0); return Math.abs(d1) < m.at(m.hw, clamp(s1, 2, m.length - 4)) ? a.y : Math.min(p.y + 9, land.height(a.x, a.z)); };
@@ -307,7 +307,7 @@ export class Session {
     this.flash *= Math.exp(-5 * dt); this.chroma *= Math.exp(-3 * dt); if (this.phase !== 'intro') this.fade = Math.max(0, this.fade - dt * 2.4);
     this.radial += ((racing ? clamp01((sp - 1.25) * 1.3) * 0.25 + boost * 0.17 : 0) - this.radial) * (1 - Math.exp(-6 * dt));
     // one look back when the avalanche breaks loose; if the player is tumbling or in the air just then, it waits a moment
-    if (this.lookT > 0) { this.lookT -= dt; const g = me.progress - race.mountain.avalanche.front; if (this.phase !== 'race' || me.finished) this.lookT = 0; else if (!me.busy && me.grounded && g > 15 && g < 160) { this.lookT = 0; this.camera.rear = AVALANCHE.lookBack; race.handsOff = AVALANCHE.lookBack + 0.12; } }
+    if (this.lookT > 0) { this.lookT -= dt; const g = me.progress - race.mountain.avalanche.front; if (this.phase !== 'race' || me.finished) this.lookT = 0; else if (!me.busy && g > 15 && g < 160) { this.lookT = 0; this.camera.rear = AVALANCHE.lookBack; race.handsOff = AVALANCHE.lookBack + 0.12; } }
     // swallowed by the avalanche: first it is dark and blue under the snow, then light breaks through
     // ... and the road ahead opens before the sled is fast again
     this.opening += ((this.under > 0.75 || this.opening > 0.3 && me.buried > 0.02 ? 1 : 0) - this.opening) * (1 - Math.exp(-(this.under > 0.75 ? 4.5 : 0.7) * dt));
@@ -346,7 +346,7 @@ export class Session {
     h.finished = me.finished; if (this.bannerT > 0) { this.bannerT -= dt; if (this.bannerT <= 0) this.banner = ''; } h.banner = this.banner;
     // danger from behind
     let warn = 0, side = 0; h.warnKind = 'rocket';
-    for (const r of race.items.rockets) if (r.target === me.index && r.owner !== me.index) { const dx = r.x - me.x, dz = r.z - me.z, l = Math.hypot(dx, dz), v = clamp01(1.15 - l / 75); if (v > warn) { warn = v; side = -Math.sin(wrapPi(Math.atan2(dx, dz) - this.views[me.index].yaw + Math.PI)); } }
+    if (me.buried < 0.05) for (const r of race.items.rockets) if (r.target === me.index && r.owner !== me.index) { const dx = r.x - me.x, dz = r.z - me.z, l = Math.hypot(dx, dz), v = clamp01(1.15 - l / 75); if (v > warn) { warn = v; side = -Math.sin(wrapPi(Math.atan2(dx, dz) - this.views[me.index].yaw + Math.PI)); } }
     const y = race.items.yeti; if (y && y.target === me.index && (y.phase === 'horn' || y.phase === 'chase')) { warn = Math.max(warn, y.phase === 'horn' ? 0.45 : clamp01(1.1 - y.gap / 34)); h.warnKind = 'yeti'; side = y.side * 0.4; }
     { const a = race.mountain.avalanche, gap = me.progress - a.front; if (warn < 0.01 && a.active && !a.stopped && a.rest <= 0 && !me.finished && gap > 0 && this.camera.rear <= 0) { warn = clamp01((25 - gap) / 17); h.warnKind = 'powder'; } }
     h.warn = warn; h.warnSide = side; for (const v of this.views) v.warned = race.items.rockets.some(r => r.target === v.s.index && (r.x - v.s.x) ** 2 + (r.z - v.s.z) ** 2 < 1600);

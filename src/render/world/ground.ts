@@ -219,10 +219,15 @@ export function groundMaterial(tx: GroundTextures, look: GroundLook, sunDir: THR
           if (!hang) { float lip = toEdge + (macro - 0.5) * 2.0 + (sA.z - 0.5) * 1.1; fr = max(fr, (1.0 - smoothstep(0.42, 0.62, lip)) * (1.0 - sd) * step(0.3, abs(vRoad.z))); }
           #endif
           if (hang) { // frozen water: columns beside columns, thick and thin ones, clear and deep blue between them, milky on their ridges
-            float x_ = (p.x - (col_ - 0.5) * 1.4), y_ = vWp.y, c1_ = texture2D(tSnow, vec2(x_ * 0.075 + 0.2, y_ * 0.006)).z, c2_ = texture2D(tSnow, vec2(x_ * 0.29 + 0.6, y_ * 0.016)).z, c3_ = texture2D(tSnow, vec2(x_ * 1.1, y_ * 0.05)).z;
-            float rid = (c1_ * 0.30 + c2_ * 0.45 + c3_ * 0.25 - 0.5) * 1.9 + 0.5; vec3 wx = dFdx(vWp), wy = dFdy(vWp), rx_ = cross(wy, N), ry_ = cross(N, wx); float det_ = dot(wx, rx_);
-            vec3 gr_ = (dFdx(rid) * rx_ + dFdy(rid) * ry_) * sign(det_) / (abs(det_) + 1e-6); N = normalize(N - gr_ * 0.16 * (1.0 - smoothstep(30.0, 90.0, dist)));
+            float y_ = vWp.y, x_ = (p.x - (col_ - 0.5) * 1.4) + (texture2D(tSnow, vec2(p.x * 0.03, y_ * 0.045)).z - 0.5) * 0.9, fine_ = 0.25 * (1.0 - smoothstep(0.02, 0.16, fwidth(p.x)));   // the columns wander a little, the thin ones go before they turn into dots
+            vec2 rid2 = vec2(0.0); for (int e_ = 0; e_ < 2; e_++) { float xe_ = x_ + float(e_) * 0.09; rid2[e_] = (texture2D(tSnow, vec2(xe_ * 0.075 + 0.2, y_ * 0.009)).z * 0.30 + texture2D(tSnow, vec2(xe_ * 0.29 + 0.6, y_ * 0.035)).z * 0.45 + (texture2D(tSnow, vec2(xe_ * 0.8, y_ * 0.11)).z - 0.5) * fine_ + 0.125 - 0.5) * 1.9 + 0.5; }
+            // measured to the side of every point, not from pixel to pixel: that used to show as rows of dots
+            float rid = rid2.x; vec3 along_ = normalize(cross(vec3(0.0, 1.0, 0.0), N) + 1e-4); vec3 gX_ = dFdx(vWp), gY_ = dFdy(vWp); float sx_ = dot(gX_, along_) * dFdx(p.x) + dot(gY_, along_) * dFdy(p.x) < 0.0 ? -1.0 : 1.0; N = normalize(N - along_ * sx_ * (rid2.y - rid2.x) / 0.09 * 0.16 * (1.0 - smoothstep(30.0, 90.0, dist)));
             frost = 0.0; crack1 = 0.0; fr = smoothstep(0.62, 0.95, rid) * 0.62; ic = mix(cIceD * 0.38, mix(cIceD, cIceL, 0.75), smoothstep(0.18, 0.72, rid)); in1.xy = mix(vec2(0.5), in1.xy, 0.35);
+            #ifdef ROAD
+            if (vRoad.z > 20.0 && vRoad.z < 55.0) { // the canyon: the fall came down in tiers, each one white on its shoulder and running out in teeth over the shade of the next
+              float run_ = (y_ + texture2D(tSnow, vec2(x_ * 0.018, 0.3)).z * 9.0 + (rid - 0.5) * 2.2) / 8.5, tier_ = fract(run_), end_ = smoothstep(1.0, 1.0 - clamp(fwidth(run_) * 2.0, 0.02, 0.2), tier_); fr = clamp(fr * 0.6 + smoothstep(0.78, 0.95, tier_) * end_ * 0.70, 0.0, 0.85); ic *= mix(0.45, mix(0.45, 1.12, smoothstep(0.02, 0.42, tier_)), end_); }
+            #endif
             #ifdef ROAD
             if (vRoad.z > 55.0) { float out_ = clamp((vRoad.z - 60.0) / 20.0, 0.0, 1.0); ic = mix(cIceD * 0.10, ic * 1.15, smoothstep(0.0, 0.45, out_)); fr = clamp(fr * smoothstep(0.1, 0.5, out_) + smoothstep(0.55, 0.95, out_) * 0.35, 0.0, 0.8); }   // dark deep down between the columns, milky where they stand out
             #endif
@@ -251,16 +256,16 @@ export function groundMaterial(tx: GroundTextures, look: GroundLook, sunDir: THR
         #endif
         #ifdef INSIDE
         // tunnels: hardly any sky light, the ice glows from within, hollows are darker than ridges
-        alb *= mix(vec3(1.0), vec3(0.76, 0.92, 1.10), snowy);                                      // snow lit through ice is bluish
+        float iceCave = step(uInside.r * 1.5, uInside.b); alb *= mix(vec3(1.0), mix(vec3(0.76, 0.92, 1.10), vec3(0.70, 1.0, 1.36), iceCave), snowy);   // snow lit through ice is bluish
         alb *= mix(vec3(1.0), vec3(0.58, 0.70, 0.86) * 0.95, (1.0 - snowy) * step(uInside.g, uInside.r * 1.5));   // grey rock in the mine, so that the wood stands out
-        gAo = uInside.w * (0.55 + 0.9 * h); gGlow = uInside.rgb * mix(0.25, 1.0, gIce) * (0.35 + 1.3 * h * h) + gGlow * 0.4;
+        gAo = uInside.w * (0.55 + 0.9 * h); gGlow = uInside.rgb * mix(mix(0.25, 0.75, iceCave * snowy), 1.0, gIce) * (0.35 + 1.3 * h * h) + gGlow * 0.4;
         #ifndef ROAD
         { // deep blue ice above, so that the pale floor shows the way
           float cave_ = step(uInside.r * 1.5, uInside.b), up_ = 1.0 - vW.w * 0.45;
           alb *= mix(vec3(1.0), vec3(0.34, 0.56, 0.86), cave_ * up_); gGlow *= mix(1.0, 0.62, cave_ * up_);
         }
         #endif
-        gGlow += (alb + vec3(0.04)) * vLit * (0.45 + 1.0 * h);
+        gGlow += (alb + vec3(0.04)) * vLit * mix(vec3(1.0), vec3(0.86, 1.0, 1.35), iceCave * snowy) * (0.45 + 1.0 * h);
         { // where wall and floor meet it is darker
           #ifdef ROAD
           float ao_ = 1.0 - 0.62 * smoothstep(0.90, 1.12, abs(vRoad.z));
