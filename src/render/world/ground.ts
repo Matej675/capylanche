@@ -206,6 +206,14 @@ export function groundMaterial(tx: GroundTextures, look: GroundLook, sunDir: THR
             vec3 st = texture2D(tGroomed, vRoad.yx * vec2(0.075, 0.014) + 0.13).xyz; frost = clamp(frost * 0.45 + smoothstep(0.74, 1.0, st.z * 0.62 + sA.z * 0.45) * 0.35 * (1.0 - sd) + smoothstep(0.82, 1.04, abs(vRoad.z)) * 0.6 * (1.0 - sd), 0.0, 1.0); }
           #endif
           float fr = clamp(frost * 0.62, 0.0, 1.0), deep = plate;
+          #if defined(ROAD) && !defined(INSIDE)
+          if (!hang) { // glacier ice under the runners is frozen snow, not water: pale and milky, crossed by long white cracks, scoured dull by the wind, with drifts of snow lying on it
+            float flat_ = 1.0 - sd, big_ = texture2D(tSnow, vRoad.yx * vec2(0.021, 0.0062) + 0.41).z, fea_ = texture2D(tSnow, vRoad.yx * vec2(0.34, 0.045) + 0.07).z;
+            vec3 pale = mix(vec3(0.19, 0.44, 0.60), vec3(0.50, 0.74, 0.84), plate * 0.55 + dp2 * 0.45); ic = mix(ic, mix(pale, vec3(0.86, 0.95, 1.0), crack1 * 0.8), 0.72 * flat_);
+            float long_ = texture2D(tIce, vRoad.yx * vec2(0.031, 0.019) + 0.63).x, thin_ = texture2D(tIce, vRoad.yx * vec2(0.031, 0.019) + 0.63, 3.5).x; ic = mix(ic, vec3(0.90, 0.97, 1.0), clamp((long_ - thin_) * 3.2 - 0.10, 0.0, 1.0) * 0.85 * flat_);
+            float dull_ = smoothstep(0.42, 0.66, big_ * 0.6 + macro * 0.4); fr = max(fr, dull_ * 0.34 * flat_);
+            float drift_ = smoothstep(0.553, 0.640, big_ * 0.50 + fea_ * 0.32 + h * 0.18 + 0.05 * smoothstep(0.5, 1.0, abs(vRoad.z))); fr = max(fr, drift_ * 0.92 * flat_); deep *= 1.0 - 0.7 * flat_; }
+          #endif
           #ifdef ROAD
           // snow gathers where the road ends: a white lip between the pale road and the dark wall
           if (!hang) { float lip = toEdge + (macro - 0.5) * 2.0 + (sA.z - 0.5) * 1.1; fr = max(fr, (1.0 - smoothstep(0.42, 0.62, lip)) * (1.0 - sd) * step(0.3, abs(vRoad.z))); }
