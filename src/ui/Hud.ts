@@ -154,8 +154,14 @@ export class Hud {
   /** Heads close together fan out over three columns; along the line a head moves by 5 % at most, and always away from you: who is ahead looks ahead. */
   private columns(racers: HudState['racers']): void {
     const mine = racers.find(r => r.isPlayer)?.u ?? 0, GAP = 0.066, MAX = 0.055; this.spot.clear();
+    // the line is 5 km long, a pixel is 12 m. True to scale everybody near you would sit on one spot. So the stretch around you is magnified:
+    // the first 2.4 % of the course (120 m) ahead and behind fill 17 % of the line, whoever is further away follows after that, in the right order
+    const NEAR = 0.024, ZOOM = 0.17, at = (u: number): number => {
+      const d = Math.abs(u - mine), room = u > mine ? 1 - mine : mine, z = Math.min(ZOOM, room * 0.75 + 0.03);
+      return mine + Math.sign(u - mine) * (d < NEAR ? z * Math.pow(d / NEAR, 0.45) : z + Math.max(0, room - z) * (d - NEAR) / Math.max(0.001, room - NEAR));
+    };
     for (const dir of [1, -1]) {
-      const last = [-9, -9, -9], list = racers.filter(r => !r.isPlayer && (dir > 0 ? r.u >= mine : r.u < mine)).sort((a, b) => (a.u - b.u) * dir);
+      const last = [-9, -9, -9], list = racers.filter(r => !r.isPlayer && (dir > 0 ? r.u >= mine : r.u < mine)).map(r => ({ capy: r.capy, u: at(r.u) })).sort((a, b) => (a.u - b.u) * dir);
       for (const r of list) {
         const old = this.col.get(r.capy) ?? 0; let c = old, need = Math.max(0, last[old] + GAP - r.u * dir) - 0.012;
         for (let k = 0; k < 3; k++) { const n = Math.max(0, last[k] + GAP - r.u * dir); if (n < need) { need = n; c = k; } }
