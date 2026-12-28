@@ -28,7 +28,7 @@ export const STEER = {
   yawRate: 0.88,           // full-stick turn rate at normal speed
   yawRateSlow: 2.0,        // full-stick turn rate when slow
   slowSpeed: 9,            // below this the slow rate applies fully
-  response: 15,            // 1/s, how fast the sled answers the stick (higher = more direct)
+  response: 22,            // 1/s, how fast the sled answers the stick (higher = more direct): 45 ms, felt as at once
   grip: 6.2,               // 1/s, how fast the sliding sled bites into the new direction. Lower = more slidy
   turnDrag: 0.075,         // speed lost in hard turns without drifting (share of base speed)
   airYaw: 0.75,            // turn rate in the air

@@ -75,7 +75,10 @@ export class Session {
     const solo = cfg.mode === 'trial' || cfg.mode === 'tutorial', seed = d.seed ?? cfg.seed ?? (Math.random() * 1e9) | 0, rng = new Rng(seed + 77);
     const rivals = CAPYS.filter(c => c.id !== cfg.player.capy); for (let i = rivals.length - 1; i > 0; i--) { const j = Math.floor(rng.next() * (i + 1)); [rivals[i], rivals[j]] = [rivals[j], rivals[i]]; }
     const others = SLEDS.map(q => q.id).filter(id => id !== cfg.player.sled);      // nobody else rides the player's sled: easier to tell apart
-    const entrants: Entrant[] = solo ? [] : rivals.slice(0, SIM.racers - 1).map((c, i) => ({ capy: c.id, sled: c.sled === cfg.player.sled ? others[(i + seed) % others.length] : c.sled }));
+    const field = rivals.slice(0, SIM.racers - 1), used = new Map(others.map(id => [id, field.filter(c => c.sled === id).length]));
+    // whoever has to give up the player's sled takes the one that is rarest in this field
+    const spare = (i: number): SledId => { let best = others[(i + seed) % others.length]; for (let k = 0; k < others.length; k++) { const id = others[(i + seed + k) % others.length]; if (used.get(id)! < used.get(best)!) best = id; } used.set(best, used.get(best)! + 1); return best; };
+    const entrants: Entrant[] = solo ? [] : field.map((c, i) => ({ capy: c.id, sled: c.sled === cfg.player.sled ? spare(i) : c.sled }));
     entrants.splice(solo ? 0 : 5, 0, { capy: cfg.player.capy, sled: cfg.player.sled, player: true });      // third row, like every good party game
     this.camera.cage = q => this.cage(q);
     this.race = new Race({ track: d.world.def, entrants, difficulty: cfg.difficulty, seed, assist: d.assist || cfg.mode === 'tutorial', items: cfg.mode !== 'trial', autopilot: d.autopilot });

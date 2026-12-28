@@ -42,7 +42,7 @@ export function groundMaterial(tx: GroundTextures, look: GroundLook, sunDir: THR
       attribute vec3 aLit; attribute vec2 aArc; varying vec3 vLit; varying vec2 vArc;
       #endif
       #ifdef ROAD
-      attribute vec3 aRoad; varying vec3 vRoad;
+      attribute vec3 aRoad; attribute float aBare; varying vec3 vRoad; varying float vBare;
       #endif`)
       .replace('#include <begin_vertex>', /* glsl */`#include <begin_vertex>
       vW = aW; vWp = (modelMatrix * vec4(position, 1.0)).xyz; vWn = normal;
@@ -50,7 +50,7 @@ export function groundMaterial(tx: GroundTextures, look: GroundLook, sunDir: THR
       vLit = aLit; vArc = aArc;
       #endif
       #ifdef ROAD
-      vRoad = aRoad;
+      vRoad = aRoad; vBare = aBare;
       #endif`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', /* glsl */`#include <common>
       varying vec4 vW; varying vec3 vWp; varying vec3 vWn;
@@ -58,7 +58,7 @@ export function groundMaterial(tx: GroundTextures, look: GroundLook, sunDir: THR
       varying vec3 vLit; varying vec2 vArc;
       #endif
       #ifdef ROAD
-      varying vec3 vRoad;
+      varying vec3 vRoad; varying float vBare;
       #endif
       uniform sampler2D tSnow, tGroomed, tRockD, tRockN, tIce, tIceN, tGlint;
       uniform vec3 cSnow, cShade, cRock, cIceD, cIceL, uSunDir, uSunCol; uniform float uSparkle, uSss, uCrack, uTime, uFresh; uniform vec4 uInside; float gAo, gGlint;
@@ -101,7 +101,7 @@ export function groundMaterial(tx: GroundTextures, look: GroundLook, sunDir: THR
         #ifdef ROAD
         // a line of blue dye along both sides, sprayed by hand, like on a real downhill course
         float side_ = abs(vRoad.y), toEdge = side_ / max(abs(vRoad.z), 0.02) - side_, w_ = fwidth(vRoad.y) * 0.7;
-        float dye = (1.0 - smoothstep(0.13, 0.20 + w_, abs(toEdge - 0.62))) * step(0.3, abs(vRoad.z)) * clamp(0.38 + h * 0.75, 0.0, 1.0) * clamp(0.32 / (0.32 + w_), 0.35, 1.0);
+        float dye = (1.0 - smoothstep(0.13, 0.20 + w_, abs(toEdge - 0.62))) * step(0.3, abs(vRoad.z)) * (1.0 - vBare) * clamp(0.38 + h * 0.75, 0.0, 1.0) * clamp(0.32 / (0.32 + w_), 0.35, 1.0);
         #endif
         float iceW = hang ? smoothstep(0.0, 0.12, vW.x) : vW.x, rockW = vW.y, pow_ = vW.z;
         alb = mix(alb, cSnow * 1.02, pow_ * 0.6); rough = mix(rough, 0.95, pow_);

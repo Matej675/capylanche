@@ -27,10 +27,12 @@ export function roadMeshes(track: Track, terrain: Terrain, r: Route, material: T
   const cols = sh.length * 2 + road.length, half = sh.length;
   const p = { s: 0, d: 0 }, q2 = { s: 0, d: 0 };
   const hide = r !== track.main; terrain.whole = true;
-  const rowY: Float32Array[] = [], under: Uint8Array[] = [], rowP: Float32Array[] = [], rowW: Float32Array[] = [], rowR: Float32Array[] = [];
+  const rowY: Float32Array[] = [], under: Uint8Array[] = [], rowP: Float32Array[] = [], rowW: Float32Array[] = [], rowR: Float32Array[] = [], rowB: Float32Array[] = [];
   for (const s of rows) {
     const i = r.idx(s), hw = r.at(r.hw, s), cx = r.at(r.x, s), cz = r.at(r.z, s), fx = r.at(r.fx, s), fz = r.at(r.fz, s), k = r.at(r.k, s);
-    const P = new Float32Array(cols * 3), W = new Float32Array(cols * 4), R = new Float32Array(cols * 3), Y = new Float32Array(cols), U = new Uint8Array(cols);
+    const P = new Float32Array(cols * 3), W = new Float32Array(cols * 4), R = new Float32Array(cols * 3), Y = new Float32Array(cols), U = new Uint8Array(cols), B = new Float32Array(cols);
+    // the blue lines of a side road fade in where it leaves the main road and out where it comes back
+    if (hide) B.fill(1 - smoothstep(2, 20, s - rows[0]) * smoothstep(2, 20, rows[rows.length - 1] - s));
     // do not let the mesh fold over itself inside tight bends
     const inner = Math.abs(k) > 1e-4 ? 0.82 / Math.abs(k) : 1e9;
     const rd = road.map(u => u * hw), rail = r.side?.rail, bed = rail ? smoothstep(rail[0] - 5, rail[0] + 1, s) * smoothstep(rail[1] + 5, rail[1] - 1, s) : 0;
@@ -64,20 +66,20 @@ export function roadMeshes(track: Track, terrain: Terrain, r: Route, material: T
       if (e === 'ice') ice = Math.max(ice, smoothstep(0.4, 1.6, x0) * 0.9 * (1 - smoothstep(9, 15, x0)));
       if (e === 'rock') { rock = Math.max(rock, smoothstep(0.6, 2, x0) * 0.6 * (1 - smoothstep(8, 15, x0))); pow *= 0.5; }
       // side roads grow out of the main road's snow instead of starting at a hard line
-      if (hide && track.partner(r, s)) { q2.s = track.partnerS(r, track.main, s); track.project(track.main, x, z, q2); const o = Math.abs(q2.d) - track.main.at(track.main.hw, q2.s), k = smoothstep(-0.5, 6, o); ice *= k; rock *= k; if (o < 0) { P[c * 3 + 1] -= 0.25; if (o < -0.8 && y - track.ground(track.main, x, z, q2) < 1.2) U[c] = 1; }
+      if (hide && track.partner(r, s)) { q2.s = track.partnerS(r, track.main, s); track.project(track.main, x, z, q2); const o = Math.abs(q2.d) - track.main.at(track.main.hw, q2.s), k = smoothstep(-0.5, 6, o); ice *= k; rock *= k; B[c] = Math.max(B[c], 1 - smoothstep(1, 7, o)); if (o < 0) { P[c * 3 + 1] -= 0.25; if (o < -0.8 && y - track.ground(track.main, x, z, q2) < 1.2) U[c] = 1; }
         // beside both roads the shoulders lie on top of each other: this one takes the look of the main road's
         if (o > 0 && x0 > 0) { const M = track.main, mi = M.idx(q2.s), me = q2.d < 0 ? M.left[mi] : M.right[mi], t = smoothstep(0, 1.2, x0), f = 1 - smoothstep(0, 2.2, o), v = weights(M.surf[mi]);
           ice += t * (Math.max(v[0] * f, me === 'ice' ? smoothstep(0.4, 1.6, o) * 0.9 * (1 - smoothstep(9, 15, o)) : 0) - ice); rock += t * (Math.max(v[1] * f, me === 'rock' ? smoothstep(0.6, 2, o) * 0.6 * (1 - smoothstep(8, 15, o)) : 0) - rock); } }
       W[c * 4] = ice; W[c * 4 + 1] = rock; W[c * 4 + 2] = pow; W[c * 4 + 3] = v[3] * fade;
       R[c * 3] = s; R[c * 3 + 1] = d; R[c * 3 + 2] = d / hw;
     }
-    rowP.push(P); rowW.push(W); rowR.push(R); rowY.push(Y); under.push(U);
+    rowP.push(P); rowW.push(W); rowR.push(R); rowB.push(B); rowY.push(Y); under.push(U);
   }
   terrain.whole = false; const nrm = rowNormals(rowP, cols);
   for (let a = 0; a < rows.length - 1; a += CH) {
     const b = Math.min(rows.length - 1, a + CH), n = b - a + 1;
-    const pos = new Float32Array(n * cols * 3), nor = new Float32Array(n * cols * 3), w = new Float32Array(n * cols * 4), rd = new Float32Array(n * cols * 3); const idx: number[] = [];
-    for (let i = 0; i < n; i++) { pos.set(rowP[a + i], i * cols * 3); nor.set(nrm[a + i], i * cols * 3); w.set(rowW[a + i], i * cols * 4); rd.set(rowR[a + i], i * cols * 3); }
+    const pos = new Float32Array(n * cols * 3), nor = new Float32Array(n * cols * 3), w = new Float32Array(n * cols * 4), rd = new Float32Array(n * cols * 3), bare = new Float32Array(n * cols); const idx: number[] = [];
+    for (let i = 0; i < n; i++) { pos.set(rowP[a + i], i * cols * 3); nor.set(nrm[a + i], i * cols * 3); w.set(rowW[a + i], i * cols * 4); rd.set(rowR[a + i], i * cols * 3); bare.set(rowB[a + i], i * cols); }
     for (let i = 0; i < n - 1; i++) {
       const s = (rows[a + i] + rows[a + i + 1]) / 2;
       for (let c = 0; c < cols - 1; c++) {
@@ -89,7 +91,7 @@ export function roadMeshes(track: Track, terrain: Terrain, r: Route, material: T
       }
     }
     if (!idx.length) continue;
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('aW', new THREE.BufferAttribute(w, 4)); g.setAttribute('aRoad', new THREE.BufferAttribute(rd, 3)); g.setIndex(idx); g.computeBoundingSphere();
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('aW', new THREE.BufferAttribute(w, 4)); g.setAttribute('aRoad', new THREE.BufferAttribute(rd, 3)); g.setAttribute('aBare', new THREE.BufferAttribute(bare, 1)); g.setIndex(idx); g.computeBoundingSphere();
     const m = new THREE.Mesh(g, material); m.receiveShadow = true; m.matrixAutoUpdate = false; m.name = `road:${r.id}:${Math.round(rows[a])}`; out.push(m);
     // its shadow comes from a coarser copy: every second row, fewer columns on the road itself, a little lower so it never darkens its own snow
     if (!tunnel && idx.length > 600) {
