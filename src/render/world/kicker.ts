@@ -5,7 +5,7 @@ import { Rng } from '../../sim/math';
 import { rampHeight, type Track } from '../../sim/track';
 import { propMaterial } from '../props/PropLibrary';
 
-const ICE = 16, TIMBER = 6;
+const FIRN = 0, TIMBER = 6;   // the blocks are sawn from old hard snow: matt, rough, pale blue. Clear ice looked like the tiles of a swimming pool
 
 export function kickerBlocks(track: Track): THREE.Mesh[] {
   const out: THREE.Mesh[] = [], rng = new Rng(track.def.seed + 17);
@@ -20,10 +20,10 @@ export function kickerBlocks(track: Track): THREE.Mesh[] {
         const top = (t: number): number => r.at(r.y, t) + track.profile(r, t, d, false) + rampHeight(whole, Math.min(t, q.s1), 0, hw) + up;
         const hA = top(s), hB = top(e), deep = Math.min(0.45 + rampHeight(whole, Math.min(e, q.s1), 0, hw), q.height > 5 ? 0.45 : 99) + up;   // on the high falls the foot would show below the lip
         // eight corners, their edges cut off, every face with its own shading
-        const c = (t: number, x: number, y: number): THREE.Vector3 => { const fx = r.at(r.fx, t), fz = r.at(r.fz, t), dd = d + x + turn * (t - m); return new THREE.Vector3(r.at(r.x, t) - fz * dd, y, r.at(r.z, t) + fx * dd); };
+        const c = (t: number, x: number, y: number): THREE.Vector3 => { const fx = r.at(r.fx, t), fz = r.at(r.fz, t), dd = d + x + turn * (t - m); const j = wood ? 0 : 0.035, k = Math.round(t * 50) * 7 + Math.round(x * 50) * 13 + Math.round(side * 3), z = (n: number): number => (Math.sin(k * 12.9 + n * 78.2) * 43758.5 % 1) * j; return new THREE.Vector3(r.at(r.x, t) - fz * (dd + z(1)) + fx * z(2), y + z(3) * 0.8, r.at(r.z, t) + fx * (dd + z(1)) + fz * z(2)); };
         const B = wood ? 0.05 : 0.06, face = (a: THREE.Vector3, b: THREE.Vector3, g: THREE.Vector3, h: THREE.Vector3, want: THREE.Vector3, uw: number, vw: number, k: number): void => {
           const n = b.clone().sub(a).cross(h.clone().sub(a)).normalize(), f = n.dot(want) < 0; if (f) n.negate(); const o = pos.length / 3, u0 = rng.next(), v0 = rng.next(), S = wood ? 1.1 : 2.2;
-          for (const [p, u, v] of [[a, 0, 0], [b, uw, 0], [g, uw, vw], [h, 0, vw]] as const) { pos.push(p.x, p.y, p.z); nor.push(n.x, n.y, n.z); uv.push(u0 + u / S, v0 + v / S); const t = Math.sqrt(shade * k / 2); col.push(wood ? t * 0.8 : t * 0.86, wood ? t * 0.68 : t * 1.06, wood ? t * 0.58 : t * 1.18, n.y > 0.6 ? 1 : 0); dat.push(wood ? TIMBER : ICE, 0, 0, 0); }
+          for (const [p, u, v] of [[a, 0, 0], [b, uw, 0], [g, uw, vw], [h, 0, vw]] as const) { pos.push(p.x, p.y, p.z); nor.push(n.x, n.y, n.z); uv.push(u0 + u / S, v0 + v / S); const t = Math.sqrt(shade * k / 2); const cap = n.y > 0.6 ? 1 : 0, low = v > 0 && !cap && !wood ? 0.66 : 1; col.push(wood ? t * 0.8 : t * (0.40 + 0.52 * cap) * low, wood ? t * 0.68 : t * (0.66 + 0.30 * cap) * low, wood ? t * 0.58 : t * (0.88 + 0.12 * cap) * low, n.y > 0.6 ? 1 : 0); dat.push(wood ? TIMBER : FIRN, 0, 0, 0); }
           if (f) idx.push(o, o + 2, o + 1, o, o + 3, o + 2); else idx.push(o, o + 1, o + 2, o, o + 2, o + 3);
         };
         const L = e - s, rt = c(m, 1, 0).sub(c(m, 0, 0)), fw = c(e, 0, 0).sub(c(s, 0, 0)).normalize(), Y = new THREE.Vector3(0, 1, 0);
