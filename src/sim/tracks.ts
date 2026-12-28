@@ -35,9 +35,9 @@ export const PEAK: TrackDef = {
     { len: 62, grade: -0.1 },
     { len: 44, grade: -0.3 },
     { len: 100, grade: -0.24 },
-    { len: 100, turn: 34, grade: -0.15 },
-    { len: 120, turn: -52, grade: -0.14 },
-    { len: 90, turn: 30, grade: -0.12 },
+    { len: 100, turn: 44, grade: -0.15 },
+    { len: 26, grade: -0.14, hw: 9.6 }, { len: 66, turn: -84, grade: -0.14 }, { len: 28, grade: -0.14 },   // the bend between the ice walls: one long slide on blue ice
+    { len: 90, turn: 52, grade: -0.12, hw: 10.4 },
     // lake shore loop (snow around the lake)
     { len: 60, turn: 26, grade: -0.08, surf: 'snow', hw: 8.8, left: 'bank', right: 'bank', section: 'lake' },
     { len: 92, turn: 48, grade: -0.05 },
@@ -63,9 +63,9 @@ export const PEAK: TrackDef = {
     { len: 62, grade: -0.05, surf: 'snow', pipe: 0 },
     { len: 130, grade: -0.42, left: 'bank', right: 'bank' },
     // 6. Avalanche run: steep, fast, wide
-    { len: 150, turn: 40, grade: -0.27, hw: 11.6, section: 'avalanche' },
-    { len: 140, turn: -72, grade: -0.25 },
-    { len: 150, turn: 74, grade: -0.24 },
+    { len: 40, grade: -0.27, hw: 11.6, section: 'avalanche' }, { len: 84, turn: 74, grade: -0.27 }, { len: 26, grade: -0.27 },   // at full speed this is a drift, with the avalanche right behind
+    { len: 140, turn: -96, grade: -0.25 },
+    { len: 150, turn: 64, grade: -0.24 },
     { len: 130, turn: -52, grade: -0.2 },
     // 7. Village
     { len: 100, turn: -46, grade: -0.11, hw: 8, left: 'street', right: 'street', section: 'village' },
@@ -113,7 +113,7 @@ export const PEAK: TrackDef = {
   gaps: [
     { id: 'canyon', s0: 1847, s1: 1883, open: true, kind: 'canyon' },
     { id: 'crev1', s0: 2022, s1: 2029, d0: -20, d1: -2.5, open: true, kind: 'crevasse' },
-    { id: 'crev2', s0: 2104, s1: 2111, d0: 3.5, d1: 20, open: true, kind: 'crevasse' },
+    { id: 'crev2', s0: 2078, s1: 2085, d0: 3.5, d1: 20, open: true, kind: 'crevasse' },
     { id: 'crev3', s0: 2182, s1: 2189, d0: -20, d1: -3, open: true, kind: 'crevasse' },
   ],
   patches: [
@@ -134,13 +134,13 @@ export const PEAK: TrackDef = {
     { s: 1596, d: -6.6, r: 0.9, kind: 'tree' },
     // slalom between blocks that broke off the glacier
     { s: 1950, d: -3.2, r: 1.5, kind: 'ice' }, { s: 1970, d: 3.4, r: 1.7, kind: 'ice' }, { s: 1992, d: -4.4, r: 1.6, kind: 'ice' },
-    { s: 2064, d: 1.0, r: 1.7, kind: 'ice' },
+    { s: 2052, d: 1.6, r: 1.7, kind: 'ice' },
     { s: 2636, d: -3.0, r: 1.5, kind: 'ice' },
     { s: 3190, d: 4.6, r: 1.5, kind: 'rock' },
     { s: 3478, d: 1.5, r: 1.6, kind: 'ice' },
     { s: 3872, d: 0.5, r: 1.6, kind: 'ice' },
     // rocks swept onto the avalanche run
-    { s: 4206, d: -5.5, r: 1.7, kind: 'rock' }, { s: 4232, d: 0.5, r: 1.6, kind: 'rock' },
+    { s: 4206, d: -5.5, r: 1.7, kind: 'rock' }, { s: 4240, d: 8.6, r: 1.6, kind: 'rock' },
     { s: 4288, d: 5.5, r: 1.9, kind: 'rock' },
     { s: 4350, d: -8.5, r: 1.6, kind: 'rock' },
     { s: 4418, d: 7.6, r: 1.8, kind: 'rock' },
@@ -153,7 +153,7 @@ export const PEAK: TrackDef = {
   crates: [
     { s: 330, ds: [-6, -2, 2, 6] }, { s: 690, ds: [-5, -1.7, 1.7, 5] }, { s: 910, ds: [-5, -1.7, 1.7, 5] },
     { s: 1140, ds: [-5, -1.7, 1.7, 5] }, { s: 1486, ds: [-4.5, 0, 4.5] }, { s: 1746, ds: [-7, -2.4, 2.4, 7] },
-    { s: 2146, ds: [-6, -2, 2, 6] }, { s: 2474, ds: [-5, -1.7, 1.7, 5] }, { s: 2756, ds: [-5, -1.7, 1.7, 5] },
+    { s: 2222, ds: [-6, -2, 2, 6] }, { s: 2474, ds: [-5, -1.7, 1.7, 5] }, { s: 2756, ds: [-5, -1.7, 1.7, 5] },
     { s: 3042, ds: [-5, -1.7, 1.7, 5] }, { s: 3322, ds: [-6, -2, 2, 6] }, { s: 3664, ds: [-6, -2, 2, 6] },
     { s: 4262, ds: [-5, -1.5, 2] }, { s: 4606, ds: [-4, 0, 4] }, { s: 4812, ds: [-5, -1.7, 1.7, 5] },
   ],
