@@ -29,9 +29,10 @@ void guide(float part, float u, out vec4 p, out vec4 d) {
 }`;
 // powder between the camera and the driver opens a little around them, so the sled can always be made out
 const WINDOW = 'uniform vec3 uHero; varying vec3 vH;\nvoid window(vec4 mv, float size) { vec3 hv = (viewMatrix * vec4(uHero, 1.0)).xyz; vH = vec3((mv.xy * (hv.z / min(mv.z, -0.1)) - hv.xy - vec2(0.0, 0.25)) / vec2(1.7, 1.7), hv.z < -1.0 ? smoothstep(-0.6 - 0.4 * size, 0.3, mv.z - hv.z) : 0.0); }\n';
-const SEEN = '(1.0 - vH.z * 0.80 * (1.0 - smoothstep(0.35, 1.25, length(vH.xy))))';
+const SEEN = '(1.0 - vH.z * 0.80 * (1.0 - smoothstep(0.0, 1.9, length(vH.xy))))';
 const VERT = /* glsl */`
 precision highp float;
+uniform vec2 uG[${WALL_N}]; varying float vFoot; varying vec3 vS;   // height above the ground · the true lie of the surface, for its outline
 ${GUIDE}
 ${WINDOW}varying vec3 vP; varying vec3 vN; varying vec3 vL; varying vec3 vQ;   // vL = place in the rolling snow itself; vQ = billow, height 0..1, end of the arms
 #include <fog_pars_vertex>
@@ -53,12 +54,13 @@ vec3 shape(float part, float u, float a, out float lump, out vec3 up, out vec3 l
 void main() {
   vec3 up, t, l3, o; float l, l1; vec3 p = shape(position.z, position.x, position.y, l, up, l3), pu = shape(position.z, position.x + 0.006, position.y, l1, t, o), pa = shape(position.z, position.x, position.y + 0.008, l1, t, o);
   vec3 n = cross(pa - p, pu - p); n = dot(n, n) > 1e-12 ? normalize(n) : up; if (dot(n, up) < 0.0) n = -n;
-  vP = p; vN = normalize(mix(n, up, 0.55)); vL = l3; vQ = vec3(l, sin(position.y * 3.1416), position.z > 0.5 && position.z < 1.5 ? 1.0 : smoothstep(0.84, 0.60, position.x));
+  vP = p; vS = n; vN = normalize(mix(n, up, 0.55)); vL = l3; vQ = vec3(l, sin(position.y * 3.1416), position.z > 0.5 && position.z < 1.5 ? 1.0 : smoothstep(0.84, 0.60, position.x));
+  { vec4 gp, gd; guide(position.z, position.x, gp, gd); float gf = clamp(position.x, 0.0, 1.0) * ${(WALL_PART - 1).toFixed(1)}, gi = min(floor(gf), ${(WALL_PART - 2).toFixed(1)}); int gk = int(position.z + 0.5) * ${WALL_PART} + int(gi); vec2 lie = mix(uG[gk], uG[gk + 1], gf - gi); float in_ = dot(p.xz - gp.xz, normalize(gd.xz + 1e-5)); vFoot = p.y - gp.y - in_ * (in_ < 0.0 ? lie.x : lie.y); }
   vec4 mvPosition = viewMatrix * vec4(p, 1.0); window(mvPosition, 0.0); gl_Position = projectionMatrix * mvPosition;
   #include <fog_vertex>
 }`;
 const FRAG = /* glsl */`
-precision highp float; varying vec3 vH;
+precision highp float; varying vec3 vH; varying float vFoot; varying vec3 vS;
 uniform vec3 uSunDir, uSun, uAmb; uniform float uFade; varying vec3 vP; varying vec3 vN; varying vec3 vL; varying vec3 vQ;
 #include <fog_pars_fragment>
 ${NOISE}
@@ -72,7 +74,9 @@ void main() {
   // from within a few metres it is only drifting powder: the shape of the billows melts away, light and dark come from soft swirls
   float close = 1.0 - 0.38 * smoothstep(12.0, 45.0, distance(cameraPosition, vP)); n = normalize(mix(n - clamp(gr / ad, -1.6, 1.6), vec3(n.x * 0.3, 1.0, n.z * 0.3), close * 0.85) + 1e-5);
   float swirl = n3(vL * 0.13 + 3.0) * 0.6 + n3(vL * 0.37 + 9.0) * 0.4;
-  float al = mix(1.0, smoothstep(0.02, 0.55, rim + (g - 0.55) * 0.6), smoothstep(0.30, 0.85, vQ.y)) * smoothstep(0.0, 0.10, vQ.y) * uFade * vQ.z * ${SEEN};
+  float al = mix(1.0, smoothstep(0.02, 0.55, min(rim, abs(dot(normalize(vS), v)) * 1.25) + (g - 0.55) * 0.5), max(smoothstep(0.30, 0.85, vQ.y), smoothstep(42.0, 22.0, distance(cameraPosition, vP)))) * smoothstep(0.0, 0.10, vQ.y) * uFade * vQ.z * ${SEEN};
+  // it melts into the ground, and right in front of the camera it is only thin powder, never a bare wall
+  al *= smoothstep(0.0, 3.2, vFoot + swirl * 1.6 - 0.5) * smoothstep(4.0, 20.0, distance(cameraPosition, vP) + (swirl - 0.5) * 16.0);
 #ifdef SOFT
   if (al > 0.62 || al < 0.01) discard;
 #else
@@ -95,18 +99,19 @@ void main() {
 const CLOUD_VERT = /* glsl */`
 precision highp float;
 attribute vec4 c0, c1;   // piece, place along it, start of its way, size · turn, speed, picture, shade
-uniform vec3 uSunDir;
+uniform vec3 uSunDir; uniform vec2 uG[${WALL_N}];   // slope of the ground behind and in front of every guide place
 ${GUIDE}
 ${WINDOW}
-varying vec2 vUv; varying vec3 vW, vU; varying vec4 vC; flat varying vec2 vF;   // vF: picture, seen near the camera or not · light from the sun and from the sky from three sides · shade, back light, height above the ground, erosion · picture
+varying vec4 vG; varying vec2 vUv; varying vec3 vW, vU; varying vec4 vC; flat varying vec2 vF;   // vF: picture, seen near the camera or not · light from the sun and from the sky from three sides · shade, back light, height above the ground, erosion · picture
 #include <fog_pars_vertex>
 void main() {
   float part = mod(c0.x, 3.0), foot = step(2.5, c0.x), arm = 1.0 - step(0.5, part) * step(part, 1.5), t = fract(c0.z + uRoll * 0.085 * c1.y), cycle = floor(c0.z + uRoll * 0.085 * c1.y); vec4 p, d; float along = fract(c0.y + cycle * 0.381);
-  guide(part, along, p, d); vec2 dir = normalize(d.xz + 1e-5); float end = mix(1.0, smoothstep(1.0, 0.45, along), arm), H = p.w * mix(0.45, 1.0, end), a = mix(-0.02, 0.66, t), th = a * 3.1416, c = cos(th), s = max(sin(th), 0.0), in_ = (c > 0.0 ? c * 0.40 : c * 1.0) + 0.38 * s * s;
+  guide(part, along, p, d); vec2 dir = normalize(d.xz + 1e-5); float end = mix(1.0, smoothstep(1.0, 0.45, along), arm), H = p.w * mix(0.45, 1.0, end), rear = uRear * (1.0 - arm) * (1.0 - foot) * step(0.42, fract(c0.w * 7.31)), a = mix(mix(-0.02, 0.66, t), mix(1.02, 0.46, t), rear), th = a * 3.1416, c = cos(th), s = max(sin(th), 0.0), in_ = (c > 0.0 ? c * 0.40 : c * 1.0) + 0.38 * s * s;
+  float gf = along * ${(WALL_PART - 1).toFixed(1)}, gi = min(floor(gf), ${(WALL_PART - 2).toFixed(1)}); int gk = int(part + 0.5) * ${WALL_PART} + int(gi); vec2 lie = mix(uG[gk], uG[gk + 1], gf - gi);
   // the foot: smaller clouds that tumble out over the ground in front (on the slopes: down towards the road)
-  if (foot > 0.5) { in_ = mix(0.30, 0.74, t); s = 0.03 + 0.15 * sin(t * 3.1416) * c0.w; }
+  if (foot > 0.5) { in_ = uRear * (1.0 - arm) > 0.5 && fract(c0.w * 5.17) > 0.35 ? mix(-0.80, -1.25, t) : mix(0.30, 0.74, t); s = 0.03 + 0.15 * sin(t * 3.1416) * c0.w; }
   float grow = smoothstep(0.0, 0.22, t) * smoothstep(1.0, 0.80, t), size = H * mix(0.28, 0.52, c0.w) * mix(1.0, 0.52, foot) * (0.35 + 0.65 * grow) * step(0.001, grow);
-  vec3 w = p.xyz + vec3(dir.x * in_, s * (0.82 + 0.16 * c0.w) - foot * arm * max(in_ - 0.36, 0.0) * 0.5, dir.y * in_) * H;
+  vec3 w = p.xyz + vec3(dir.x * in_, s * (0.82 + 0.16 * c0.w) + foot * arm * max(in_ - 0.36, 0.0) * lie.y, dir.y * in_) * H;
   vec4 mv = viewMatrix * vec4(w, 1.0); float turn = c1.x + (t - 0.5) * 0.9 * sign(c1.x - 3.14), S = sin(turn), K = cos(turn); vec2 r = vec2(K, S), u = vec2(-S, K);
   float near = smoothstep(size * 0.35, size * 1.25, -mv.z);
   mv.xy += (r * position.x + u * position.y) * size * 1.28; vec3 wp = transpose(mat3(viewMatrix)) * mv.xyz + cameraPosition;
@@ -114,21 +119,22 @@ void main() {
   vW = max(vec3(dot(l, vec3(0.7071, 0.4082, 0.5774)), dot(l, vec3(-0.7071, 0.4082, 0.5774)), dot(l, vec3(0.0, -0.8165, 0.5774))), 0.0); vW *= vW;
   vec3 uv3 = mat3(viewMatrix) * vec3(0.0, 1.0, 0.0), k = normalize(vec3(dot(uv3.xy, r), dot(uv3.xy, u), uv3.z + 0.35)); vU = max(vec3(dot(k, vec3(0.7071, 0.4082, 0.5774)), dot(k, vec3(-0.7071, 0.4082, 0.5774)), dot(k, vec3(0.0, -0.8165, 0.5774))), 0.0); vU *= vU;   // the sky lights them from above, also against the sun
   float tow = max(dot(normalize(mv.xyz), sv), 0.0); tow *= tow;
-  vUv = position.xy * 0.5 + 0.5; float up_ = smoothstep(0.35, 1.0, s) * (0.6 + 0.4 * c); vC = vec4(c1.w * mix(0.66, 1.03, max(foot * 0.8, smoothstep(0.0, 0.85, s))), (0.10 + 0.80 * tow * tow) * up_, wp.y - p.y + foot * arm * max(in_ - 0.36, 0.0) * 0.5 * H, 1.0 - grow * uGrow); vF = vec2(mix(c1.z, c1.z + 7.0, t), near * smoothstep(0.0, 0.75, end));   // the ends of the arms are thin air
+  vUv = position.xy * 0.5 + 0.5; float up_ = smoothstep(0.35, 1.0, s) * (0.6 + 0.4 * c); vC = vec4(c1.w * mix(0.66, 1.03, max(foot * 0.8, smoothstep(0.0, 0.85, s))), (0.10 + 0.80 * tow * tow) * up_, 0.0, 1.0 - grow * uGrow); vG = vec4(dot(wp.xz - p.xz, dir), wp.y - p.y, lie); vF = vec2(mix(c1.z, c1.z + 7.0, t), near * smoothstep(0.0, 0.75, end));   // the ends of the arms are thin air
   vec4 mvPosition = mv; window(mv, size); gl_Position = projectionMatrix * mv; if (grow * near < 0.02 || H < 0.3) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
   #include <fog_vertex>
-}`.replace('uniform vec3 uSunDir;', 'uniform vec3 uSunDir; uniform float uGrow;');
+}`.replace('uniform vec3 uSunDir;', 'uniform vec3 uSunDir; uniform float uGrow; uniform float uRear;');
 const CLOUD_FRAG = /* glsl */`
 precision highp float; precision highp sampler2DArray;
 uniform sampler2DArray tAtlas, tMotion; uniform vec3 uSun, uAmb; varying vec3 vH;
-varying vec2 vUv; varying vec3 vW, vU; varying vec4 vC; flat varying vec2 vF;
+varying vec2 vUv; varying vec3 vW, vU; varying vec4 vC, vG; flat varying vec2 vF;
 #include <fog_pars_fragment>
 vec4 cell(vec2 uv, float f) { uv = clamp(uv, vec2(0.006), vec2(0.994)); return texture(tAtlas, vec3((mod(f, 4.0) + uv.x) * 0.25, (floor(f * 0.25) + 1.0 - uv.y) * 0.25, ${LAYER.BILLOW}.0)); }
 vec2 motion(vec2 uv, float f) { uv = clamp(uv, vec2(0.02), vec2(0.98)); return (texture(tMotion, vec3((mod(f, 4.0) + uv.x) * 0.25, (floor(f * 0.25) + 1.0 - uv.y) * 0.25, ${LAYER.BILLOW}.0)).rg - 0.50196) * vec2(0.5, -0.5); }
 void main() {
   float f0 = floor(vF.x), k = vF.x - f0, f1 = min(f0 + 1.0, 15.0);
   vec4 t = mix(cell(vUv - motion(vUv, f0) * k, f0), cell(vUv + motion(vUv, f1) * (1.0 - k), f1), k);
-  float al = clamp((t.a - vC.w * 0.95) / max(1.0 - vC.w * 0.95, 0.05), 0.0, 1.0) * smoothstep(-0.6, 0.9, vC.z);
+  float al = clamp((t.a - vC.w * 0.95) / max(1.0 - vC.w * 0.95, 0.05), 0.0, 1.0) * smoothstep(-0.2, 2.2, vG.y - vG.x * (vG.x < 0.0 ? vG.z : vG.w));
+  vec2 eb = min(vUv, 1.0 - vUv); al *= smoothstep(0.0, 0.09, min(eb.x, eb.y));   // nothing may reach the border of its picture
   al = smoothstep(0.0, 1.0, al * 1.15) * vF.y * ${SEEN}; if (al < 0.012) discard;
   // the light of the sun, the glow that comes through the thin crest when it stands behind the cloud, and the sky from above
   float thin = 1.0 - t.a, sky = dot(t.rgb, vU), sun = dot(t.rgb, vW) * 1.05 + vC.y * (0.30 + 0.45 * thin + 0.35 * sky); sun = max(sun, 0.06) + 0.08 + 0.36 * sky * sky;
@@ -142,8 +148,11 @@ void main() {
 export class SnowWall {
   readonly mesh = new THREE.Group(); private readonly mats: THREE.ShaderMaterial[] = []; private readonly geo: THREE.BufferGeometry; private readonly puffs: THREE.InstancedBufferGeometry;
   /** Set these before every frame: place on the ground, height there, direction towards the racers. */
-  readonly points = Array.from({ length: WALL_N }, () => ({ x: 0, y: 0, z: 0, h: 0, dx: 0, dz: 1 }));
+  readonly points = Array.from({ length: WALL_N }, () => ({ x: 0, y: 0, z: 0, h: 0, dx: 0, dz: 1, back: 0, front: 0 }));
+  private readonly G = Array.from({ length: WALL_N }, () => new THREE.Vector2());
   private readonly P = Array.from({ length: WALL_N }, () => new THREE.Vector4()); private readonly D = Array.from({ length: WALL_N }, () => new THREE.Vector4(0, 0, 1, 0));
+  /** 1 = the camera is behind the front: clouds must cover the back of the wave as well. */
+  private readonly rear = { value: 0 };
   private readonly roll_ = { value: 0 }; private readonly fade_ = { value: 0 }; private fade = 0; private roll = 0; private want = false;
   private readonly c0: Float32Array; private readonly c1: Float32Array; private readonly order: { k: number; z: number }[]; private sorted = -1;
   constructor(assets: FxAssets, light: FxLight, quality: 0 | 1 | 2, hero: THREE.Vector3) {
@@ -155,7 +164,7 @@ export class SnowWall {
     }
     const g = this.geo = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
     for (const soft of [false, true]) {
-      const m = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, defines: soft ? { SOFT: 1 } : {}, fog: true, toneMapped: false, side: THREE.DoubleSide, uniforms: { ...fogUniforms(), ...lightUniforms(light), uP: { value: this.P }, uD: { value: this.D }, uRoll: this.roll_, uHero: { value: hero }, uFade: this.fade_ },
+      const m = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, defines: soft ? { SOFT: 1 } : {}, fog: true, toneMapped: false, side: THREE.DoubleSide, uniforms: { ...fogUniforms(), ...lightUniforms(light), uP: { value: this.P }, uD: { value: this.D }, uG: { value: this.G }, uRoll: this.roll_, uHero: { value: hero }, uFade: this.fade_ },
         ...(soft ? { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor } : {}) }); m.name = soft ? 'fx-snowwall-rim' : 'fx-snowwall';
       const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.matrixAutoUpdate = false; o.name = m.name; o.renderOrder = soft ? 1 : 0; this.mats.push(m); this.mesh.add(o);
     }
@@ -169,7 +178,7 @@ export class SnowWall {
     this.c0 = new Float32Array(c0); this.c1 = new Float32Array(c1); this.order = Array.from({ length: all }, (_, k) => ({ k, z: 0 }));
     for (const n of ['c0', 'c1']) (q.getAttribute(n) as THREE.InstancedBufferAttribute).setUsage(THREE.DynamicDrawUsage);
     {
-      const m = new THREE.ShaderMaterial({ vertexShader: CLOUD_VERT, fragmentShader: CLOUD_FRAG, fog: true, toneMapped: false, side: THREE.DoubleSide, uniforms: { ...fogUniforms(), ...lightUniforms(light), uP: { value: this.P }, uD: { value: this.D }, uRoll: this.roll_, uHero: { value: hero }, uGrow: this.fade_, tAtlas: { value: assets.atlas }, tMotion: { value: assets.motion } },
+      const m = new THREE.ShaderMaterial({ vertexShader: CLOUD_VERT, fragmentShader: CLOUD_FRAG, fog: true, toneMapped: false, side: THREE.DoubleSide, uniforms: { ...fogUniforms(), ...lightUniforms(light), uP: { value: this.P }, uD: { value: this.D }, uG: { value: this.G }, uRoll: this.roll_, uHero: { value: hero }, uGrow: this.fade_, uRear: this.rear, tAtlas: { value: assets.atlas }, tMotion: { value: assets.motion } },
         transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor }); m.name = 'fx-snowcloud';
       const o = new THREE.Mesh(q, m); o.frustumCulled = false; o.matrixAutoUpdate = false; o.name = m.name; o.renderOrder = 2; this.mats.push(m); this.mesh.add(o);
       o.onBeforeRender = (_r, _s, cam) => this.sort(cam);
@@ -179,10 +188,11 @@ export class SnowWall {
   /** Clouds far away first. The same way over the wall as in the shader, only coarser. */
   private sort(cam: THREE.Camera): void {
     if (this.sorted === this.roll) return; this.sorted = this.roll;
-    const e = cam.matrixWorld.elements, fx = -e[8], fy = -e[9], fz = -e[10], roll = this.roll_.value * 0.085, A = this.c0, B = this.c1, fr = (v: number): number => v - Math.floor(v);
+    const e = cam.matrixWorld.elements, mid = WALL_PART + (WALL_PART >> 1), mp = this.P[mid], md = this.D[mid], rear = this.rear.value = (e[12] - mp.x) * md.x + (e[14] - mp.z) * md.z < 0 ? 1 : 0;
+    const fx = -e[8], fy = -e[9], fz = -e[10], roll = this.roll_.value * 0.085, A = this.c0, B = this.c1, fr = (v: number): number => v - Math.floor(v);
     for (const o of this.order) {
       const i = o.k * 4, w = A[i + 2] + roll * B[i + 1], t = fr(w), u = fr(A[i + 1] + Math.floor(w) * 0.381) * (WALL_PART - 1), n = Math.min(WALL_PART - 2, Math.floor(u)), k = (A[i] % 3) * WALL_PART + n, f = u - n, p = this.P[k], q = this.P[k + 1], d = this.D[k], g = this.D[k + 1];
-      const H = p.w + (q.w - p.w) * f, th = (0.68 * t - 0.02) * Math.PI, c = Math.cos(th), ft = A[i] > 2.5, s = ft ? 0.1 : Math.max(0, Math.sin(th)), into = (ft ? 0.3 + 0.44 * t : (c > 0 ? c * 0.4 : c) + 0.38 * s * s) * H;
+      const H = p.w + (q.w - p.w) * f, ft = A[i] > 2.5, front = A[i] % 3 === 1, th = (rear && front && !ft && fr(A[i + 3] * 7.31) >= 0.42 ? 1.02 - 0.56 * t : 0.68 * t - 0.02) * Math.PI, c = Math.cos(th), s = ft ? 0.1 : Math.max(0, Math.sin(th)), into = (ft ? (rear && front && fr(A[i + 3] * 5.17) > 0.35 ? -0.8 - 0.45 * t : 0.3 + 0.44 * t) : (c > 0 ? c * 0.4 : c) + 0.38 * s * s) * H;
       o.z = (p.x + (q.x - p.x) * f + (d.x + (g.x - d.x) * f) * into) * fx + (p.y + (q.y - p.y) * f + s * 0.9 * H) * fy + (p.z + (q.z - p.z) * f + (d.z + (g.z - d.z) * f) * into) * fz;
     }
     this.order.sort((a, b) => b.z - a.z);
@@ -192,7 +202,7 @@ export class SnowWall {
   /** Call after filling `points` for as long as the avalanche runs. grow 0..1 = how far it has risen. */
   show(grow: number): void {
     this.want = true; let along = 0;
-    this.points.forEach((q, i) => { const o = this.points[i - 1]; if (i % WALL_PART === 0) along = 100 * (i / WALL_PART); else along += Math.hypot(q.x - o.x, q.z - o.z); this.P[i].set(q.x, q.y, q.z, Math.max(0.01, q.h * grow)); this.D[i].set(q.dx, 0, q.dz, along); });
+    this.points.forEach((q, i) => { const o = this.points[i - 1]; if (i % WALL_PART === 0) along = 100 * (i / WALL_PART); else along += Math.hypot(q.x - o.x, q.z - o.z); this.P[i].set(q.x, q.y, q.z, Math.max(0.01, q.h * grow)); this.D[i].set(q.dx, 0, q.dz, along); this.G[i].set(q.back, q.front); });
   }
   update(dt: number): void {
     const on = this.want; if (dt > 0) this.want = false; this.roll += dt * 2.2;

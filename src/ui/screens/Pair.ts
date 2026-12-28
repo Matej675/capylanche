@@ -45,10 +45,10 @@ export class PairScreen extends Screen {
     this.card = new PairCard(ui);
     const step = (n: number, art: string, t: string): HTMLElement => h('li', 'step', h('b', 'num', String(n)), raw('art', art), h('span', '', t));
     const steps = h('ol', 'steps', step(1, STEP_SCAN, 'Scan the code with your phone camera'), step(2, STEP_TURN, 'Open the link and turn the phone sideways'), step(3, STEP_PLAY, 'Your phone steers, this screen shows the race'));
-    const left = panel('qrbox', snow(), this.card.qr), codes = h('div', 'codebox', h('span', '', 'Room code'), this.card.code);
+    const left = panel('qrbox', snow(), this.card.qr), codes = panel('codebox', h('span', '', 'Room code'), this.card.code), state = panel('statebox', this.card.state);
     const title = sign('Grab your phone');
-    this.el.append(title, left, steps, codes, this.card.state);
-    this.stagger(title, left, codes, steps, this.card.state);
+    this.el.append(title, left, steps, codes, state);
+    this.stagger(title, left, codes, steps, state);
   }
   override enter(): void { this.ui.stages.get('title')?.view('pair'); this.link(this.ui.link.state); }
   link(s: LinkState): void {

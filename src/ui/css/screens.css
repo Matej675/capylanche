@@ -18,7 +18,7 @@
 .step { position: relative; display: flex; align-items: center; gap: 3rem; height: 15.4rem; padding: 1.6rem 4rem 1.6rem 3rem; font-size: 2.9rem; }
 .step .art { width: 17rem; height: 11.9rem; flex: none; }
 .step .num { font: 400 5.4rem/1 Capy; color: var(--lantern); width: 4.4rem; text-align: center; }
-.pair .codebox { position: absolute; left: var(--m); top: 67rem; width: 50rem; }
+.pair .codebox { position: absolute; left: var(--m); top: 66.4rem; width: 50rem; height: 12rem; padding: 0 2.4rem; }
 .codebox { display: flex; align-items: center; justify-content: space-between; font-size: 2.6rem; }
 .code { display: flex; gap: 1rem; }
 .code b { width: 7.6rem; height: 8.6rem; display: grid; place-items: center; font: 400 5.2rem/1 Capy; color: #1c3350; border-radius: 1.4rem; background: linear-gradient(#fafdff, #bfe1f0); box-shadow: 0 .5rem 0 #6fa8c4, inset 0 .2rem 0 #fff; }
@@ -26,7 +26,7 @@
 .linkstate .ico { width: 4.4rem; height: 4.4rem; color: var(--ice); }
 .linkstate.connected { color: #c9f5d8; } .linkstate.connected .ico { color: #7fe0a6; animation: pop .4s var(--spring); }
 .linkstate.offline .ico { color: var(--lantern); }
-.pair .linkstate { position: absolute; left: 60rem; top: 68.6rem; text-shadow: 0 .2rem .8rem rgba(8, 18, 36, .9); }
+.pair .statebox { position: absolute; left: 60rem; right: var(--m); top: 66.4rem; height: 12rem; padding: 0 3rem; display: flex; align-items: center; }
 .spin { animation: spin 5s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes pop { from { transform: scale(0); } }

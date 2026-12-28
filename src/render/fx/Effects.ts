@@ -50,7 +50,7 @@ type RGB = readonly [number, number, number];
 /** charge colours: faint white, blue, orange, purple */
 const DRIFT: readonly RGB[] = [[1.0, 1.5, 2.0], [0.35, 1.9, 9.0], [9.5, 2.9, 0.25], [5.2, 0.75, 9.5]];
 /** The thrown snow takes on the colour of the charge: glowing sparks alone are lost on a white slope. */
-const DRIFT_SNOW: readonly RGB[] = [[1, 1, 1], [0.66, 0.92, 1.38], [1.34, 0.93, 0.62], [1.0, 0.74, 1.36]];
+const DRIFT_SNOW: readonly RGB[] = [[1, 1, 1], [0.88, 0.98, 1.13], [1.10, 0.99, 0.90], [1.0, 0.92, 1.12]];   // the snow stays white with a breath of colour; the sparks and the glow carry the rest
 const BOOST_COL: readonly RGB[] = [[8.0, 3.6, 0.8], [0.6, 2.4, 9.0], [9.5, 3.0, 0.35], [5.4, 0.9, 9.5]];
 const PARTY: readonly RGB[] = [[1.0, 0.18, 0.16], [1.0, 0.72, 0.10], [0.16, 0.62, 1.0], [0.25, 0.85, 0.35], [0.95, 0.30, 0.75], [1.0, 0.95, 0.85]];
 const TRACK_HALF: Record<string, number> = { classic: 0.115, bob: 0.13, ring: 0.34, skeleton: 0.085, log: 0.19, tub: 0.15 };

@@ -233,7 +233,10 @@ export class Session {
     const T = this.race.track, m = T.main, W = this.fx.wall.points, land = this.d.world.terrain, reach = clamp(gap, 10, 90) + 24 + 58 * near, half = m.at(m.hw, front) + 26;
     const put = (i: number, s: number, d: number, h: number, fwd: number, inn: number): void => {
       const q = W[i], S = clamp(s, 2, m.length - 4), p = T.pointOn(m, S, d, 0), fx = m.at(m.fx, S), fz = m.at(m.fz, S), side = d < 0 ? -1 : 1;
-      q.x = p.x; q.z = p.z; q.y = Math.abs(d) < m.at(m.hw, S) ? p.y : Math.min(p.y + 9, land.height(p.x, p.z)); q.h = h;
+      const at = (s1: number, d1: number): number => { const a = T.pointOn(m, clamp(s1, 2, m.length - 4), d1, 0); return Math.abs(d1) < m.at(m.hw, clamp(s1, 2, m.length - 4)) ? a.y : Math.min(p.y + 9, land.height(a.x, a.z)); };
+      q.x = p.x; q.z = p.z; q.y = at(S, d); q.h = h;
+      // the lie of the land behind and in front of this place, so that no cloud is cut off by the slope
+      q.back = (q.y - (inn ? at(S, d + side * 9) : at(S - 9, d))) / 9; q.front = ((inn ? at(S, d - side * 9) : at(S + 9, d)) - q.y) / 9;
       q.dx = fx * fwd + fz * inn * side; q.dz = fz * fwd - fx * inn * side;   // towards the racers (right of the road is -fz, fx)
     };
     for (let i = 0; i < WALL_PART; i++) {

@@ -164,16 +164,17 @@ export function groundMaterial(tx: GroundTextures, look: GroundLook, sunDir: THR
           #endif
           vec2 q = p * 0.115; vec3 i1 = texture2D(tIce, q).xyz, in1 = texture2D(tIceN, q).xyz; vec3 dp = texture2D(tIce, p1 * 0.074 + 0.31).xyz; float dp2 = texture2D(tIce, p2 * 0.031 + 0.7).x;
           #if !(defined(INSIDE) && !defined(ROAD))
-          if (sd > 0.01) { vec3 w1 = vWp - in_ * 0.55, w2 = vWp - in_ * 1.9; i1 = mix(i1, texture2D(tIce, SIDE(vWp) * 0.115).xyz, sd); in1 = mix(in1, texture2D(tIceN, SIDE(vWp) * 0.115).xyz, sd); dp = mix(dp, texture2D(tIce, SIDE(w1) * 0.074 + 0.31).xyz, sd); dp2 = mix(dp2, texture2D(tIce, SIDE(w2) * 0.031 + 0.7).x, sd); }
+          // walls: two sizes of the network, in patches, so that nothing repeats
+          if (sd > 0.01) { vec3 w1 = vWp - in_ * 0.55, w2 = vWp - in_ * 1.9; float big_ = smoothstep(0.38, 0.62, texture2D(tSnow, SIDE(vWp) * 0.011 + 0.37).z); vec3 iw = mix(texture2D(tIce, SIDE(vWp) * 0.115).xyz, texture2D(tIce, mat2(0.81, -0.59, 0.59, 0.81) * SIDE(vWp) * 0.043).xyz, big_); i1 = mix(i1, iw, sd); in1 = mix(in1, texture2D(tIceN, SIDE(vWp) * 0.115).xyz, sd); dp = mix(dp, texture2D(tIce, SIDE(w1) * 0.074 + 0.31).xyz, sd); dp2 = mix(dp2, texture2D(tIce, SIDE(w2) * 0.031 + 0.7).x, sd); }
           #endif
           float frost = smoothstep(0.60, 0.86, macro * 0.65 + sA.z * 0.45), edge = smoothstep(0.12, 0.62, iceW + (h - 0.5) * 0.55); frost = max(frost, 1.0 - edge);
           #if defined(INSIDE) && !defined(ROAD)
           frost *= 0.3;                                    // inside the glacier the walls are clear
           #endif
           float plate = smoothstep(0.10, 0.80, dp.y), soft_ = texture2D(tIce, q, 3.0).x, crack1 = clamp((i1.x - soft_) * 2.6 - 0.12, 0.0, 1.0) * (0.35 + 0.65 * near) + 0.30 * smoothstep(0.45, 0.95, i1.x), crack2 = smoothstep(0.55, 0.95, dp.x);
-          plate = mix(0.42, plate, 0.35 + 0.65 * near); vec3 ic = mix(cIceD * 0.50, mix(cIceD, cIceL, 0.40), plate * 0.75 + dp2 * 0.35);           // dark and light plates
+          plate = mix(0.42, plate, mix(0.35, 0.10, sd) + mix(0.65, 0.90, sd) * near); vec3 ic = mix(cIceD * 0.50, mix(cIceD, cIceL, 0.40), plate * 0.75 + dp2 * 0.35);           // dark and light plates
           ic += vec3(0.10, 0.34, 0.44) * crack2 * 0.8 + cIceL * smoothstep(0.35, 0.9, dp2) * 0.10;
-          ic = mix(ic, vec3(0.78, 0.92, 1.0), crack1 * mix(0.45, 0.85, mid));                          // white, sharp cracks on top
+          ic = mix(ic, vec3(0.78, 0.92, 1.0), crack1 * mix(0.45, 0.85, mid) * mix(1.0, smoothstep(75.0, 14.0, dist) * 0.8 + 0.12, sd));                          // white, sharp cracks on top
           #ifdef ROAD
           { // skate scratches and wind-blown snow lie along the road
             vec3 st = texture2D(tGroomed, vRoad.yx * vec2(0.075, 0.014) + 0.13).xyz; frost = clamp(frost * 0.45 + smoothstep(0.74, 1.0, st.z * 0.62 + sA.z * 0.45) * 0.35 * (1.0 - sd) + smoothstep(0.82, 1.04, abs(vRoad.z)) * 0.6 * (1.0 - sd), 0.0, 1.0); }
