@@ -21,6 +21,8 @@ export const SPEED = {
 };
 
 export const STEER = {
+  uphill: 1.2,             // rad off the road direction from which the slope pulls the nose back down: nobody ever rides up the hill
+  downhill: 6,             // how firmly (per second)
   yawRate: 0.88,           // full-stick turn rate at normal speed
   yawRateSlow: 2.0,        // full-stick turn rate when slow
   slowSpeed: 9,            // below this the slow rate applies fully
@@ -128,6 +130,7 @@ export const WALL = {
 export const RESCUE = {
   fallDepth: 9,            // metres below the track that count as fallen
   time: 1.55,              // rescue length, must stay below 2
+  lost: 7,                 // seconds without getting any further before somebody is put back on the road
   speedAfter: 17,
 };
 

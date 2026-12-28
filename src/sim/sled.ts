@@ -90,6 +90,8 @@ export class Sled {
   /** Sum of time spent nearly standing still, for tests. */
   stuckT = 0;
   maxStuck = 0;
+  /** Furthest point so far and the time since it last moved on: turning in circles is being stuck too. */
+  private bestS = 0; idleT = 0; maxIdle = 0;
   pace = 1;               // target speed multiplier from difficulty and catch-up
   buried = 0;             // in the avalanche 0..1
   /** Routes used, for statistics. */
@@ -240,6 +242,8 @@ export class Sled {
     this.surface = this.track.surface(this.route, this.p.s, this.p.d);
     if (this.speed < 4 && !this.busy && !this.finished) { this.stuckT += dt; if (this.stuckT > 1.8) { this.stuckT = 0; this.startRescue('stuck'); } } else this.stuckT = 0;
     if (this.stuckT > this.maxStuck) this.maxStuck = this.stuckT;
+    if (this.finished || this.progress > this.bestS + 3 || this.progress < this.bestS - 400) { this.bestS = this.progress; this.idleT = 0; }
+    else if (!this.busy) { this.idleT += dt; if (this.idleT > this.maxIdle) this.maxIdle = this.idleT; if (this.idleT > RESCUE.lost) { this.idleT = 0; this.startRescue('stuck'); } }
     c.driftPress = false;
   }
 
@@ -327,6 +331,7 @@ export class Sled {
       const want = (inn > 0 ? lerp(DRIFT.rateMid, DRIFT.rateIn, inn) : lerp(DRIFT.rateMid, DRIFT.rateOut, -inn)) * handling / st.driftWide * lerp(1, surf.grip, 0.3);
       this.driftRate = damp(this.driftRate, want, DRIFT.response, dt);
       let vyaw = Math.atan2(this.vx, this.vz) - this.driftDir * this.driftRate * dt * clamp(26 / Math.max(14, sp), 0.75, 1.25);
+      { const o = this.uphill(vyaw); if (o) vyaw += o * (1 - Math.exp(-STEER.downhill * dt)); }
       const slip = DRIFT.slip + DRIFT.slipIn * Math.max(0, inn);
       this.yaw = vyaw + wrapPi(damp(wrapPi(this.yaw - vyaw), -this.driftDir * slip, 9, dt));
       sp = this.approach(sp, target, dt, st.accel, boosted, c.brake);
@@ -342,6 +347,7 @@ export class Sled {
     const rate = lerp(STEER.yawRate, STEER.yawRateSlow, slow) * handling;
     if (this.exitT > 0) this.yaw += wrapPi(Math.atan2(this.vx, this.vz) - this.yaw) * (1 - Math.exp(-7 * dt));
     this.yaw -= steer * rate * dt;
+    { const o = this.uphill(this.yaw); if (o) this.yaw += o * (1 - Math.exp(-STEER.downhill * dt)); }
     if (this.hit) { // glide along the road while spinning
       const ry = r.at(r.yaw, this.p.s); this.yaw += wrapPi(ry - this.yaw) * (1 - Math.exp(-3 * dt));
     }
@@ -360,6 +366,12 @@ export class Sled {
     if (pipe > 0.05) { this.vx += this.nx * pull * pipe; this.vz += this.nz * pull * pipe; }
     // a banked bend carries the sled round: only the part across the road, so nobody gains speed from it
     else { const rx = -r.at(r.fz, this.p.s), rz = r.at(r.fx, this.p.s), a = (this.nx * rx + this.nz * rz) * pull * STEER.bank; this.vx += rx * a; this.vz += rz * a; }
+  }
+
+  /** How far a heading has to come back to point down the hill again. 0 while it does. */
+  private uphill(yaw: number): number {
+    const r = this.route, o = wrapPi(Math.atan2(r.at(r.fx, this.p.s), r.at(r.fz, this.p.s)) - yaw);
+    return o > STEER.uphill ? o - STEER.uphill : o < -STEER.uphill ? o + STEER.uphill : 0;
   }
 
   private approach(v: number, target: number, dt: number, accel: number, boosted: boolean, brake: boolean): number {
@@ -512,6 +524,7 @@ export class Sled {
         const v = Math.hypot(this.vx, this.vz), want = Math.max(10, sp * lerp(0.94, o.kind === 'hay' ? 0.74 : 0.55, clamp01(-vn / Math.max(1, sp)))); const k = Math.min(1.5, want / Math.max(1, v)); this.vx *= k; this.vz *= k;
         // always slide off to the free side and on down the hill: nobody ends up standing in front of a rock
         { let tx = -nz, tz = nx; if (tx * fx + tz * fz < 0) { tx = -tx; tz = -tz; } const vt = this.vx * tx + this.vz * tz, need = 10 - vt; if (need > 0) { this.vx += tx * need; this.vz += tz * need; } }
+        if (-vn > 2) this.exitT = Math.max(this.exitT, 0.28);   // the nose follows the way out
         if (-vn > 6 && o.kind !== 'hay') { this.endDrift(false); if (!this.hit) this.wobble(0.5, 1); }
         if (-vn > 2 && this.wallT > 0.3) this.emit({ type: 'wall', id: this.index, strength: -vn, x: this.x - nx * 0.6, y: this.y + 0.5, z: this.z - nz * 0.6, surf: o.kind });
         this.wallT = 0;

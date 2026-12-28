@@ -178,7 +178,15 @@ export class Rival {
     const race = this.race, t = race.track, me = this.sled;
     if (me.route !== t.main) { if (this.plan === me.route.id && me.p.s > me.route.sepS + 20) this.plan = null; return; }
     const s = me.p.s;
-    if (this.plan) { const o = t.route(this.plan); if (s > o.forkS1 + 30 || (o.closed && s > o.forkS0 - 30)) this.plan = null; return; }
+    if (this.plan) {
+      const o = t.route(this.plan), fork = o.side!.entry === 'fork', len = Math.max(1, o.forkS1 - o.forkS0);
+      let miss = s > o.forkS1 + (fork ? 8 : 30) || (o.closed && s > o.forkS0 - 30);
+      if (fork && !miss && s > o.forkS0 + len * 0.6) { // drove past the entrance: forget it, there is rock between the two roads now
+        const q = (s - o.forkS0) * o.sepS / len; miss = Math.abs((me.z - o.at(o.z, q)) * o.at(o.fx, q) - (me.x - o.at(o.x, q)) * o.at(o.fz, q)) > o.at(o.hw, q) + 4;
+      }
+      if (miss) this.plan = null;
+      return;
+    }
     for (let i = 1; i < t.routes.length; i++) {
       const o = t.routes[i], a = o.forkS0 - s;
       if (a < 0 || a > 95 || this.decided.has(o.id)) continue;
