@@ -191,7 +191,7 @@ export class Sled {
   private endDrift(reward: boolean): void {
     if (!this.driftDir) return;
     const lvl = this.driftLevel;
-    this.driftDir = 0; this.driftCharge = 0; this.driftLevel = 0;
+    this.lastDrift = this.driftDir; this.sinceDrift = 0; this.driftDir = 0; this.driftCharge = 0; this.driftLevel = 0;
     if (reward) {
       const vyaw = Math.atan2(this.vx, this.vz), a = wrapPi(this.yaw - vyaw) * DRIFT.exitPull, sp = Math.hypot(this.vx, this.vz);
       this.vx = Math.sin(vyaw + a) * sp; this.vz = Math.cos(vyaw + a) * sp;
@@ -201,7 +201,11 @@ export class Sled {
     this.emit({ type: 'driftEnd', id: this.index, level: reward ? lvl : 0 });
   }
 
+  private lastDrift = 0; private sinceDrift = 9; private wag = false;
+  /** No bend here or just ahead. */
+  private straight(): boolean { const r = this.route, s = this.p.s; for (const e of [-14, 0, 14, 30]) if (Math.abs(r.at(r.k, clamp(s + e, 0, r.length - 1))) > 0.005) return false; return true; }
   private startDrift(dir: number): void {
+    this.wag = dir === -this.lastDrift && this.sinceDrift < DRIFT.zigzagTime;
     this.driftDir = dir; this.driftCharge = 0; this.driftLevel = 0; this.driftRate = DRIFT.rateMid * 0.8; this.arm = 0;
     this.emit({ type: 'driftStart', id: this.index, dir });
   }
@@ -322,6 +326,7 @@ export class Sled {
     if (boosted) surfMul = Math.max(surfMul, lerp(surfMul, 1, 0.75));
     let target = SPEED.base * st.top * surfMul * slopeMul * this.pace * (this.route.side?.flow ?? 1 + (SPEED.finale - 1) * clamp01((this.p.s - this.homeS) / SPEED.finaleRamp));
     if (boosted) target *= this.boostPower;
+    this.sinceDrift += dt;
     if (this.slipOn) target *= 1.045;
     if (this.slowT > 0) target *= this.slowMul;
     if (this.driftDir) target *= DRIFT.speedKeep; else target *= 1 - Math.abs(steer) * STEER.turnDrag;
@@ -341,7 +346,7 @@ export class Sled {
       sp = this.approach(sp, target, dt, st.accel, boosted, c.brake);
       this.vx = Math.sin(vyaw) * sp; this.vz = Math.cos(vyaw) * sp;
       const before = this.driftLevel;
-      this.driftCharge += dt * (inn > 0 ? lerp(1, DRIFT.chargeIn, inn) : lerp(1, DRIFT.chargeOut, -inn)) * surf.drift;
+      this.driftCharge += dt * (inn > 0 ? lerp(1, DRIFT.chargeIn, inn) : lerp(1, DRIFT.chargeOut, -inn)) * surf.drift * (this.wag && this.straight() ? DRIFT.zigzag : 1);
       this.driftLevel = this.driftCharge >= DRIFT.chargeTimes[2] ? 3 : this.driftCharge >= DRIFT.chargeTimes[1] ? 2 : this.driftCharge >= DRIFT.chargeTimes[0] ? 1 : 0;
       if (this.driftLevel > before) this.emit({ type: 'driftLevel', id: this.index, level: this.driftLevel });
       return;

@@ -219,10 +219,14 @@ export class Session {
     if (this.yetiKind !== y.phase) this.yetiKind = y.phase;
   }
 
-  /** Keeps the camera inside a tunnel when the sled scrapes along its wall. */
+  /** Keeps the camera inside a tunnel, and out of the cliffs beside the open road, when the sled scrapes along the wall. */
   private cage(q: { x: number; z: number }): void {
-    const me = this.race.sleds[this.watch], r = me.route; if (r.side?.edge !== 'tunnel' || me.rescueT > 0) return;
+    const me = this.race.sleds[this.watch], r = me.route, tunnel = r.side?.edge === 'tunnel'; if (me.rescueT > 0) return;
     const T = this.race.track, p = this.cagePlace; p.s = me.p.s - 6; T.project(r, q.x, q.z, p, 12);
+    if (!tunnel) {
+      const right = p.d > 0, i = r.idx(p.s), e = (right ? r.right : r.left)[i], room = r.hw[i] + (e === 'rock' || e === 'ice' ? 1.3 : e === 'bank' ? 3.2 : 99), x = Math.abs(p.d) - room + 1.2; if (x <= 0) return;
+      const fx = r.at(r.fx, p.s), fz = r.at(r.fz, p.s), k = (x - 1.2 * (1 - Math.exp(-x / 1.2))) / (Math.hypot(fx, fz) || 1) * (right ? 1 : -1); q.x += fz * k; q.z -= fx * k; return;
+    }
     const right = p.d > 0, over = Math.abs(p.d) - ((right ? r.at(r.wallR, p.s) : r.at(r.wallL, p.s)) - 1.0); if (over <= 0) return;
     const fx = r.at(r.fx, p.s), fz = r.at(r.fz, p.s), k = over / (Math.hypot(fx, fz) || 1) * (right ? 1 : -1); q.x += fz * k; q.z -= fx * k;
   }

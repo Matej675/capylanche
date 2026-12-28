@@ -141,9 +141,9 @@ export class RacerView {
     this.held?.removeFromParent(); this.held = null; this.heldId = id; this.swing = 0;
     if (h) { this.held = makeItem(h.model, this.s.isPlayer ? 0 : 1); (h.at === 'shoulder' ? this.capy.shoulderMount : this.capy.rightPaw).add(this.held); if (h.at === 'paw' && h.model === 'grenade') this.held.scale.setScalar(1); const g = this.held.getObjectByName(h.model === 'harpoon' ? 'grip2' : 'grip'); if (g && h.at === 'shoulder') { this.pose.aimY = g.position.y; this.pose.aimZ = g.position.z; } }
   }
-  /** The tube on the shoulder points where the shot goes: along the way the sled travels, not along its nose in a drift, and to the rear for a shot backwards. */
+  /** The tube on the shoulder points where the shot goes: along the way the sled travels rather than its nose, as far as the shoulders allow in a drift, and to the rear for a shot backwards. */
   private barrel(k: number): void {
-    const s = this.s, slip = s.speed > 4 ? clamp(wrapPi(Math.atan2(s.vx, s.vz) - this.yaw), -0.75, 0.75) : 0, want = this.back && this.useT > 0 ? Math.PI : slip - clamp(this.look * 0.35, -0.35, 0.35) * this.aim;
+    const s = this.s, slip = s.speed > 4 ? 0.5 * Math.tanh(wrapPi(Math.atan2(s.vx, s.vz) - this.yaw) / 0.5) : 0, want = this.back && this.useT > 0 ? Math.PI : slip - clamp(this.look * 0.35, -0.35, 0.35) * this.aim;
     this.swing += wrapPi(want - this.swing) * k; if (this.held) this.held.rotation.y = this.swing;
   }
   /** The tube is empty after the shot. */

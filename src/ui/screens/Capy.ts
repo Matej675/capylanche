@@ -9,7 +9,7 @@ import type { Ui } from '../Ui';
 
 export class CapyScreen extends Screen {
   private readonly name = h('h2', '');
-  private readonly blurb = h('p', '');
+  private readonly blurb = h('p', 'motto');
   private readonly plate = h('div', 'nameplate', this.name, this.blurb);
   private readonly note = h('div', 'locknote');
   private readonly labels: Record<'hat' | 'scarf' | 'color', HTMLElement> = { hat: h('span', 'val'), scarf: h('span', 'val'), color: h('span', 'val') };

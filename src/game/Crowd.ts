@@ -124,7 +124,7 @@ export class Crowd {
       };
       const body = new THREE.InstancedMesh(b.body, fur, list.length), wear = new THREE.InstancedMesh(wool3(true), wool, list.length), knit = new THREE.InstancedMesh(wool3(false), wool, list.length), plain = new THREE.InstancedMesh(simple.body, fur, list.length), dot = new THREE.InstancedMesh(tiny.body, fur, list.length);
       list.forEach((q, i) => {
-        const s = rng.range(0.86, 1.12); M.compose(P.set(q.x, q.y, q.z), Q.setFromAxisAngle(up, q.yaw), S.setScalar(s)); body.setMatrixAt(i, M); wear.setMatrixAt(i, M);
+        const s = rng.range(0.82, 1.17), w = s * rng.range(0.92, 1.12); M.compose(P.set(q.x, q.y, q.z), Q.setFromAxisAngle(up, q.yaw), S.set(w, s, w)); body.setMatrixAt(i, M); wear.setMatrixAt(i, M);
         body.setColorAt(i, color.set(COATS[Math.floor(rng.next() ** 1.25 * COATS.length)]).multiplyScalar(rng.range(0.86, 1.12))); wear.setColorAt(i, color.set(COLORS[Math.floor(rng.next() * COLORS.length)].main));
       });
       for (const q of [plain, dot, knit]) q.setColorAt(0, color); const n0 = list.length; const coat = fuzz ? new THREE.InstancedMesh(b.body, fuzz, FURRY * this.layers) : null; if (coat) { coat.setColorAt(0, color); coat.frustumCulled = false; coat.receiveShadow = true; coat.name = 'crowd'; this.meshes.push(coat); this.group.add(coat); }

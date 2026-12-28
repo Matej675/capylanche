@@ -49,6 +49,8 @@ export const DRIFT = {
   chargeTimes: [0.72, 1.55, 2.5],   // seconds of drifting for blue, orange, purple
   chargeIn: 1.18,          // charging is faster when steering in...
   chargeOut: 0.8,          // ...and slower when steering out
+  zigzagTime: 1.3,         // a drift to the other side this soon after the last one...
+  zigzag: 0.5,             // ...charges only half as fast where the road is straight: wagging down a straight must not pay
   speedKeep: 0.985,        // target speed multiplier while drifting
   exitPull: 0.35,          // how much the sled shoots towards where its nose points on release
 };
