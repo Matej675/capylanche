@@ -74,7 +74,7 @@ void main() {
   vec3 v = normalize(cameraPosition - vP), n = normalize(vN); vec3 q = vL * 6.5; float a = n3(q), b = n3(q * 2.3 + 5.0), g = n3(q * 5.3 + 9.0), hh = a * 0.62 + b * 0.30 + g * 0.08;
   // crumbs and pits, from the height of the noise around this point
   vec3 dx = dFdx(vP), dy = dFdy(vP), r1 = cross(dy, n), r2 = cross(n, dx); float det = dot(dx, r1); vec3 gr = (dFdx(hh) * r1 + dFdy(hh) * r2) * sign(det) / (abs(det) + 1e-7); n = normalize(n - clamp(gr * 0.030, -0.45, 0.45));
-  float rim = dot(normalize(vN), v); if (rim < 0.30 * b + 0.16 * g - 0.06) discard;     // loose snow at the edge instead of a clean outline
+  float rim = dot(normalize(vN), v); if (rim < 0.13 * b + 0.10 * g - 0.05) discard;     // loose snow at the edge instead of a clean outline
   float d = max(dot(n, uSunDir), 0.0), wrap = clamp(dot(n, uSunDir) * 0.6 + 0.4, 0.0, 1.0), pit = smoothstep(0.18, 0.62, hh) * smoothstep(0.78, 1.10, vH + 0.12), back = pow(max(dot(-v, uSunDir), 0.0), 3.0) * (1.0 - max(rim, 0.0));
   vec3 col = vC.rgb * (uSun * (d * 0.55 + wrap * 0.45 + back * 0.6) + uAmb * (0.72 + 0.42 * n.y) * vec3(0.93, 0.98, 1.06)) * mix(0.70, 1.05, pit);
   gl_FragColor = vec4(col, 1.0);

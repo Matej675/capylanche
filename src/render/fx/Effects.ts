@@ -318,7 +318,7 @@ export class Effects {
 
   // ------------------------------------------------------------------ explosions
   /** size = blast radius of the simulation (7 rocket, 9 grenade) */
-  explosion(x: number, y: number, z: number, size: number, onGround: boolean): void {
+  explosion(x: number, y: number, z: number, size: number, onGround: boolean, ice = false): void {
     const P = this.particles, k = size / 8, c = this.c0; this.carry(x, y, z, 0.3, c); const gy = this.planeFrom(x, y, z), has = gy > -1e5; if (has && onGround) y = Math.max(y, gy + 0.6);
     // white-hot flash
     P.tint(16, 12, 7.5, 1, size * 0.62); P.spawn(PRE.glow, x, y + 0.5 * k, z, 0, 0, 0); P.tint(10, 7, 4, 1, size * 0.8); P.spawn(PRE.flare, x, y + 0.5 * k, z, 0, 0, 0);
@@ -349,7 +349,10 @@ export class Effects {
       P.tint(1, 1, 1, 1, 1.25 * k); this.ring(PRE.dust, 14, x, gy, z, 1.2 * k, 5 * k, 10 * k, 1, 4, c.x, 0, c.z);
       P.tint(0.46, 0.42, 0.40, 1, 0.95 * k); this.ring(PRE.burst, 9, x, gy, z, 0.5 * k, 3, 7 * k, 5, 11, c.x, 0, c.z); P.tint(1, 1, 1, 1, 1.5 * k); this.ring(PRE.grains, 18, x, gy, z, 0.8 * k, 5 * k, 11 * k, 7, 14, c.x, 0, c.z);
       P.tint(); this.debris(CHUNK.snow, 12, x, gy + 0.3, z, 0.9 * k, 4 * k, 10 * k, 6, 13, 0.08, 0.26, 2.0, [0.86, 0.9, 0.97], 0, c.x, c.z);
-      this.decals.add(MARK.crater, x + c.x * 0.12, gy, z + c.z * 0.12, 5.0 * k, 60, 1, 1, 1, 1, this.now); this.decals.add(MARK.ring, x, gy, z, 9.5 * k, 0.62, 1.1, 0.95, 0.97, 1, this.now); this.decals.add(MARK.glow, x, gy, z, 12 * k, 1.1, 1, 6.4, 2.7, 0.75, this.now);
+      // snow keeps a crater, hard ice only a thin film of soot and a star of cracks
+      if (ice) { this.decals.add(MARK.soot, x + c.x * 0.12, gy, z + c.z * 0.12, 4.4 * k, 60, 0.72, 1, 1, 1, this.now); this.decals.add(MARK.crack, x + c.x * 0.12, gy, z + c.z * 0.12, 3.6 * k, 60, 0.9, 1, 1, 1, this.now); P.tint(1, 1, 1, 0.9, 1.1); this.ring(PRE.iceChip, 30, x, gy, z, 0.8 * k, 5 * k, 14 * k, 5, 12, c.x, 0, c.z); P.tint(); }
+      else this.decals.add(MARK.crater, x + c.x * 0.12, gy, z + c.z * 0.12, 5.0 * k, 60, 1, 1, 1, 1, this.now);
+      this.decals.add(MARK.ring, x, gy, z, 9.5 * k, 0.62, 1.1, 0.95, 0.97, 1, this.now); this.decals.add(MARK.glow, x, gy, z, 12 * k, 1.1, ice ? 0.45 : 1, 6.4, 2.7, 0.75, this.now);
     }
     P.tint();
   }
@@ -548,7 +551,7 @@ export class Effects {
 
   /** amount 0..1. The wind also carries smoke. */
   snowfall(amount01: number, windX: number, windZ: number): void { this.weather.snowfall(clamp01(amount01), windX, windZ); this.particles.windX = windX * 0.45; this.particles.windZ = windZ * 0.45; }
-  speedLines(amount01: number, boost: boolean): void { this.weather.speed(clamp01(amount01), boost); }
+  speedLines(amount01: number, boost: boolean, blur = 0): void { this.weather.speed(clamp01(amount01), boost); this.weather.blur = clamp01(blur); }
 
   // ------------------------------------------------------------------ frame
   /** After all sled(), trail and one-shot calls of the frame, before rendering. dt = 0 while paused. */

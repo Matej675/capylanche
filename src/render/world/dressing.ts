@@ -137,7 +137,7 @@ export function dress(track: Track, terrain: Terrain, lib: PropLibrary, density:
     // columns of ice in both corners, where the falls meet the cliff
     for (const side of [-1, 1]) for (let k = 0; k < 6; k++) {
       const d = side * (hw + 3.4 + k * 1.6 + rng.range(-0.4, 0.4)), s = q.s1 + rng.range(0.5, 1.5) + (k % 2) * 1.1, p = P(m, s, d); put(k % 3 === 2 ? 'ice_boulder' : k % 2 ? 'ice_spire_b' : 'ice_spire_a', p.x, terrain.height(p.x, p.z) - 0.5, p.z, rng.range(0, 6), k % 3 === 2 ? rng.range(1.5, 2.1) : rng.range(1.5, 2.3)); }
-    for (let d = -hw - 5.5; d < hw + 5.5; d += rng.range(1.7, 2.9)) { const p = P(m, q.s1 - 0.1, d), y = track.ground(m, p.x, p.z, { s: q.s1 - 0.6, d }); if (y > -1e5) put(rng.next() < 0.5 ? 'icicles_a' : 'icicles_b', p.x, y - 0.15, p.z, m.at(m.yaw, q.s1) + rng.range(-0.2, 0.2), rng.range(0.7, 1.25)); } }
+    for (let d = -hw - 5.5; d < hw + 5.5; d += rng.range(1.7, 2.9)) { const p = P(m, q.s1 + (q.height > 7 ? 0.75 : -0.1), d), y = track.ground(m, p.x, p.z, { s: q.s1 - 0.6, d }); if (y > -1e5) put(rng.next() < 0.5 ? 'icicles_a' : 'icicles_b', p.x, y - 0.15, p.z, m.at(m.yaw, q.s1) + rng.range(-0.2, 0.2), rng.range(0.7, 1.25)); } }
   // --- obstacles in the road
   for (const r of track.routes) for (const o of r.obstacles) {
     if (o.kind === 'groomer') continue;

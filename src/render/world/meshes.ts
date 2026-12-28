@@ -242,6 +242,20 @@ export function gapMeshes(r: Route, track: Track, material: THREE.Material, terr
     }
     for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) { const v = k + i * (M + 1) + j; idx.push(v, v + M + 1, v + 1, v + 1, v + M + 1, v + M + 2); }
   }
+  // the frozen falls: a curtain of thick ribs hangs over the back of a giant ice ramp and ends in a frozen splash
+  for (const q of r.ramps) if (q.kind === 'ice' && q.height > 7) {
+    const hw = r.at(r.hw, q.s1), n = 120, R = 22, W = hw + 3.6, fx = r.at(r.fx, q.s1), fz = r.at(r.fz, q.s1), k0 = pos.length / 3;
+    for (let j = 0; j <= R; j++) for (let i = 0; i <= n; i++) {
+      const d = -W + 2 * W * i / n, over = smoothstep(hw - 0.5, W, Math.abs(d)), [x, y1, z] = P(q.s1 - 0.03, clamp(d, -hw, hw)), foot = P(q.s1 + 2.5, clamp(d, -hw, hw))[1] - 0.4, X = x - (Math.abs(d) > hw ? fz * (d - Math.sign(d) * hw) : 0), Z = z + (Math.abs(d) > hw ? fx * (d - Math.sign(d) * hw) : 0);
+      const t = j / R, H = y1 - over * 1.6 - foot, dn = H * t, wob = d + 0.35 * noise2(d * 0.6, dn * 0.35, 41);
+      // thick columns, thinner runs of ice on them, ledges where the water froze in steps
+      const A = Math.pow(1 - Math.abs(noise2(wob * 0.22, 2 + dn * 0.02, 42)), 2), B = Math.pow(1 - Math.abs(noise2(wob * 0.8, 5 + dn * 0.05, 43)), 2), step = Math.pow(Math.max(0, noise2(d * 0.16, dn * 0.42, 44)), 2) * 1.6;
+      const out = (A * 1.9 + B * 0.5 + step) * smoothstep(0, 0.12, t) * (0.75 + 0.5 * t) + 1.5 * Math.pow(t, 5) * (0.7 + 0.6 * A) + 0.06 - over * 0.8;
+      const snow = smoothstep(0.9, 1, t) * 0.7;
+      pos.push(X + fx * out, y1 - over * 1.6 - dn + 0.03, Z + fz * out); nor.push(fx, 0.15, fz); w.push(1 - Math.min(1, snow), 0, Math.min(1, snow), 0); rd.push(0, d, 50);
+    }
+    for (let j = 0; j < R; j++) for (let i = 0; i < n; i++) { const a = k0 + j * (n + 1) + i; idx.push(a, a + 1, a + n + 1, a + 1, a + n + 2, a + n + 1); }
+  }
   if (!idx.length) return [];
   // every triangle looks to the side it was meant for, otherwise it would not be drawn
   for (let i = 0; i < idx.length; i += 3) {

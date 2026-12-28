@@ -62,7 +62,8 @@ export const BOOST = {
     { time: 1.05, power: 1.36, kick: 4.5 },
     { time: 1.75, power: 1.45, kick: 6.0 },
   ],
-  trick: { time: 0.75, power: 1.32, kick: 3.5 },
+  /** The longer the flight, the bigger the reward: "small" after a hop over a crest, "big" after "bigAir" seconds in the air. */
+  trick: { small: { time: 0.55, power: 1.30, kick: 3.0 }, big: { time: 1.35, power: 1.42, kick: 5.5 }, bigAir: 1.9 },
   startPerfect: { time: 1.5, power: 1.45, kick: 9 },
   startGood: { time: 0.8, power: 1.3, kick: 5 },
   slipstream: { time: 1.0, power: 1.32, kick: 3.0 },
@@ -175,14 +176,14 @@ export const ITEM_ODDS: Record<string, [number, number, number, number]> = {
   yeti:       [   0,   0,   1,   9 ],
 };
 
-/** Small differences: about 5% between the extremes, so every sled can win. */
-export const SLED_STATS: Record<string, { top: number; accel: number; handling: number; weight: number; driftWide: number }> = {
-  classic:  { top: 1.010, accel: 1.00, handling: 1.00, weight: 1.00, driftWide: 1.0 },
-  bob:      { top: 1.012, accel: 0.86, handling: 0.96, weight: 1.10, driftWide: 1.0 },
-  ring:     { top: 1.006, accel: 1.28, handling: 1.02, weight: 0.74, driftWide: 1.06 },
-  skeleton: { top: 1.009, accel: 1.05, handling: 1.09, weight: 0.80, driftWide: 0.93 },
-  log:      { top: 1.008, accel: 0.96, handling: 0.93, weight: 1.36, driftWide: 1.02 },
-  tub:      { top: 1.008, accel: 0.91, handling: 0.97, weight: 1.20, driftWide: 1.12 },
+/** Small differences, so every sled can win. charge = how fast a drift charges: what a sled lacks in top speed it earns in the bends. */
+export const SLED_STATS: Record<string, { top: number; accel: number; handling: number; weight: number; driftWide: number; charge: number }> = {
+  classic:  { top: 1.010, accel: 1.00, handling: 1.00, weight: 1.00, driftWide: 1.0,  charge: 1.00 },
+  bob:      { top: 1.021, accel: 0.84, handling: 0.95, weight: 1.10, driftWide: 1.0,  charge: 0.86 },
+  ring:     { top: 1.000, accel: 1.30, handling: 1.02, weight: 0.74, driftWide: 1.06, charge: 1.16 },
+  skeleton: { top: 1.004, accel: 1.05, handling: 1.09, weight: 0.80, driftWide: 0.93, charge: 1.08 },
+  log:      { top: 1.010, accel: 0.96, handling: 0.93, weight: 1.36, driftWide: 1.02, charge: 0.98 },
+  tub:      { top: 1.016, accel: 0.90, handling: 0.96, weight: 1.20, driftWide: 1.12, charge: 0.92 },
 };
 
 export type Difficulty = 'easy' | 'normal' | 'hard';

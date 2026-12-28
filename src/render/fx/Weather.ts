@@ -5,7 +5,7 @@ import { FOG_APPLY, fogUniforms, lightUniforms, reseed, rnd, type FxLight } from
 const SNOW_V = /* glsl */`
 precision highp float;
 attribute vec4 s0;      // random place in the box, size class
-uniform vec3 uBox, uDrift, uSunDir; uniform vec4 uCamVel; uniform float uTime, uAmount;
+uniform vec3 uBox, uDrift, uSunDir; uniform vec4 uCamVel; uniform float uTime, uAmount, uBlur;
 varying vec2 vUv; varying float vA; varying float vB; varying float vSharp;
 #include <fog_pars_vertex>
 void main() {
@@ -23,7 +23,10 @@ void main() {
   vA = edge * smoothstep(2.4, 6.0, d) / (0.55 + 0.45 * blur) / (1.0 + l * 0.9 / (size * 5.0)); vA *= step(k * 0.999, 1.0);
   float tow = max(dot(normalize(v), mat3(viewMatrix) * uSunDir), 0.0); vB = 0.7 + 1.6 * tow * tow * tow;
   vUv = position.xy; vSharp = blur;
-  vec4 mvPosition = vec4(v, 1.0); gl_Position = projectionMatrix * mvPosition; if (vA < 0.01) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+  vec4 mvPosition = vec4(v, 1.0); gl_Position = projectionMatrix * mvPosition;
+  // where the speed blur smears the picture a thin flake would only leave a scratchy patch
+  vA *= 1.0 - uBlur * smoothstep(0.30, 0.70, length(gl_Position.xy / max(gl_Position.w, 0.01)));
+  if (vA < 0.01) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
   #include <fog_vertex>
 }`;
 const SNOW_F = /* glsl */`
@@ -40,12 +43,13 @@ void main() {
   // streaks run past the camera on the surface of a wide tunnel, so the middle of the screen stays clear
   float sp = 0.9 + 0.8 * s0.y, t = fract(s0.x + uTime * sp * (0.9 + 0.9 * uP.y)), cyc = floor(s0.x + uTime * sp * (0.9 + 0.9 * uP.y));
   float an = (s0.z + fract(cyc * 0.618)) * 6.28318, r = mix(1.9, 3.4, s0.w); vec2 dir = vec2(cos(an) * uAspect, sin(an) * 0.92 + 0.08);
-  float len = mix(1.6, 3.6, s0.y) * (1.0 + uP.y * 0.7), z = mix(-15.0, 1.5, t); vec3 p = vec3(dir * r, z - position.y * len);
+  float len = mix(1.6, 3.6, s0.y) * (1.0 + uP.y * 0.7), z = mix(-15.0, 1.5, t); vec3 p = vec3(dir * r, min(z - position.y * len, -0.5));   // an end behind the camera would turn the streak into a patch
+ 
   vec2 n = normalize(vec2(-dir.y, dir.x)); p.xy += n * position.x * mix(0.0045, 0.009, s0.w) * (1.0 + uP.y * 0.6) * max(1.0, -p.z * 0.30);
   vUv = vec2(position.x, position.y * 2.0 - 1.0); vA = uP.x * smoothstep(0.0, 0.25, t) * smoothstep(0.4, 2.0, -p.z) * step(s0.w * 0.999, 1.0);
   gl_Position = projectionMatrix * vec4(p, 1.0);
   // only towards the left and right edges: never scratches over the sled or the road in front of it
-  vec2 e = gl_Position.xy / max(gl_Position.w, 0.01); vA *= smoothstep(0.42, 1.0, length(vec2(e.x, e.y * 0.45))); if (vA < 0.004) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+  vec2 e = gl_Position.xy / max(gl_Position.w, 0.01); vA *= smoothstep(0.42, 1.0, length(vec2(e.x, e.y * 0.45)));
 }`;
 const LINE_F = /* glsl */`
 precision highp float; uniform vec3 uTint; varying vec2 vUv; varying float vA;
@@ -65,7 +69,7 @@ export class Weather {
   private wx = 0; private wz = 0; private la = 0; private lb = 0; private want = 0; private wantB = 0;
   constructor(light: FxLight, private readonly flakes: number, private readonly streaks: number) {
     const o = { transparent: true, premultipliedAlpha: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false } as const;
-    this.sm = new THREE.ShaderMaterial({ ...o, fog: true, vertexShader: SNOW_V, fragmentShader: SNOW_F, uniforms: { ...fogUniforms(), ...lightUniforms(light), uBox: { value: this.box }, uDrift: { value: this.drift }, uCamVel: { value: this.vel }, uAmount: { value: 0 } } });
+    this.sm = new THREE.ShaderMaterial({ ...o, fog: true, vertexShader: SNOW_V, fragmentShader: SNOW_F, uniforms: { ...fogUniforms(), ...lightUniforms(light), uBox: { value: this.box }, uDrift: { value: this.drift }, uCamVel: { value: this.vel }, uAmount: { value: 0 }, uBlur: { value: 0 } } });
     this.lm = new THREE.ShaderMaterial({ ...o, vertexShader: LINE_V, fragmentShader: LINE_F, depthTest: false, uniforms: { uTime: light.time, uAspect: { value: 1.6 }, uP: { value: new THREE.Vector4() }, uTint: { value: new THREE.Vector3(1, 1, 1) } } });
     this.sm.name = 'fx-snowfall'; this.lm.name = 'fx-lines'; this.sm.forceSinglePass = this.lm.forceSinglePass = true;
     this.snow = new THREE.Mesh(quads(flakes, 77), this.sm); this.lines = new THREE.Mesh(quads(streaks, 99), this.lm);
@@ -88,6 +92,8 @@ export class Weather {
     (u.uP.value as THREE.Vector4).set(a * (0.34 + 0.3 * this.lb), this.lb, 0, 0); u.uAspect.value = cam.aspect;
     (u.uTint.value as THREE.Vector3).set(light.ambient.r * 0.9 + light.sun.r * 0.55, light.ambient.g * 0.9 + light.sun.g * 0.55, light.ambient.b * 0.9 + light.sun.b * 0.55);
   }
+  /** How strong the speed blur of the picture is, 0..1. */
+  set blur(v: number) { this.sm.uniforms.uBlur.value = v; }
   clear(): void { this.want = this.la = this.lb = 0; this.lines.visible = false; this.have = false; }
   dispose(): void { for (const m of [this.snow, this.lines]) { m.geometry.dispose(); m.removeFromParent(); } this.sm.dispose(); this.lm.dispose(); }
 }

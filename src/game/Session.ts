@@ -9,6 +9,7 @@ import type { Sled } from '../sim/sled';
 import type { SimEvent } from '../sim/events';
 import type { Look } from '../render/look';
 import type { World } from '../render/world/World';
+import { QUALITY } from '../render/Pipeline';
 import { Effects } from '../render/fx/Effects';
 import { WALL_PART } from '../render/fx/SnowWall';
 import type { AudioEngine, LoopHandle, LoopName, SledSound, Space } from '../audio/AudioEngine';
@@ -101,6 +102,12 @@ export class Session {
     return best > -1e8 ? best : this.d.world.terrain.height(x, z);
   }
 
+  /** Is the road ice at this place? Asked for places near a racer. */
+  private icy(x: number, z: number): boolean {
+    let b: Sled | null = null, bd = 3600; for (const v of this.race.sleds) { const dd = (v.x - x) ** 2 + (v.z - z) ** 2; if (dd < bd) { bd = dd; b = v; } }
+    if (!b) return false; this.q.s = b.p.s; this.race.track.project(b.route, x, z, this.q, 60); return this.race.track.surface(b.route, this.q.s, this.q.d) === 'ice';
+  }
+
   private many: Crowd | null = null;
   private readonly contact: Contact;
   /** Capybaras along the finish straight and in the village spring. */
@@ -180,12 +187,20 @@ export class Session {
   }
 
   // ------------------------------------------------------------------ drawing
+  private get samples(): number { return QUALITY[(['low', 'medium', 'high'] as const)[this.d.level]].samples; }
+  /** How solid a racer near the camera is drawn. Whoever covers the middle of the picture turns see-through early, at the side only when almost touching the lens. */
+  private clearness(v: RacerView, cd: number): number {
+    if (v.s.index === this.watch || this.podium) return 1;
+    const c = this.camera.cam, x = v.s.x - c.position.x, y = v.s.y + 0.8 - c.position.y, z = v.s.z - c.position.z, e = c.matrixWorld.elements, ahead = -(x * e[8] + y * e[9] + z * e[10]), side = Math.abs(x * e[0] + y * e[1] + z * e[2]);
+    const reach = 2.7 + 1.6 * (1 - smoothstep(0.3, 0.85, side / Math.max(0.3, ahead)));
+    return cd < 1.9 || ahead < 0.6 ? 0 : cd < reach - 0.9 ? 0.25 : cd < reach ? 0.5 : 1;
+  }
   private draw(vdt: number, dt: number): void {
     const race = this.race, me = race.sleds[this.watch], shells = SHELLS[this.d.level];
     for (const v of this.views) {
       const s = v.s; if (!s.isPlayer) v.setDetail(Math.hypot(s.x - this.camera.cam.position.x, s.z - this.camera.cam.position.z) < (this.d.level ? 17 : 10), Math.round(shells * 0.6));
       // nobody may sit between the camera and the player
-      const cd = Math.hypot(s.x - this.camera.cam.position.x, s.y + 0.8 - this.camera.cam.position.y, s.z - this.camera.cam.position.z); v.root.visible = s.index === this.watch || (cd < 420 && cd > 2.5); v.setShadow(cd);
+      const cd = Math.hypot(s.x - this.camera.cam.position.x, s.y + 0.8 - this.camera.cam.position.y, s.z - this.camera.cam.position.z); v.clear = v.body.set(cd < 9 ? this.clearness(v, cd) : 1, this.samples, dt); v.root.visible = cd < 420 && v.clear > 0.02 || s.index === this.watch; v.setShadow(cd);
       v.update(vdt, this.time, this.alpha, race);
       if (s.rescueT > 0) this.rescueArc(v);
       this.fx.sled(s.index, v.fx, vdt);
@@ -272,7 +287,7 @@ export class Session {
     }
     else if (vdt > 0) this.gloom *= Math.exp(-0.8 * vdt);
     const sp = me.speed / SPEED.base, boost = clamp01(me.boostT / 0.3), racing = this.phase === 'race' && !me.busy;
-    this.fx.snowfall(race.mountain.weather * (1 - w.inside), 2.2, 1.2); this.fx.speedLines(racing ? clamp01((sp - 1.12) * 1.8) * 0.7 + (me.slipT > 0 ? me.slipT * 0.6 : 0) + (!me.grounded && me.airTime > 0.2 ? 0.5 * clamp01((me.airTime - 0.2) * 3) : 0) : 0, boost > 0.1);
+    this.fx.snowfall(race.mountain.weather * (1 - w.inside), 2.2, 1.2); this.fx.speedLines(racing ? clamp01((sp - 1.12) * 1.8) * 0.7 + (me.slipT > 0 ? me.slipT * 0.6 : 0) + (!me.grounded && me.airTime > 0.2 ? 0.5 * clamp01((me.airTime - 0.2) * 3) : 0) : 0, boost > 0.1, this.radial * 5);
     if (vdt > 0) for (const g of race.mountain.groomers) if (Math.hypot(g.x - cam.position.x, g.z - cam.position.z) < 210) this.fx.groomer(g.x, g.y, g.z, g.yaw, g.speed / GROOMER.speed, vdt);
     { const v = this.views[this.watch].pos; this.fx.hero.set(v.x, this.phase === 'intro' || this.podium ? -1e5 : v.y + 0.75, v.z); }
     this.fx.update(vdt, cam);
@@ -381,7 +396,7 @@ export class Session {
       case 'itemReady': if (mine(e.id)) { A.play('itemReady'); link.haptic([20, 30, 20]); link.pulse('ready'); } break;
       case 'itemUse': this.use(e, v(e.id)); if (mine(e.id)) link.haptic(e.item === 'rpg' ? 90 : 30); break;
       case 'explosion': {
-        fx.explosion(e.x, e.y, e.z, e.size, e.ground); A.playAt('explosion', e.x, e.y, e.z); const k = near(e.x, e.z, 70); if (k < 0.2) A.playAt('explosionFar', e.x, e.y, e.z); A.playAt('explosionEcho', e.x, e.y, e.z, { delay: 0.45 });
+        fx.explosion(e.x, e.y, e.z, e.size, e.ground, this.icy(e.x, e.z)); A.playAt('explosion', e.x, e.y, e.z); const k = near(e.x, e.z, 70); if (k < 0.2) A.playAt('explosionFar', e.x, e.y, e.z); A.playAt('explosionEcho', e.x, e.y, e.z, { delay: 0.45 });
         if (k > 0) { cam.shake(0.25 + k * 0.75); if (k > 0.75) { this.hitStop(HIT.hitStop); this.flash = Math.max(this.flash, 0.22 * k); } link.haptic(Math.round(30 + k * 120)); } break;
       }
       case 'grenadeBounce': A.playAt('grenadeBounce', e.x, e.y, e.z, { volume: clamp01(e.speed / 9) }); break;

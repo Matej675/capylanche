@@ -1,5 +1,5 @@
 // One racer on screen: sled, capybara, whatever they are holding, and the pose that sells it.
-import { nearFade } from '../render/nearFade';
+import { BodyFade } from '../render/nearFade';
 import * as THREE from 'three';
 import { SPEED } from '../tuning';
 import { SLEDS, type ItemId, type Outfit } from '../shared/roster';
@@ -39,12 +39,14 @@ export class RacerView {
   private readonly mark: THREE.Sprite;
   warned = false; ended = 0; flip = 0;
   near = true;
+  /** See-through when it would block the view. */
+  readonly body: BodyFade; clear = 1;
 
   constructor(assets: RacerAssets, readonly s: Sled, outfit: Outfit, private readonly markMat: THREE.SpriteMaterial, lod: 0 | 1, shells: number) {
     this.sled = new SledView(assets.sleds, s.sledId, { lod }); this.sled.setDriver(s.capyId);
     this.capy = new CapybaraView(assets.capys, s.capyId, outfit, { lod, shells });
     this.capy.setHands(this.sled.handL, this.sled.handR);
-    this.sled.seat.add(this.capy.root); this.root.add(this.sled.root); nearFade(this.root);
+    this.sled.seat.add(this.capy.root); this.root.add(this.sled.root); this.body = new BodyFade(this.root, this.capy.materials);
     this.pose.inside = s.sledId === 'tub'; this.pose.posture = SLEDS.find(q => q.id === s.sledId)!.posture;
     this.shield = makeItem('yuzu'); this.shield.visible = false; this.root.add(this.shield);
     this.mark = new THREE.Sprite(this.markMat); this.mark.visible = false; this.root.add(this.mark);
@@ -128,7 +130,7 @@ export class RacerView {
     this.shieldK += ((s.shieldT > 0 ? 1 : 0) - this.shieldK) * k(8); this.shield.visible = this.shieldK > 0.02;
     if (this.shield.visible) { const a = time * 3.1 + s.index; this.shield.position.set(Math.sin(a) * 1.35, 0.85 + Math.sin(time * 4.3) * 0.14, Math.cos(a) * 1.45); this.shield.rotation.set(a, a * 1.3, 0); this.shield.scale.setScalar(this.shieldK * (s.shieldT < 2.5 ? 1 + 0.16 * Math.sin(time * 18) : 1)); }
     // ---- small angry sign above whoever has a score to settle
-    const show = foe >= 0 && race.sleds[foe].isPlayer && !s.finished; this.mark.visible = show && this.near;
+    const show = foe >= 0 && race.sleds[foe].isPlayer && !s.finished; this.mark.visible = show && this.near && this.clear > 0.6;
     if (this.mark.visible) { this.capy.headTop.getWorldPosition(this.mark.position); this.root.worldToLocal(this.mark.position); this.mark.position.y += 0.42 + Math.sin(time * 5) * 0.03; const g = 0.42 + 0.05 * Math.sin(time * 9); this.mark.scale.set(g, g, 1); }
     // ---- for the effects
     const f = this.fx; f.x = x; f.y = y; f.z = z; f.vx = s.vx; f.vy = s.vy; f.vz = s.vz; f.yaw = this.yaw; f.nx = this.up.x; f.ny = this.up.y; f.nz = this.up.z; f.speed01 = speed; f.surface = s.surface; f.grounded = s.grounded && !this.flip; f.driftDir = s.driftDir; f.driftLevel = s.driftLevel;
@@ -151,5 +153,5 @@ export class RacerView {
   /** World position of the launcher's mouth, for flashes. */
   muzzle(out: THREE.Vector3): THREE.Vector3 { const o = this.held?.getObjectByName('muzzle'); if (o) return o.getWorldPosition(out); return out.copy(this.pos).addScaledVector(UP, 1.2); }
 
-  dispose(): void { this.held?.removeFromParent(); this.capy.dispose(); this.sled.dispose(); this.root.removeFromParent(); }
+  dispose(): void { this.body.dispose(); this.held?.removeFromParent(); this.capy.dispose(); this.sled.dispose(); this.root.removeFromParent(); }
 }

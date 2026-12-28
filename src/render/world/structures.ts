@@ -17,13 +17,38 @@ export interface StructureMaterials { land: THREE.Material; cave: THREE.Material
 /** Metres of tunnel around a point, for light and sound. */
 export interface InsideInfo { kind: 'cave' | 'mine' | null; amount: number }
 
+/** Wind-packed snow broken out of a slope: layers in the edge, crumbs and pits, drawn in the space of the block so nothing swims while it falls. */
+function packedSnow(): THREE.MeshStandardMaterial {
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.94 }); m.name = 'packed-snow';
+  m.onBeforeCompile = q => {
+    q.vertexShader = q.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vOb;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvOb = position;');
+    q.fragmentShader = q.fragmentShader.replace('#include <common>', `#include <common>
+      varying vec3 vOb;
+      float h31(vec3 p) { p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
+      float n3(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(mix(h31(i), h31(i + vec3(1,0,0)), f.x), mix(h31(i + vec3(0,1,0)), h31(i + vec3(1,1,0)), f.x), f.y), mix(mix(h31(i + vec3(0,0,1)), h31(i + vec3(1,0,1)), f.x), mix(h31(i + vec3(0,1,1)), h31(i + vec3(1,1,1)), f.x), f.y), f.z); }
+      float relief(out float cut) {
+        vec3 fl = normalize(cross(dFdx(vOb), dFdy(vOb))); float edge = 1.0 - smoothstep(0.45, 0.85, abs(fl.y));
+        float y = vOb.y * 3.1 + 1.3 * n3(vOb * 0.55) + 0.35 * n3(vOb * 2.1), l = fract(y), k = floor(y), ph = h31(vec3(k, 3.0, 7.0));
+        cut = edge * smoothstep(0.20, 0.0, min(l, 1.0 - l) + 0.10 * n3(vOb * 6.0)) * (0.35 + 0.65 * ph);
+        float blocks = n3(vec3(vOb.x * 1.7 + k * 3.1, k, vOb.z * 1.7)); 
+        return 0.55 * n3(vOb * 2.3) + 0.28 * n3(vOb * 5.7) + 0.16 * n3(vOb * 14.0) + edge * 0.45 * smoothstep(0.42, 0.58, blocks) - cut * 0.9;
+      }`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        float cut_ = 0.0, hh_ = relief(cut_); diffuseColor.rgb *= mix(vec3(0.62, 0.74, 0.91), vec3(1.06), smoothstep(0.10, 0.62, hh_)) * mix(vec3(1.0), vec3(0.40, 0.52, 0.72), cut_);`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        { vec3 dx = dFdx(-vViewPosition), dy = dFdy(-vViewPosition), r1 = cross(dy, normal), r2 = cross(normal, dx); float det = dot(dx, r1); normal = normalize(normal - clamp((dFdx(hh_) * r1 + dFdy(hh_) * r2) * sign(det) / (abs(det) + 1e-6) * 0.34, -0.75, 0.75)); }`);
+  };
+  return m;
+}
+
 export class Structures {
   readonly group = new THREE.Group();
   readonly items: PropItem[] = [];
   /** glowing things that may deserve a light: position + colour */
   private lamps: THREE.Mesh | null = null; private readonly lampTime = { value: 0 };
   readonly glows: Glow[] = []; readonly lit: THREE.Mesh[] = [];
-  private falls: Fall[] = []; private walls: THREE.Mesh[] = []; private bridgeT = -1;
+  private packed?: THREE.MeshStandardMaterial; private falls: Fall[] = []; private walls: THREE.Mesh[] = []; private bridgeT = -1;
   private holes: { m: THREE.Mesh; t: number }[] = []; private slabs: { o: THREE.Object3D; id: string; x: number; y: number; z: number; r: number; from: THREE.Vector3; lean: number; yaw: number }[] = [];
   /** places where nothing else may stand */
   readonly keep: { x: number; z: number; r: number }[] = []; private icicles: THREE.Object3D[] = [];
@@ -100,7 +125,7 @@ export class Structures {
       const r = track.route(e.route), p = P(r, e.s, e.d ?? 0), y = track.ground(r, p.x, p.z, { s: e.s, d: e.d ?? 0 }); if (y !== -Infinity) p.y = y;
       // a cornice on the rim above the road: everybody can see it hang there, until it breaks off
       if (e.kind === 'slab') {
-        const o = this.slab(e.r ?? 3, mats.land, e.s), side = Math.sign(e.d ?? 1), hw = r.at(r.hw, e.s), rim = (out: number): THREE.Vector3 => { const q = P(r, e.s, side * (hw + out)); q.y = this.terrain.height(q.x, q.z); return q; };
+        const o = this.slab(e.r ?? 3, e.s), side = Math.sign(e.d ?? 1), hw = r.at(r.hw, e.s), rim = (out: number): THREE.Vector3 => { const q = P(r, e.s, side * (hw + out)); q.y = this.terrain.height(q.x, q.z); return q; };
         let out = 0; for (let k = 3; k <= 13 && !out; k += 0.5) if (rim(k).y > p.y + 7.2) out = k + 0.8;
         const from = rim(out || 7.2); let lean = 0.26; if (out) from.y -= 0.55;
         if (!out && lib.has('rock_e')) { const b = lib.bounds('rock_e'), k = 7.4 / b.height; put('rock_e', from.clone().setY(from.y - 0.9), r.at(r.yaw, e.s) + 0.3, k); put('rock_d', P(r, e.s - 6.5, side * (hw + 6.4)).setY(rim(6.4).y - 0.6), 1.9, k * 0.62); put('rock_d', P(r, e.s + 6.8, side * (hw + 8)).setY(rim(8).y - 0.6), 4.1, k * 0.72); this.keep.push({ x: from.x, z: from.z, r: 11 }); from.y += b.height * k - 3.0; lean = 0.10; }
@@ -186,19 +211,23 @@ export class Structures {
   }
 
   /** A heap of broken snow blocks. */
-  private slab(r: number, mat: THREE.Material, seed: number): THREE.Object3D {
+  private slab(r: number, seed: number): THREE.Object3D {
     // a thick block of wind-packed snow: a soft cushion on top, a broken edge in layers all around, rough underneath
-    const g = new THREE.Group(), A = 40, B = 18, pos: number[] = [], w: number[] = [], idx: number[] = [], n = A + 1;
+    const g = new THREE.Group(), A = 96, B = 44, pos: number[] = [], col: number[] = [], idx: number[] = [], n = A + 1;
     for (let j = 0; j <= B; j++) for (let i = 0; i <= A; i++) {
-      const a = (i % A) / A * Math.PI * 2, t = j / B, ca = Math.cos(a), sa = Math.sin(a), side = smoothstep(0.30, 0.42, t) * (1 - smoothstep(0.72, 0.9, t)), f = (0.5 - t) * Math.PI;
-      const out = 1 + 0.20 * noise2(ca * 1.5 + seed, sa * 1.5, 4) + 0.09 * noise2(ca * 4 + seed, sa * 4, 6), lay = side * (0.055 * noise2(j * 5.3 + ca * 0.8, sa * 0.8 + seed, 9) + 0.05 * noise2(ca * 6, sa * 6 + j * 0.8, 8));
-      const R = r * 1.1 * Math.pow(Math.max(0, Math.cos(f)), 0.5) * out * (1 + lay) * (1 - 0.22 * smoothstep(0.55, 0.95, t)), up = Math.sin(f), x = ca * R, z = sa * R, rough = noise2(x * 0.8 + seed, z * 0.8, 5);
-      pos.push(x, up > 0 ? 1.95 * Math.pow(up, 0.6) * (1 + 0.16 * rough) : -1.15 * Math.pow(-up, 0.7) * (1 + 0.5 * rough), z); w.push(0, 0, 0.8 * (1 - 0.6 * side), 0);
+      const a = (i % A) / A * Math.PI * 2, t = j / B, ca = Math.cos(a), sa = Math.sin(a), side = smoothstep(0.26, 0.38, t) * (1 - smoothstep(0.74, 0.9, t)), f = (0.5 - t) * Math.PI, facet = Math.abs(noise2(ca * 2.1 + seed, sa * 2.1, 7));
+      // layers of old snow stick out differently, blocks have broken out of the edge
+      const lay = Math.floor(t * 15 + noise2(ca * 0.9 + seed, sa * 0.9, 9) * 1.6), step = noise2(lay * 7.3 + seed, 0.5, 10), bite = Math.floor(noise2(ca * 3.2 + seed, sa * 3.2 + lay * 0.35, 8) * 3.2) / 3.2, grit = noise2(ca * 13 + seed, sa * 13 + t * 21, 11);
+      const out = 1 + 0.20 * noise2(ca * 1.5 + seed, sa * 1.5, 4) + 0.10 * facet + side * (0.045 * step + 0.10 * bite + 0.022 * grit);
+      const R = r * 1.08 * Math.pow(Math.max(0, Math.cos(f)), 0.5) * out * (1 - 0.20 * smoothstep(0.55, 0.95, t)), up = Math.sin(f), x = ca * R, z = sa * R, rough = noise2(x * 0.8 + seed, z * 0.8, 5), lump = noise2(x * 2.6 + seed, z * 2.6, 12);
+      pos.push(x, up > 0 ? 1.95 * Math.pow(up, 0.6) * (1 + 0.16 * rough) + 0.07 * lump * up : -1.15 * Math.pow(-up, 0.7) * (1 + 0.5 * rough) - 0.16 * Math.max(0, lump) * -up, z);
+      const deep = clamp01(side * (0.34 - 0.55 * step - 0.75 * bite - 0.35 * grit) + 0.42 * smoothstep(0.7, 1, t)); col.push(lerp(0.96, 0.50, deep), lerp(0.97, 0.62, deep), lerp(0.99, 0.80, deep));
     }
     for (let j = 0; j < B; j++) for (let i = 0; i < A; i++) { const q = j * n + i; idx.push(q, q + 1, q + n, q + 1, q + n + 1, q + n); }
-    const geo = this.geo(pos, w, idx), N = geo.getAttribute('normal') as THREE.BufferAttribute; if (N.getY(n * 3) < 0) { for (let i = 0; i < idx.length; i += 3) { const q = idx[i + 1]; idx[i + 1] = idx[i + 2]; idx[i + 2] = q; } geo.setIndex(idx); geo.computeVertexNormals(); }
+    const geo = this.geo(pos, null, idx), N = geo.getAttribute('normal') as THREE.BufferAttribute; geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); if (N.getY(n * 3) < 0) { for (let i = 0; i < idx.length; i += 3) { const q = idx[i + 1]; idx[i + 1] = idx[i + 2]; idx[i + 2] = q; } geo.setIndex(idx); geo.computeVertexNormals(); }
     for (let j = 0; j <= B; j++) { const p0 = j * n, p1 = p0 + A, v = new THREE.Vector3(N.getX(p0) + N.getX(p1), N.getY(p0) + N.getY(p1), N.getZ(p0) + N.getZ(p1)).normalize(); for (const q of [p0, p1]) N.setXYZ(q, v.x, v.y, v.z); }
-    const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; g.add(m);
+    if (!this.packed) { this.packed = packedSnow(); this.ownMat.push(this.packed); }
+    const m = new THREE.Mesh(geo, this.packed); m.castShadow = m.receiveShadow = true; g.add(m);
     return g;
   }
 

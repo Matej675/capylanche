@@ -72,6 +72,9 @@ export class CapybaraView {
 
   private rnd(): number { this.seed = (Math.imul(this.seed, 1664525) + 1013904223) | 0; return ((this.seed >>> 8) & 0xffff) / 65536; }
 
+  /** Materials that belong to this capybara alone. */
+  get materials(): readonly THREE.Material[] { return [...this.mats, this.wear.cloth, this.wear.fluff]; }
+
   setCapy(id: CapyId): void {
     const d = capyDef(id); this.id = id; this.idn = IDENTITY[id]; this.eyeOpen = d.eyeOpen; this.scale = d.scale; this.inner.scale.setScalar(d.scale);
     const f = this.fur; f.uBase.value.set(d.fur.base); f.uBelly.value.set(d.fur.belly); f.uSnout.value.set(d.fur.snout); f.uDark.value.set(d.fur.dark); f.uMarks.value.set(this.idn.grey, this.idn.mask, this.idn.freckles, this.idn.darkEars); f.uCoat.value.set(...this.idn.coat); f.uSaddle.value = this.idn.saddle; f.uPale.value.set(d.fur.belly).lerp(PALE, .62); f.uFurLen.value = this.idn.furLen; f.uTuft.value = this.idn.tuft;

@@ -12,8 +12,8 @@ export type Quality = 'low' | 'medium' | 'high';
 export interface QualitySettings { maxPixels: number; minScale: number; samples: number; bloomLevels: number; radialSamples: number; mirror: number; shadowSize: number; level: 0 | 1 | 2 }
 export const QUALITY: Record<Quality, QualitySettings> = {
   low: { maxPixels: 1000 * 626, minScale: 0.7, samples: 0, bloomLevels: 3, radialSamples: 0, mirror: 0, shadowSize: 1024, level: 0 },
-  medium: { maxPixels: 1300 * 813, minScale: 0.68, samples: 2, bloomLevels: 4, radialSamples: 9, mirror: 11, shadowSize: 1536, level: 1 },
-  high: { maxPixels: 1680 * 1051, minScale: 0.62, samples: 4, bloomLevels: 5, radialSamples: 13, mirror: 14, shadowSize: 2048, level: 2 },
+  medium: { maxPixels: 1300 * 813, minScale: 0.68, samples: 2, bloomLevels: 4, radialSamples: 6, mirror: 11, shadowSize: 1536, level: 1 },
+  high: { maxPixels: 1680 * 1051, minScale: 0.62, samples: 4, bloomLevels: 5, radialSamples: 8, mirror: 14, shadowSize: 2048, level: 2 },
 };
 
 const VERT = /* glsl */`varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
@@ -37,12 +37,13 @@ void main() {
   q += texture2D(tSrc, vUv + o).rgb + texture2D(tSrc, vUv - o).rgb + texture2D(tSrc, vUv + vec2(o.x, -o.y)).rgb + texture2D(tSrc, vUv + vec2(-o.x, o.y)).rgb;
   gl_FragColor = vec4(q / 16.0 * uWeight, 1.0);
 }`;
-// Speed blur towards the vanishing point. Half size and many evenly spaced samples: smooth streaks, where few noisy samples would tear snowflakes into dots.
+// Speed blur towards the vanishing point, at half size and in two passes: a short blur fills the gaps between the samples of the long one, so a
+// snowflake becomes one streak and not a row of copies.
 const SPEED = /* glsl */`
-precision highp float; varying vec2 vUv; uniform sampler2D tSrc; uniform vec2 uTexel, uScale, uCenter; uniform float uRadial, uAspect;
+precision highp float; varying vec2 vUv; uniform sampler2D tSrc; uniform vec2 uTexel, uScale, uCenter; uniform float uRadial, uAspect, uSpan;
 void main() {
   vec2 p = vUv - uCenter; float r2 = dot(p * vec2(uAspect, 1.0), p * vec2(uAspect, 1.0)), m = smoothstep(0.06, 0.55, r2) * uRadial; vec3 a = vec3(0.0); float w = 0.0;
-  for (int i = 0; i < RADIAL; i++) { float t = (float(i) + 0.5) / float(RADIAL); vec3 c = texture2D(tSrc, clamp((vUv - p * m * 0.17 * t) * uScale, uTexel, uScale - uTexel)).rgb; float k = 1.0 / (1.0 + 0.6 * max(c.r, max(c.g, c.b))); a += c * k; w += k; }
+  for (int i = 0; i < RADIAL; i++) { float t = float(i) / float(RADIAL) * uSpan; vec3 c = texture2D(tSrc, clamp((vUv - p * m * 0.17 * t) * uScale, uTexel, uScale - uTexel)).rgb; float k = 1.0 / (1.0 + 0.6 * max(c.r, max(c.g, c.b))); a += c * k; w += k; }
   gl_FragColor = vec4(a / w, 1.0);
 }`;
 const FINAL = /* glsl */`
@@ -160,7 +161,7 @@ export class Pipeline {
 
   private speedMaterial(): THREE.ShaderMaterial {
     return new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: SPEED, depthTest: false, depthWrite: false, blending: THREE.NoBlending, toneMapped: false, defines: { RADIAL: Math.max(1, this.q.radialSamples) },
-      uniforms: { tSrc: { value: null }, uTexel: { value: new THREE.Vector2() }, uScale: { value: new THREE.Vector2(1, 1) }, uCenter: { value: this.center }, uRadial: { value: 0 }, uAspect: { value: 1.6 } } });
+      uniforms: { tSrc: { value: null }, uTexel: { value: new THREE.Vector2() }, uScale: { value: new THREE.Vector2(1, 1) }, uCenter: { value: this.center }, uRadial: { value: 0 }, uAspect: { value: 1.6 }, uSpan: { value: 1 } } });
   }
 
   private finalMaterial(): THREE.ShaderMaterial {
@@ -216,6 +217,12 @@ export class Pipeline {
     r.setRenderTarget(hdr); r.clear(true, true, false); r.render(scene, camera);
     this.stats.calls = r.info.render.calls; this.stats.triangles = r.info.render.triangles; this.stats.textures = r.info.memory.textures; this.stats.geometries = r.info.memory.geometries; this.stats.programs = r.info.programs?.length ?? 0;
     const sx = vw / this.w, sy = vh / this.h;
+    // speed blur; the biggest bloom picture is still free and holds the first pass
+    if (this.half && L.radial > 0.004) {
+      const q = (this.speed.material as THREE.ShaderMaterial).uniforms, t = this.mips[0]; q.uRadial.value = L.radial; q.uAspect.value = this.aspect;
+      q.tSrc.value = hdr.texture; q.uTexel.value.set(1 / this.w, 1 / this.h); q.uScale.value.set(sx, sy); q.uSpan.value = 1 / this.q.radialSamples; r.setRenderTarget(t); this.speed.render(r);
+      q.tSrc.value = t.texture; q.uTexel.value.set(1 / t.width, 1 / t.height); q.uScale.value.set(1, 1); q.uSpan.value = 1; r.setRenderTarget(this.half); this.speed.render(r);
+    }
     // bloom
     const d = (this.down.material as THREE.ShaderMaterial).uniforms, u = (this.up.material as THREE.ShaderMaterial).uniforms;
     let src: THREE.WebGLRenderTarget = hdr;
@@ -227,7 +234,6 @@ export class Pipeline {
     const auto = r.autoClear; r.autoClear = false;
     for (let i = this.mips.length - 1; i > 0; i--) { u.tSrc.value = this.mips[i].texture; u.uTexel.value.set(1 / this.mips[i].width, 1 / this.mips[i].height); u.uWeight.value = 0.85; r.setRenderTarget(this.mips[i - 1]); this.up.render(r); }
     r.autoClear = auto;
-    if (this.half && L.radial > 0.004) { const q = (this.speed.material as THREE.ShaderMaterial).uniforms; q.tSrc.value = hdr.texture; q.uTexel.value.set(1 / this.w, 1 / this.h); q.uScale.value.set(sx, sy); q.uRadial.value = L.radial; q.uAspect.value = this.aspect; r.setRenderTarget(this.half); this.speed.render(r); }
     const f = (this.final.material as THREE.ShaderMaterial).uniforms;
     f.tColor.value = hdr.texture; f.tBloom.value = this.mips[0].texture; f.tSpeed.value = this.half?.texture ?? null; f.uScale.value.set(sx, sy); f.uTexel.value.set(1 / this.w, 1 / this.h); f.uTime.value = time % 10; f.uAspect.value = this.aspect;
     f.uExposure.value = L.exposure; f.uBloom.value = L.bloom * 0.35; f.uVignette.value = L.vignette; f.uSat.value = L.saturation; f.uContrast.value = L.contrast; f.uWarmth.value = L.warmth; f.uRadial.value = L.radial; f.uFlash.value = L.flash; f.uFade.value = L.fade; f.uChroma.value = L.chroma;

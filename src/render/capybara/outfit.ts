@@ -34,7 +34,7 @@ export class OutfitView {
   /** Extra height for things floating above the head. */
   hatHeight = 0; earScale = 1; earFree = 1; earTilt = 0;
   private readonly u: ClothUniforms = clothUniforms();
-  private readonly cloth: THREE.MeshStandardMaterial; private readonly fluff: THREE.MeshStandardMaterial;
+  readonly cloth: THREE.MeshStandardMaterial; readonly fluff: THREE.MeshStandardMaterial;
   private readonly hat: THREE.SkinnedMesh; private readonly hatFur: THREE.SkinnedMesh; private readonly scarf: THREE.SkinnedMesh;
   private id: CapyId = 'miso'; private lod: 0 | 1 = 0; private o: Outfit = { hat: 'none', scarf: 'none', color: 'cherry' }; private layers = 6;
   private readonly tx = new Spring(2.3, .20); private readonly tz = new Spring(2.5, .20); private readonly ty = new Spring(3.4, .22); private readonly fl = new Spring(1.7, .24); private readonly fr = new Spring(1.8, .24); private readonly fb = new Spring(1.5, .3);

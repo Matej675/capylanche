@@ -16,8 +16,9 @@ def shed_bay(lod, end=False):
         g.add(beam((x, h - 2.3, 0), (x - s * 2.5, Y(x - s * 2.5) - .1, 0), .24, .24, b, 'timber', DARK))
         for dz in (-1, 1): g.add(beam((x, h - 1.7, 0), (x, h - .05, dz * 1.7), .2, .2, b, 'timber', DARK))
         # rail between the posts, on the outside
-        for y in (.65, 1.35): g.add(tube([(x + s * .3, y, -L / 2), (x + s * .3, y + r.uniform(-.05, .05), L / 2)], .1, 6 if lod == 0 else 4, 'timber', TIM, wob=.05))
-        g.add(snow_pillow(.22, L * .96, .09, s + 4, 5, 8 if lod == 0 else 4).move(x + s * .3, 1.43, 0))
+        for y, o in ((.65, .30), (1.35, .30)):   # logs lap past each other between the posts, so nothing gapes where the road bends
+            g.add(tube([(x + s * (o - .1), y - .04, -L / 2 - .75), (x + s * (o + .1), y + .04, L / 2 + .75)], .1, 6 if lod == 0 else 4, 'timber', TIM, caps=True, wob=.05, endlayer='logend'))
+        g.add(snow_pillow(.22, L * .90, .09, s + 4, 5, 8 if lod == 0 else 4).move(x + s * .3, 1.43, 0))
         # long plate on the posts
         g.add(tube([(x, h + .16, -L / 2), (x, h + .16, L / 2)], .24, seg, 'timber', TIM, wob=.03))
         g.add(mound(2.0, 1.8, .62, 6 + s, 12 if lod == 0 else 7, 3 if lod == 0 else 2).move(x + s * .2, -.05, 0))

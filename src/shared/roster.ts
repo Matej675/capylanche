@@ -74,16 +74,16 @@ export interface SledDef {
   id: SledId;
   name: string;
   blurb: string;
-  /** Stat bars, 1..5. The true multipliers come from tuning.ts and differ by about 5% at most. */
+  /** Stat bars, 1..5, in the same order as the true multipliers in tuning.ts. */
   bars: { speed: number; accel: number; handling: number; weight: number };
   posture: 'sit' | 'low' | 'crouch';
 }
 
 export const SLEDS: SledDef[] = [
   { id: 'classic', name: 'Classic wooden', blurb: 'Does everything well. Grandpa approved.', bars: { speed: 3, accel: 3, handling: 3, weight: 3 }, posture: 'sit' },
-  { id: 'bob', name: 'Racing bob', blurb: 'Highest top speed. Takes a while to get there.', bars: { speed: 5, accel: 1, handling: 3, weight: 3 }, posture: 'low' },
+  { id: 'bob', name: 'Racing bob', blurb: 'Highest top speed. Takes a while to get there.', bars: { speed: 5, accel: 1, handling: 2, weight: 3 }, posture: 'low' },
   { id: 'ring', name: 'Rubber ring', blurb: 'Quick off the mark, light and bouncy.', bars: { speed: 2, accel: 5, handling: 4, weight: 1 }, posture: 'sit' },
-  { id: 'skeleton', name: 'Steel skeleton', blurb: 'Razor-sharp turns. Easily shoved.', bars: { speed: 3, accel: 3, handling: 5, weight: 1 }, posture: 'crouch' },
+  { id: 'skeleton', name: 'Steel skeleton', blurb: 'Razor-sharp turns. Easily shoved.', bars: { speed: 2, accel: 4, handling: 5, weight: 1 }, posture: 'crouch' },
   { id: 'log', name: 'Log sled', blurb: 'Wins every bump. Turns when it feels like it.', bars: { speed: 3, accel: 3, handling: 1, weight: 5 }, posture: 'sit' },
   { id: 'tub', name: 'Hot tub', blurb: 'Heavy, fast and very relaxing. Drifts wide.', bars: { speed: 4, accel: 2, handling: 2, weight: 4 }, posture: 'sit' },
 ];

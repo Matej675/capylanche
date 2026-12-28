@@ -133,6 +133,12 @@ export class Sled {
     this.emit({ type: 'boost', id: this.index, source, level, x: this.x, y: this.y, z: this.z });
   }
 
+  /** A landed trick pays by the time in the air. */
+  private trickBoost(air: number): void {
+    const { small: a, big: b, bigAir } = BOOST.trick, k = clamp01((air - AIR.minTrickAir) / (bigAir - AIR.minTrickAir));
+    this.boost({ time: lerp(a.time, b.time, k), power: lerp(a.power, b.power, k), kick: lerp(a.kick, b.kick, k) }, 'trick', k > 0.62 ? 3 : k > 0.28 ? 2 : 1);
+  }
+
   /** The avalanche breaks over the sled: it tumbles along slowly for a moment. */
   swallow(time: number, share: number): void {
     this.endDrift(false); this.boostT = 0; this.restT = 0; this.boostPower = 1; this.boosterT = 0; this.slipT = 0; this.trick = -1; this.slowT = time; this.slowMul = share; this.wobble(time * 0.8, 1);
@@ -346,7 +352,7 @@ export class Sled {
       sp = this.approach(sp, target, dt, st.accel, boosted, c.brake);
       this.vx = Math.sin(vyaw) * sp; this.vz = Math.cos(vyaw) * sp;
       const before = this.driftLevel;
-      this.driftCharge += dt * (inn > 0 ? lerp(1, DRIFT.chargeIn, inn) : lerp(1, DRIFT.chargeOut, -inn)) * surf.drift * (this.wag && this.straight() ? DRIFT.zigzag : 1);
+      this.driftCharge += dt * (inn > 0 ? lerp(1, DRIFT.chargeIn, inn) : lerp(1, DRIFT.chargeOut, -inn)) * surf.drift * this.stats.charge * (this.wag && this.straight() ? DRIFT.zigzag : 1);
       this.driftLevel = this.driftCharge >= DRIFT.chargeTimes[2] ? 3 : this.driftCharge >= DRIFT.chargeTimes[1] ? 2 : this.driftCharge >= DRIFT.chargeTimes[0] ? 1 : 0;
       if (this.driftLevel > before) this.emit({ type: 'driftLevel', id: this.index, level: this.driftLevel });
       return;
@@ -475,7 +481,7 @@ export class Sled {
     const c = this.ctl;
     if (this.trick >= 0) {
       if (this.trickT < AIR.trickDone) this.wobble(AIR.wobbleTime * 0.7, AIR.trickFail);
-      else if (air >= AIR.minTrickAir) this.boost(BOOST.trick, 'trick');
+      else if (air >= AIR.minTrickAir) this.trickBoost(air);
       this.trick = -1;
     }
     if (!wasHop && !this.driftDir && off > AIR.wobbleAngle && air > 0.4) this.wobble(AIR.wobbleTime, AIR.wobbleSlow);
@@ -618,7 +624,7 @@ export class Sled {
         if (ry - this.y > 1.8) { this.startRescue('fall'); return; }
         this.emit({ type: 'land', id: this.index, impact: 6, air: this.airTime, x: this.x, y: ry, z: this.z });
         this.railY = this.y - ry; this.grounded = true; this.groundVy = 0;
-        if (this.trick >= 0) { if (this.airTime >= AIR.minTrickAir) this.boost(BOOST.trick, 'trick'); this.trick = -1; }
+        if (this.trick >= 0) { if (this.airTime >= AIR.minTrickAir) this.trickBoost(this.airTime); this.trick = -1; }
       } else if (this.y < r.at(r.y, p.s) - RESCUE.fallDepth) { this.startRescue('fall'); return; }
     }
     if (p.s >= end - 0.5 || p.s >= r.length - 2) {

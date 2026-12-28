@@ -42,8 +42,11 @@ void main() {
     vec3 sootC = vec3(0.020, 0.017, 0.016) * (uSun * (0.35 + max(dl, 0.0)) + uAmb);
     // blend: shadowed snow first, soot on top
     a = 1.0 - (1.0 - dark) * (1.0 - soot); cov = uAmb * vec3(0.55, 0.68, 0.9) * dark * (1.0 - soot) + sootC * soot; add = uSun * clamp(dl, 0.0, 0.6) * 0.42 * (1.0 - soot);
-    // embers in the middle right after the blast
-    float em = vnoise(q * 17.0 + 3.0) * vnoise(q * 41.0); add += vec3(4.0, 0.9, 0.12) * smoothstep(0.30, 0.52, em) * soot * exp(-vT.x * 1.3) * (1.0 - smoothstep(0.2, 0.62, r)) * 1.6;
+    // small embers in the soot right after the blast, each with its own size and life, over a breath of heat
+    { float near = 1.0 - smoothstep(0.12, 0.62, r), em = 0.0;
+      for (int i = 0; i < 2; i++) { vec2 g = q * vD.w / (i == 0 ? 0.21 : 0.11) + float(i) * 7.3 + vD.y, id = floor(g); float k = h21(id), z = mix(0.07, 0.24, h21(id + 3.7)); vec2 o = fract(g) - 0.5 - (vec2(h21(id + 7.1), h21(id + 19.3)) - 0.5) * 0.5; o *= vec2(1.0 + k, 1.6 - k);
+        em += step(0.66, k) * (1.0 - smoothstep(z * 0.35, z, length(o))) * exp(-vT.x * mix(0.8, 2.6, h21(id + 11.9))) * (0.75 + 0.25 * sin(uTime * (9.0 + 14.0 * k) + k * 40.0)); }
+      add += (vec3(6.5, 1.5, 0.2) * em + vec3(0.26, 0.045, 0.005) * vnoise(q * 9.0) * exp(-vT.x * 2.2) * near) * soot * near; }
     a *= fade; cov *= fade; add *= fade;
   } else if (vD.x < 1.5) {
     // light pool: warm light on the snow
@@ -54,18 +57,27 @@ void main() {
     float R0 = e * 0.9, w = mix(0.05, 0.20, t), q = (r - R0 + (n - 0.5) * 0.10) / w; float ring = exp(-q * q) * (q > 0.0 ? exp(-q * 2.5) : 1.0) * (1.0 - t) * (0.5 + n);
     a = clamp(ring * vD.z, 0.0, 0.85); cov = vC * (uSun * 0.55 + uAmb * 0.9) * a;
   } else {
-    // cracks in the ice: dark blue veins with bright edges, growing outwards
-    float ang = atan(p.y, p.x) + vD.y, v = 9.0;
-    for (int i = 0; i < 3; i++) { float k = 5.0 + float(i) * 4.0, c = ang / 6.28318 * k + (vnoise(vec2(r * 6.0 + float(i) * 9.0, vD.y)) - 0.5) * 1.3; float d = abs(fract(c) - 0.5) / k * r * 6.28318; v = min(v, d + float(i) * 0.004 + step(1.0 - float(i) * 0.22, r) * 0.1); }
-    float g = 1.0 - smoothstep(0.0, 0.05, abs(r - 0.34 - 0.06 * vnoise(vec2(ang * 3.0, 1.0))) + 0.02); v = min(v, mix(9.0, 0.004, g));
-    float grow = smoothstep(r - 0.08, r + 0.02, min(vT.x * 5.0, 1.0)), fade = (1.0 - smoothstep(0.8, 1.0, t)) * (1.0 - smoothstep(0.75, 1.0, r)) * grow * vD.z;
-    float ln = (1.0 - smoothstep(0.006, 0.016, v)) * fade, hl = (smoothstep(0.008, 0.018, v) - smoothstep(0.018, 0.04, v)) * fade;
-    a = ln * 0.85; cov = vec3(0.012, 0.05, 0.09) * (uSun + uAmb) * a; add = (uSun * 0.35 + uAmb * 0.55) * hl * 0.5;
+    // shattered ice: straight cracks with sharp kinks run out from the hit, splinters break off between them, crushed ice in the middle
+    float ang = atan(p.y, p.x), px = 0.7 * (fwidth(p.x) + fwidth(p.y)), ln = 0.0, fine = 0.0; const float K = 9.0;
+    for (int i = -1; i <= 1; i++) {
+      float id = mod(floor(ang / 6.28318 * K) + float(i) + K, K), h = h11(id * 7.13 + vD.y), h2 = h11(id * 3.71 + vD.y * 5.0 + 2.0), da = ang - (id + 0.5 + (h - 0.5) * 0.75) / K * 6.28318; da -= 6.28318 * floor(da / 6.28318 + 0.5);
+      float al = r * cos(da), ac = r * sin(da); if (al < 0.0) continue;
+      float e = al * 6.0, f = al * 17.0, k0 = floor(e), k1 = floor(f), kink = (mix(h11(k0 + id * 31.0), h11(k0 + 1.0 + id * 31.0), fract(e)) - 0.5) * 0.13 * min(1.0, al * 4.0) + (mix(h11(k1 + id * 17.0), h11(k1 + 1.0 + id * 17.0), fract(f)) - 0.5) * 0.035 * min(1.0, al * 6.0);
+      float len = mix(0.5, 0.97, h2), w = 0.0075 * (1.0 - al / len) + 0.0008, d = abs(ac - kink);
+      if (al < len) ln = max(ln, (1.0 - smoothstep(w, w + px, d)) * min(1.0, (w + px * 0.35) / px));
+      // one branch on each crack
+      float rb = mix(0.2, 0.45, h), sg = h2 > 0.5 ? 1.0 : -1.0, db = abs(ac - kink - sg * (al - rb) * mix(0.45, 0.9, h)); if (al > rb && al < rb + 0.32) { float wb = 0.0035 * (1.0 - (al - rb) / 0.32) + 0.0006; ln = max(ln, (1.0 - smoothstep(wb, wb + px, db)) * 0.8 * min(1.0, (wb + px * 0.35) / px)); }
+      // splinter edges: straight pieces between neighbouring cracks
+      for (int j = 0; j < 2; j++) { float R0 = (j == 0 ? 0.20 : 0.42) * mix(0.8, 1.25, h11(id * 11.0 + float(j) * 5.0 + vD.y)); if (h11(id * 5.0 + float(j) * 9.0 + vD.y) > 0.35 && abs(da) < 0.42) ln = max(ln, (1.0 - smoothstep(0.003, 0.003 + px, abs(al + da * R0 * (h - 0.5) * 1.2 - R0))) * 0.6 * min(1.0, 0.008 / px)); }
+    }
+    float grow = smoothstep(r - 0.08, r + 0.02, min(vT.x * 5.0, 1.0)), fade = (1.0 - smoothstep(0.8, 1.0, t)) * grow * vD.z;
+    fine = (1.0 - smoothstep(0.03, 0.26, r + (vnoise(p * 14.0 + vD.y) - 0.5) * 0.22)) * (0.35 + 0.65 * vnoise(p * 60.0)) + (1.0 - smoothstep(0.1, 0.7, r)) * 0.10;
+    a = clamp(ln * 0.9 + fine * 0.55, 0.0, 0.92) * fade; cov = (uSun * 0.62 + uAmb * 1.1) * vec3(0.88, 0.97, 1.0) * a;
   }
   gl_FragColor = vec4(cov + add, a);
   ${FOG_APPLY}
 }`;
-const G = 10, V = (G + 1) * (G + 1), ST = 12;
+const G = 10, V = (G + 1) * (G + 1), ST = 12, TMP = new Float32Array(V);
 
 export class Decals {
   readonly mesh: THREE.Mesh;
@@ -78,7 +90,8 @@ export class Decals {
     const g = this.geo = new THREE.BufferGeometry(), idx: number[] = [];
     g.setAttribute('position', new THREE.InterleavedBufferAttribute(this.ib, 3, 0)); g.setAttribute('d0', new THREE.InterleavedBufferAttribute(this.ib, 4, 3)); g.setAttribute('d1', new THREE.InterleavedBufferAttribute(this.ib, 4, 7));
     const col = new THREE.BufferAttribute(new Float32Array(n * V * 3), 3); col.setUsage(THREE.DynamicDrawUsage); g.setAttribute('col', col);
-    for (let d = 0; d < n; d++) for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) { const a = d * V + j * (G + 1) + i, b = a + 1, c = a + G + 1; idx.push(a, c, b, b, c, c + 1); }
+    // light first, soot on top of it: a black crater does not light up
+    for (let e = 0; e < n; e++) for (let j = 0, d = (e + marks) % n; j < G; j++) for (let i = 0; i < G; i++) { const a = d * V + j * (G + 1) + i, b = a + 1, c = a + G + 1; idx.push(a, c, b, b, c, c + 1); }
     g.setIndex(idx);
     this.mat = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, transparent: true, premultipliedAlpha: true, depthWrite: false, fog: true, side: THREE.DoubleSide, toneMapped: false, uniforms: { ...fogUniforms(), ...lightUniforms(light), tDecal: { value: assets.decal } } });
     this.mat.name = 'fx-decals'; this.mat.forceSinglePass = true;
@@ -95,6 +108,9 @@ export class Decals {
       this.buf[o] = px; this.buf[o + 1] = h; this.buf[o + 2] = pz; this.buf[o + 3] = u; this.buf[o + 4] = w; this.buf[o + 5] = now; this.buf[o + 6] = life; this.buf[o + 7] = kind; this.buf[o + 8] = seed; this.buf[o + 9] = strength; this.buf[o + 10] = radius;
       c[v * 3] = r; c[v * 3 + 1] = g; c[v * 3 + 2] = b;
     }
+    // the drawn road runs in straight pieces, in a hollow above the exact height: lie on those pieces, not below them
+    const H = (i: number, j: number): number => this.buf[(slot * V + j * (G + 1) + i) * ST + 1]; for (let j = 0; j <= G; j++) for (let i = 0; i <= G; i++) TMP[j * (G + 1) + i] = H(i, j) < -1e5 ? H(i, j) : Math.max(H(i, j), i && i < G ? (H(i - 1, j) + H(i + 1, j)) / 2 : -1e6, j && j < G ? (H(i, j - 1) + H(i, j + 1)) / 2 : -1e6);
+    for (let v = 0; v < V; v++) this.buf[(slot * V + v) * ST + 1] = TMP[v];
     this.ib.addUpdateRange(slot * V * ST, V * ST); this.ib.needsUpdate = true; col.addUpdateRange(slot * V * 3, V * 3); col.needsUpdate = true;
     this.until = Math.max(this.until, now + life); this.mesh.visible = true; this.dirty = true;
   }
