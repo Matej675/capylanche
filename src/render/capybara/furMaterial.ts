@@ -128,10 +128,10 @@ const FRAG_COLOR = /* glsl */`
     float narrow = max(uSaddle - 1., 0.); float saddle = clamp(abs(uSaddle), 0., 1.) * exp(-ax * ax / (.0125 - .0095 * clamp(narrow, 0., 1.))) * bk * smoothstep(.10, .30, vBind.y);
     vec2 cq = vec2(vBind.x * 15. + sin(vBind.y * 11.) * .6, vBind.y * 5.5 + vBind.z * 6.); float cl = sin(cq.x * 1.7 + sin(cq.y * 1.9) * 1.6) * sin(cq.y * 2.3 + sin(cq.x * 1.3) * 1.4);
     vec2 bs = backShape(vBind); float puff = bs.x, crease = bs.y;
-    c *= 1. + bk * (.12 * cl * cl - .20 * max(0., -cl) + .13 * cl);
+    c *= 1. + bk * (.16 * cl * cl - .30 * max(0., -cl) + .19 * cl);
     c = uSaddle < 0. ? mix(c, uGrey * .9, clamp(smoothstep(.34, .62, vBind.y) * bk * (.55 + .5 * hue), 0., .85)) : mix(c, c * mix(vec3(.54, .50, .49), vec3(.16, .15, .17), narrow), clamp(saddle * (.85 + narrow), 0., 1.));
-    c = mix(c, c * vec3(1.42, 1.33, 1.14) + vec3(.012, .008, .003), clamp(bk * smoothstep(.10, .26, ax) * .42 + puff * .30, 0., 1.));
-    c *= 1. - .34 * clamp(crease, 0., 1.);
+    c = mix(c, c * vec3(1.42, 1.33, 1.14) + vec3(.012, .008, .003), clamp(bk * smoothstep(.09, .24, ax) * .60 + puff * .45, 0., 1.));
+    c *= 1. - .48 * clamp(crease, 0., 1.);
   }
   // agouti: every hair is banded, some run red, some run grey-yellow
   c *= mix(vec3(1.07, .97, .84), vec3(.94, 1.02, 1.12), smoothstep(.15, .85, hue)) * (.92 + .20 * smoothstep(.62, .95, hue));
@@ -174,6 +174,9 @@ const FRAG_LIGHT = /* glsl */`
   // the sky behind lights up the tips of the hair: the body stands out from the snow even with its shaded side towards us
   float tips = pow(1. - nv, 1.7) * (1. - furEye) * (1. - .8 * furBare) * saturate(.55 + .6 * geometryNormal.y);
   reflectedLight.directDiffuse += lit * rim * 1.15 + (tips * 1.25 + rim * .14) * reflectedLight.indirectDiffuse;
+  // a cool edge of sky light on the outermost hairs, whatever the colour of the coat: keeps the shape readable in the shade
+  vec3 amb = min(reflectedLight.indirectDiffuse / max(diffuseColor.rgb, vec3(.05)), vec3(1.6));
+  reflectedLight.directDiffuse += amb * vec3(.66, .84, 1.) * pow(1. - nv, 3.0) * (1. - furEye) * (1. - .8 * furBare) * saturate(.35 + .75 * inverseTransformDirection(geometryNormal, viewMatrix).y) * .44;
   if (furEye > .5) {
     vec3 r = reflect(-geometryViewDir, geometryNormal);
     float k = smoothstep(.962, .985, dot(r, normalize(vec3(.38, .62, .69)))) + .30 * smoothstep(.975, .992, dot(r, normalize(vec3(-.45, .18, .88))));
