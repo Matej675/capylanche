@@ -308,7 +308,9 @@ export class Session {
     A.setListener(cam.x, cam.y, cam.z, f.x, f.y, f.z, me.vx, me.vy, me.vz);
     if (this.phase === 'intro' || this.podium) for (const s of this.sounds) s.silence();
     else race.sleds.forEach((s, i) => { const v = this.views[i]; this.sounds[i].update({ x: v.pos.x, y: v.pos.y, z: v.pos.z, speed01: s.speed / SPEED.base * (s.busy ? 0.4 : 1), surface: s.surface === 'water' ? 'ice' : s.surface, grounded: s.grounded, drift: s.driftDir, driftLevel: s.driftLevel, driftCharge: s.isPlayer && s.driftDir ? chargeSteps(s.driftCharge) : undefined, brake: v.fx.brake01, boost: clamp01(s.boostT / 0.35), grind: s.onRail, boosters: clamp01(s.boosterT / 0.3), vx: s.vx, vy: s.vy, vz: s.vz }); });
-    const sec = race.track.sectionAt(me.progress).id, inside = w.inside > 0.4, space: Space = inside ? w.insideKind : sec === 'forest' ? 'forest' : 'open'; A.setSpace(space);
+    const sec = race.track.sectionAt(me.progress).id, inside = w.inside > 0.4, space: Space = inside ? w.insideKind : sec === 'forest' ? 'forest' : 'open';
+    // wood all around: the hollow tree and the avalanche gallery echo
+    const wooden = me.route === race.track.main && (race.track.def.sheds ?? []).some(q => me.p.s > q.s0 && me.p.s < q.s1); A.setSpace(wooden ? 'mine' : space);
     const amb = (n: LoopName, v: number, at?: { x: number; y: number; z: number }): void => { let l = this.loops.get(n); if (!l) { if (v < 0.02) return; l = A.loop(n); this.loops.set(n, l); l.volume = 0; } l.volume += (v - l.volume) * Math.min(1, dt * 3); if (at) l.set(at.x, at.y, at.z); if (v < 0.02 && l.volume < 0.02) { l.stop(0.2); this.loops.delete(n); } };
     const p = me.progress, t = race.track, end = clamp01(1 - (t.finish - p) / 260); if (this.paused) return;
     amb('startWind', race.time < 14 ? 0.8 * clamp01(1 - race.time / 14) : 0); amb('forest', space === 'forest' ? 0.7 : 0); amb('cave', inside && w.insideKind === 'cave' ? 0.9 : 0); amb('mine', inside && w.insideKind === 'mine' ? 0.9 : 0); amb('village', end * 0.7);

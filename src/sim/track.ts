@@ -116,9 +116,9 @@ export interface TrackDef {
   start: number;
   finish: number;
   /** Wooden avalanche galleries over the main road: narrower, with posts on both sides. */
-  sheds?: { s0: number; s1: number; hw: number }[];
+  sheds?: { s0: number; s1: number; hw: number; prop?: string }[];
   /** things beside or over the main road to remember a place by (only for the eye); fans = spectators standing in front of it */
-  marks?: { prop: string; s: number; d: number; turn?: number; scale?: number; dy?: number; fans?: number; over?: boolean; lamps?: number; pad?: [radius: number, height: number] }[];
+  marks?: { prop: string; s: number; d: number; turn?: number; scale?: number; dy?: number; fans?: number; over?: boolean; lamps?: number; pad?: [radius: number, height: number]; /** the pad is a frozen bay: level, with bare ice */ bay?: boolean }[];
   /** Tight spots: the road pinches to this half width. */
   narrows?: { s0: number; s1: number; hw: number }[];
   /** Crests (amp > 0: first flat, then steep) and dips (amp < 0) between s0 and s1. */

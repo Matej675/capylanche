@@ -54,11 +54,12 @@ export function dress(track: Track, terrain: Terrain, lib: PropLibrary, density:
     if (q.over) {   // spans the road: stands level with it, its ends deep in the walls on both sides
       const y = m.at(m.y, q.s) + (q.dy ?? 0); put(q.prop, p.x, y, p.z, yaw, q.scale); for (const d of [-r * 0.7, -r * 0.45, r * 0.45, r * 0.7]) { const a = P(m, q.s, d); keep.push({ x: a.x, z: a.z, r: 6.5 }); }
       if (q.lamps) for (const d of [-q.lamps, q.lamps]) { const a = P(m, q.s, d); lanterns.push({ x: a.x, y: y + 7.2, z: a.z }); } continue; }
-    let lo = Infinity; for (let k = 0; k < 8; k++) lo = Math.min(lo, terrain.height(p.x + Math.cos(k * 0.785) * r * 0.45, p.z + Math.sin(k * 0.785) * r * 0.45)); put(q.prop, p.x, lerp(lo, terrain.height(p.x, p.z), 0.5) + (q.dy ?? 0), p.z, yaw, q.scale); keep.push({ x: p.x, z: p.z, r: r * 0.9 + 2 });
+    let lo = Infinity; for (let k = 0; k < 8; k++) lo = Math.min(lo, terrain.height(p.x + Math.cos(k * 0.785) * r * 0.45, p.z + Math.sin(k * 0.785) * r * 0.45)); put(q.prop, p.x, lerp(lo, terrain.height(p.x, p.z), 0.5) + (q.dy ?? 0), p.z, yaw, q.scale); keep.push({ x: p.x, z: p.z, r: q.bay && q.pad ? q.pad[0] * 1.2 : r * 0.9 + 2 });
     for (let k = 0; k < (q.fans ?? 0); k++) { const side = Math.sign(q.d), s = q.s - 9 + k * 2.1 + rng.range(-0.5, 0.5), a = P(m, s, side * (m.at(m.hw, s) + (q.pad ? rng.range(5.2, 6.4) : rng.range(1.7, 3.2)))); fans.push({ s, x: a.x, y: terrain.height(a.x, a.z), z: a.z, yaw: m.at(m.yaw, s) + side * Math.PI / 2 + side * 0.6 + rng.range(-0.3, 0.3) }); keep.push({ x: a.x, z: a.z, r: 2.2 }); }
   }
   // the avalanche gallery: one bay behind the other along the bend
-  for (const q of track.def.sheds ?? []) for (let s = q.s0 + 2.75; s < q.s1; s += 5.5) { const p = P(m, s, 0); put('shed_bay', p.x, m.at(m.y, s) - 0.05, p.z, m.at(m.yaw, s), 1, -Math.atan(m.at(m.grade, s))); keep.push({ x: p.x, z: p.z, r: 17 }); }
+  for (const q of track.def.sheds ?? []) if (q.prop) { const s = (q.s0 + q.s1) / 2, p = P(m, s, 0); put(q.prop, p.x, m.at(m.y, s), p.z, m.at(m.yaw, s), 1, -Math.atan((m.at(m.y, q.s1) - m.at(m.y, q.s0)) / (q.s1 - q.s0))); for (let k = q.s0 - 8; k < q.s1 + 6; k += 5) { const a = P(m, k, 0); keep.push({ x: a.x, z: a.z, r: 17 }); } }
+    else for (let s = q.s0 + 2.75; s < q.s1; s += 5.5) { const p = P(m, s, 0); put('shed_bay', p.x, m.at(m.y, s) - 0.05, p.z, m.at(m.yaw, s), 1, -Math.atan(m.at(m.grade, s))); keep.push({ x: p.x, z: p.z, r: 17 }); }
   const S = track.sections, at = (id: string): number => S.find(q => q.id === id)?.s0 ?? -1;
 
   // --- village: two rows of houses, lanterns, church
@@ -131,7 +132,7 @@ export function dress(track: Track, terrain: Terrain, lib: PropLibrary, density:
   { const split = track.sections.find(q => q.id === 'split'); if (split && lib.has('split_gate')) { const at = split.s0 - 26, p = P(m, at, 0); put('split_gate', p.x, m.at(m.y, at) - 0.1, p.z, m.at(m.yaw, at) + Math.PI); keep.push({ x: p.x, z: p.z, r: 13 }); } }
   for (const q of m.ramps) if (q.height > 3 && q.kind !== 'wood') for (const side of [-1, 1]) sign('sign_jump', q.s0 - 34, side);
   // --- a flag on each side of a jump, so the lip is seen from far away
-  for (const q of m.ramps) for (const side of [-1, 1]) { const hw = m.at(m.hw, q.s1), e = side < 0 ? q.d0 ?? -99 : q.d1 ?? 99; if (Math.abs(e) < hw - 2.5) continue; const p = P(m, q.s1 - 0.5, side * (hw + 1.1)); if (!track.partner(m, q.s1)) put('flag_a', p.x, terrain.height(p.x, p.z), p.z, m.at(m.yaw, q.s1) + (side > 0 ? 0 : Math.PI), 0.85); }
+  for (const q of m.ramps) for (const side of [-1, 1]) { const hw = m.at(m.hw, q.s1), e = side < 0 ? q.d0 ?? -99 : q.d1 ?? 99; if (Math.abs(e) < hw - 2.5 || (side < 0 ? m.left : m.right)[m.idx(q.s1)] === 'shed') continue; const p = P(m, q.s1 - 0.5, side * (hw + 1.1)); if (!track.partner(m, q.s1)) put('flag_a', p.x, terrain.height(p.x, p.z), p.z, m.at(m.yaw, q.s1) + (side > 0 ? 0 : Math.PI), 0.85); }
   // --- icicles along the edge of the frozen falls
   for (const q of m.ramps) if (q.kind === 'ice' && q.height > 5) { const hw = m.at(m.hw, q.s1);
     // columns of ice in both corners, where the falls meet the cliff

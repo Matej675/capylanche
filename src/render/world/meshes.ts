@@ -141,7 +141,7 @@ export function terrainMeshes(terrain: Terrain, material: THREE.Material, holes:
       const nx = H[a - n] - H[a + n], nz = H[a - 1] - H[a + 1], q = Math.hypot(nx, 2 * st, nz); nor.push(nx / q, 2 * st / q, nz / q);
       // the road mesh owns the ground near the road
       const o = O[a], edge = OUTER - 1 + (sink > 4 ? st * 0.5 : 0); if (o < edge) y -= smoothstep(edge, edge - 6, o) * sink + 0.12; y -= C[a];
-      pos.push(x, y, z); w.push(0, 0, 0.5 + 0.3 * noise2(x * 0.03, z * 0.03, 77), 0);
+      const ice = terrain.bay(x, z); pos.push(x, y, z); w.push(ice, 0, (0.5 + 0.3 * noise2(x * 0.03, z * 0.03, 77)) * (1 - 0.8 * ice), 0);
     }
     const Y = (k: number): number => pos[(b + k) * 3 + 1];
     for (let i = 0; i < cells; i++) for (let j = 0; j < cells; j++) {
@@ -152,7 +152,7 @@ export function terrainMeshes(terrain: Terrain, material: THREE.Material, holes:
     }
     // skirts, seen from both sides. Above a tunnel they are short, or they would hang down into it
     const drop = st * 0.8 + 1;
-    const edge = (at: (i: number) => number): void => { for (let i = 0; i < v; i++) { const c = at(i), k = b + c, over = T[(Math.floor(c / v) + 1) * n + c % v + 1] > 0; pos.push(pos[k * 3], pos[k * 3 + 1] - (over ? 0.6 : drop), pos[k * 3 + 2]); nor.push(nor[k * 3], nor[k * 3 + 1], nor[k * 3 + 2]); w.push(0, 0, w[k * 4 + 2], 0); if (i > 0) { const a = b + at(i - 1), s = skirtAt; idx.push(a, k, s - 1, k, s, s - 1, a, s - 1, k, k, s - 1, s); } skirtAt++; } };
+    const edge = (at: (i: number) => number): void => { for (let i = 0; i < v; i++) { const c = at(i), k = b + c, over = T[(Math.floor(c / v) + 1) * n + c % v + 1] > 0; pos.push(pos[k * 3], pos[k * 3 + 1] - (over ? 0.6 : drop), pos[k * 3 + 2]); nor.push(nor[k * 3], nor[k * 3 + 1], nor[k * 3 + 2]); w.push(w[k * 4], 0, w[k * 4 + 2], 0); if (i > 0) { const a = b + at(i - 1), s = skirtAt; idx.push(a, k, s - 1, k, s, s - 1, a, s - 1, k, k, s - 1, s); } skirtAt++; } };
     if (open[0]) edge(i => i); if (open[1]) edge(i => cells * v + i); if (open[2]) edge(i => i * v); if (open[3]) edge(i => i * v + cells);
   };
   // a hill with a tunnel in it needs fine squares: coarse ones would cut into the tunnel

@@ -31,7 +31,9 @@ export function netRuns(track: Track): [number, number, number][] {
     let from = -1; const end = (s: number): void => { if (from >= 0 && s - from > 26) out.push([from, s, side]); from = -1; };
     for (let s = 60; s < v - 20; s += 2) {
       const i = m.idx(s), k = Math.max(...[-22, -10, 0, 10, 22].map(o => -m.at(m.k, s + o) * side)), e = edge[i];
-      const ok = e === 'bank' && k > 0.0055 && !track.partner(m, s) && !track.gapAt(m, s, side * m.hw[i]) && !forks.some(r => Math.abs(s - r.forkS0) < 40 || Math.abs(s - r.forkS1) < 40);
+      // nothing in front of the frozen bay
+      const view = (track.def.marks ?? []).some(q => q.bay && Math.sign(q.d) === side && Math.abs(s - q.s) < 75);
+      const ok = !view && e === 'bank' && k > 0.0055 && !track.partner(m, s) && !track.gapAt(m, s, side * m.hw[i]) && !forks.some(r => Math.abs(s - r.forkS0) < 40 || Math.abs(s - r.forkS1) < 40);
       if (ok) { if (from < 0) from = s; } else end(s);
     }
     end(v - 20);

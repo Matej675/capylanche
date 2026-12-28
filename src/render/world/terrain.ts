@@ -43,10 +43,10 @@ export class Terrain {
   readonly near: Near = { route: null as unknown as Route, s: 0, d: 0, out: 1e9 };
 
   /** shelves in the hillside for the things that stand there */
-  private readonly pads: { x: number; z: number; y: number; r: number; o: number }[] = [];
+  private readonly pads: { x: number; z: number; y: number; r: number; o: number; bay: boolean }[] = [];
 
   constructor(readonly track: Track, readonly seed: number) {
-    for (const q of track.def.marks ?? []) if (q.pad) { const m = track.main, p = track.pointOn(m, q.s, q.d, 0); this.pads.push({ x: p.x, z: p.z, y: m.at(m.y, q.s) + q.pad[1], r: q.pad[0], o: Math.abs(q.d) - m.at(m.hw, q.s) }); }
+    for (const q of track.def.marks ?? []) if (q.pad) { const m = track.main, p = track.pointOn(m, q.s, q.d, 0); this.pads.push({ x: p.x, z: p.z, y: m.at(m.y, q.s) + q.pad[1], r: q.pad[0], o: Math.abs(q.d) - m.at(m.hw, q.s), bay: !!q.bay }); }
     let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
     for (const r of track.routes) {
       const c = covered(r), parts: [number, number, 0 | 1 | 2][] = [];
@@ -149,10 +149,14 @@ export class Terrain {
     if (!this.whole && near.route === this.track.main) for (const g of this.track.main.gaps) if (g.kind === 'canyon' && near.s > g.s0 - 1 && near.s < g.s1 + 1) h -= 46 * smoothstep(g.s0 - 1, g.s0 + 6, near.s) * (1 - smoothstep(g.s1 - 6, g.s1 + 1, near.s)) * (1 - smoothstep(46, 84, Math.abs(near.d)));
     if (o > 14) h += (ridged(x * 0.019, z * 0.019, 4, this.seed + 71) - 0.42) * 17 * smoothstep(14, 75, o) * (1 - roofK);
     if (o > 40) { const t = smoothstep(40, REACH - 12, o); h = lerp(h, this.wild(x, z), t); }
-    for (const q of this.pads) { const d2 = (x - q.x) ** 2 + (z - q.z) ** 2; if (d2 < (q.r * 2.1) ** 2) h = lerp(h, q.y + 0.10 * (o - q.o) + noise2(x * 0.16, z * 0.16, 12) * 0.5, (1 - smoothstep(q.r, q.r * 2.1, Math.sqrt(d2))) * smoothstep(3.5, 7.5, o)); }
+    for (const q of this.pads) { const d2 = (x - q.x) ** 2 + (z - q.z) ** 2;
+      if (q.bay) { if (d2 < (q.r * 1.75) ** 2) h = lerp(h, q.y, (1 - smoothstep(q.r, q.r * 1.75, Math.sqrt(d2) + noise2(x * 0.07, z * 0.07, 13) * 4)) * smoothstep(3.5, 12, o)); continue; }
+      if (d2 < (q.r * 2.1) ** 2) h = lerp(h, q.y + 0.10 * (o - q.o) + noise2(x * 0.16, z * 0.16, 12) * 0.5, (1 - smoothstep(q.r, q.r * 2.1, Math.sqrt(d2))) * smoothstep(3.5, 7.5, o)); }
     return h;
   }
 
+  /** 0..1: bare ice of a frozen bay beside the road */
+  bay(x: number, z: number): number { let k = 0; for (const q of this.pads) if (q.bay) { const a = Math.hypot(x - q.x, z - q.z), n = noise2(x * 0.09, z * 0.09, 14); k = Math.max(k, (1 - smoothstep(q.r * 0.86, q.r * 1.06, a + n * 6)) * smoothstep(7, 13, a + n * 7)); } return k; }
   /** after height(): is that place in or close to a crevasse of the road? The land has to open there as well. */
   crevasse(margin: number, reach: number): boolean {
     const q = this.near, m = this.track.main; if (q.route !== m || q.out > reach) return false;
