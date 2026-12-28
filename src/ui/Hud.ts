@@ -41,14 +41,12 @@ export class Hud {
   private readonly lane = h('div', 'lane');
   private readonly heads = new Map<CapyId, { el: HTMLElement; u: number; z: number }>(); private readonly spot = new Map<CapyId, number>(); private readonly col = new Map<CapyId, number>();
   private readonly slide = h('div', 'slide', h('i'));
-  private readonly chase = [0, 1].map(() => ({ el: h('div', 'chaser', h('i')), capy: '', on: false }));
   private readonly warn = h('div', 'warn', icon('rocket', 'r'), icon('yeti', 'y'), icon('slide', 's'), h('i', 'arrow'));
   private readonly edge = h('div', 'edge');
   private readonly big = h('div', 'big');
   private readonly banner = h('div', 'banner', h('span', ''));
-  private readonly final = h('div', 'final', h('span', '', 'Final stretch!'));
   private on = false;
-  private s = { place: 0, item: null as ItemId | null, spin: false, armed: false, count: -1, final: false, banner: '', boost: false, warn: false, kind: '', av: -1, none: false };
+  private s = { place: 0, item: null as ItemId | null, spin: false, armed: false, count: -1, banner: '', boost: false, warn: false, kind: '', av: -1, none: false };
   private readonly pics = new Map<ItemId, HTMLElement>();
 
   constructor(private readonly ui: Ui) {
@@ -61,7 +59,7 @@ export class Hud {
       this.pics.set(i.id, box);
       this.reel.append(box);
     }
-    this.el.append(this.edge, this.itemBox, this.place, h('div', 'clock', this.time.el, this.delta), this.speedBox, this.map, this.warn, ...this.chase.map(c => c.el), this.banner, this.final, this.big);
+    this.el.append(this.edge, this.itemBox, this.place, h('div', 'clock', this.time.el, this.delta), this.speedBox, this.map, this.warn, this.banner, this.big);
   }
 
   /** New race. */
@@ -70,12 +68,11 @@ export class Hud {
     this.outfit = cfg.player.outfit;
     this.lane.replaceChildren(this.slide);
     this.heads.clear();
-    this.s = { place: 0, item: null, spin: false, armed: false, count: -1, final: false, banner: '', boost: false, warn: false, kind: '', av: -1, none: false };
+    this.s = { place: 0, item: null, spin: false, armed: false, count: -1, banner: '', boost: false, warn: false, kind: '', av: -1, none: false };
     this.el.className = `hud ${cfg.mode}`; this.el.style.transition = '';
     this.itemBox.className = 'item';
     for (const p of this.pics.values()) p.classList.remove('on');
     this.big.className = 'big';
-    this.final.classList.remove('on');
     this.banner.classList.remove('on');
     this.warn.classList.remove('on');
     this.delta.textContent = '';
@@ -121,13 +118,6 @@ export class Hud {
     if (h0.boosting !== s.boost) { s.boost = h0.boosting; this.speedBox.classList.toggle('boost', s.boost); }
     if (isFinite(h0.ghostDelta)) { const d = h0.ghostDelta; setText(this.delta, `${d <= 0 ? '−' : '+'}${Math.abs(d).toFixed(1)}`); this.delta.classList.toggle('good', d <= 0); }
 
-    h0.chasers.forEach((c, i) => {
-      const e = this.chase[i], on = c.near > 0;
-      if (on !== e.on) { e.on = on; e.el.classList.toggle('on', on); }
-      if (!on) return;
-      if (e.capy !== c.capy) { e.capy = c.capy; e.el.replaceChildren(h('i'), head(c.capy)); e.el.style.setProperty('--k', c.color); }
-      e.el.style.transform = `translateX(${(c.x * 23).toFixed(1)}vw) scale(${(0.62 + c.near * 0.5).toFixed(2)})`;
-    });
     const av = h0.avalanche < 0 ? -1 : Math.round(h0.avalanche * 500);
     if (av !== s.av) { s.av = av; this.slide.classList.toggle('on', av >= 0); if (av >= 0) this.slide.style.height = `${av / 5}%`; }
     // every head stands at its true place on the course; heads that would cover each other move sideways, not along the line
@@ -158,7 +148,6 @@ export class Hud {
       this.edge.style.opacity = (0.25 + h0.warn * 0.75).toFixed(2);
     }
 
-    if (h0.finalText !== s.final) { s.final = h0.finalText; if (s.final) replay(this.final, 'on'); else this.final.classList.remove('on'); }
     if (h0.banner !== s.banner) { s.banner = h0.banner; if (s.banner) { (this.banner.firstChild as HTMLElement).textContent = s.banner; replay(this.banner, 'on'); } else this.banner.classList.remove('on'); }
   }
 

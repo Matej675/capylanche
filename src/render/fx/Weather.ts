@@ -5,7 +5,7 @@ import { FOG_APPLY, fogUniforms, lightUniforms, reseed, rnd, type FxLight } from
 const SNOW_V = /* glsl */`
 precision highp float;
 attribute vec4 s0;      // random place in the box, size class
-uniform vec3 uBox, uDrift, uSunDir; uniform vec4 uCamVel; uniform float uTime, uAmount, uBlur;
+uniform vec3 uBox, uDrift, uSunDir; uniform vec4 uCamVel; uniform float uTime, uAmount, uBlur, uPx;
 varying vec2 vUv; varying float vA; varying float vB; varying float vSharp;
 #include <fog_pars_vertex>
 void main() {
@@ -15,12 +15,14 @@ void main() {
   vec3 v = mat3(viewMatrix) * rel; float d = -v.z;
   // motion blur: the flake as seen by the moving camera during the exposure
   vec3 st = mat3(viewMatrix) * (uCamVel.xyz) * -uCamVel.w;
-  float size = mix(0.011, 0.034, k * k); size = max(size, d * 0.0011);
+  float size = mix(0.011, 0.034, k * k); 
+  // a flake drawn out into a streak must be at least two or three pixels wide, or it breaks up into a row of dots (even more so in the half-size speed blur)
+  float fat = max(size, d * mix(0.9, 2.5, smoothstep(0.05, 0.5, length(st))) / (uPx * projectionMatrix[1][1]) * 2.0), thinner = size / fat; size = fat;
   vec2 a = st.xy - v.xy / min(v.z, -0.3) * st.z; float l = length(a); vec2 u = l > 1e-4 ? a / l : vec2(0.0, 1.0); l = min(l, 1.6);
   float blur = 1.0 + 2.2 * (1.0 - smoothstep(0.8, 3.2, d)); size *= blur;
   v.xy += vec2(u.y, -u.x) * position.x * size + u * position.y * (size + l * 0.5);
   vec3 e = abs(q) * 2.0; float edge = 1.0 - smoothstep(0.72, 1.0, max(e.x, max(e.y, e.z)));
-  vA = edge * smoothstep(2.4, 6.0, d) / (0.55 + 0.45 * blur) / (1.0 + l * 0.9 / (size * 5.0)); vA *= step(k * 0.999, 1.0);
+  vA = edge * smoothstep(2.4, 6.0, d) / (0.55 + 0.45 * blur) / (1.0 + l * 0.9 / (size * 5.0)); vA *= mix(1.0, thinner, 0.75);
   float tow = max(dot(normalize(v), mat3(viewMatrix) * uSunDir), 0.0); vB = 0.7 + 1.6 * tow * tow * tow;
   vUv = position.xy; vSharp = blur;
   vec4 mvPosition = vec4(v, 1.0); gl_Position = projectionMatrix * mvPosition;
@@ -43,19 +45,19 @@ void main() {
   // streaks run past the camera on the surface of a wide tunnel, so the middle of the screen stays clear
   float sp = 0.9 + 0.8 * s0.y, t = fract(s0.x + uTime * sp * (0.9 + 0.9 * uP.y)), cyc = floor(s0.x + uTime * sp * (0.9 + 0.9 * uP.y));
   float an = (s0.z + fract(cyc * 0.618)) * 6.28318, r = mix(1.9, 3.4, s0.w); vec2 dir = vec2(cos(an) * uAspect, sin(an) * 0.92 + 0.08);
-  float len = mix(1.6, 3.6, s0.y) * (1.0 + uP.y * 0.7), z = mix(-15.0, 1.5, t); vec3 p = vec3(dir * r, min(z - position.y * len, -0.5));   // an end behind the camera would turn the streak into a patch
+  float len = mix(1.6, 3.6, s0.y) * (1.0 + uP.y * 0.7), z = mix(-15.0, 1.5, t); vec3 p = vec3(dir * r, min(z - (position.y * 0.5 + 0.5) * len, -0.5));   // an end behind the camera would turn the streak into a patch
  
-  vec2 n = normalize(vec2(-dir.y, dir.x)); float wide = mix(0.0045, 0.009, s0.w) * (1.0 + uP.y * 0.6) * max(1.0, -p.z * 0.30), least = 1.7 * -p.z / (uPx * projectionMatrix[1][1]);
-  // thinner than a pixel and a half it would break up into dots: wider and paler instead
+  vec2 n = normalize(vec2(-dir.y, dir.x)); float wide = mix(0.0045, 0.009, s0.w) * (1.0 + uP.y * 0.6) * max(1.0, -p.z * 0.30), least = 3.4 * -p.z / (uPx * projectionMatrix[1][1]);
+  // the speed blur works at half size: a line thinner than that would break up into dots, so it gets wider and paler instead
   p.xy += n * position.x * max(wide, least);
-  vUv = vec2(position.x, position.y * 2.0 - 1.0); vA = uP.x * smoothstep(0.0, 0.25, t) * smoothstep(0.4, 2.0, -p.z) * min(1.0, wide / least);
+  vUv = position.xy; vA = uP.x * smoothstep(0.0, 0.25, t) * smoothstep(0.4, 2.0, -p.z) * min(1.0, wide / least);
   gl_Position = projectionMatrix * vec4(p, 1.0);
   // only towards the left and right edges: never scratches over the sled or the road in front of it
   vec2 e = gl_Position.xy / max(gl_Position.w, 0.01); vA *= smoothstep(0.42, 1.0, length(vec2(e.x, e.y * 0.45)));
 }`;
 const LINE_F = /* glsl */`
 precision highp float; uniform vec3 uTint; varying vec2 vUv; varying float vA;
-void main() { float e = 1.0 - vUv.y * vUv.y, a = (1.0 - vUv.x * vUv.x) * e; a = max(a, 0.0) * e * e * vA * 0.8; gl_FragColor = vec4(uTint * a, a * 0.55); }`;
+void main() { vec2 q = max(1.0 - vUv * vUv, 0.0); float a = q.x * q.x * q.y * q.y * vA; gl_FragColor = vec4(uTint * a, a * 0.55); }`;
 
 function quads(n: number, seed: number): THREE.InstancedBufferGeometry {
   const g = new THREE.InstancedBufferGeometry(), a = new Float32Array(n * 4); reseed(seed); for (let i = 0; i < a.length; i++) a[i] = rnd();
@@ -71,11 +73,11 @@ export class Weather {
   private wx = 0; private wz = 0; private la = 0; private lb = 0; private want = 0; private wantB = 0;
   constructor(light: FxLight, private readonly flakes: number, private readonly streaks: number) {
     const o = { transparent: true, premultipliedAlpha: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false } as const;
-    this.sm = new THREE.ShaderMaterial({ ...o, fog: true, vertexShader: SNOW_V, fragmentShader: SNOW_F, uniforms: { ...fogUniforms(), ...lightUniforms(light), uBox: { value: this.box }, uDrift: { value: this.drift }, uCamVel: { value: this.vel }, uAmount: { value: 0 }, uBlur: { value: 0 } } });
+    this.sm = new THREE.ShaderMaterial({ ...o, fog: true, vertexShader: SNOW_V, fragmentShader: SNOW_F, uniforms: { ...fogUniforms(), ...lightUniforms(light), uBox: { value: this.box }, uDrift: { value: this.drift }, uCamVel: { value: this.vel }, uAmount: { value: 0 }, uBlur: { value: 0 }, uPx: { value: 800 } } });
     this.lm = new THREE.ShaderMaterial({ ...o, vertexShader: LINE_V, fragmentShader: LINE_F, depthTest: false, uniforms: { uTime: light.time, uPx: { value: 800 }, uAspect: { value: 1.6 }, uP: { value: new THREE.Vector4() }, uTint: { value: new THREE.Vector3(1, 1, 1) } } });
     this.sm.name = 'fx-snowfall'; this.lm.name = 'fx-lines'; this.sm.forceSinglePass = this.lm.forceSinglePass = true;
     this.snow = new THREE.Mesh(quads(flakes, 77), this.sm); this.lines = new THREE.Mesh(quads(streaks, 99), this.lm);
-    this.lines.onBeforeRender = r => { this.lm.uniforms.uPx.value = r.getRenderTarget()?.height ?? r.domElement.height; };
+    this.lines.onBeforeRender = this.snow.onBeforeRender = r => { this.sm.uniforms.uPx.value = this.lm.uniforms.uPx.value = r.getRenderTarget()?.height ?? r.domElement.height; };
     this.snow.renderOrder = 32; this.lines.renderOrder = 40; this.snow.name = 'fx-snowfall'; this.lines.name = 'fx-lines';
     for (const m of [this.snow, this.lines]) { m.frustumCulled = false; m.matrixAutoUpdate = false; m.visible = false; }
   }

@@ -13,6 +13,7 @@ export { loadCapybaras, CapybaraAssets } from './assets';
 
 /** Hairs per unit of uv; the uv density is even over the whole body. */
 const STRAND_TILE = 14;
+const EYE_SIZE = 1.30;
 const EYE_AXIS_L = new THREE.Vector3(.5026, 0, -.8645), EYE_AXIS_R = new THREE.Vector3(.5026, 0, .8645), DEG = Math.PI / 180;
 
 // scratch, shared by all views: update() is never re-entrant
@@ -79,7 +80,8 @@ export class CapybaraView {
     const d = capyDef(id); this.id = id; this.idn = IDENTITY[id]; this.eyeOpen = d.eyeOpen; this.scale = d.scale; this.inner.scale.setScalar(d.scale);
     const f = this.fur; f.uBase.value.set(d.fur.base); f.uBelly.value.set(d.fur.belly); f.uSnout.value.set(d.fur.snout); f.uDark.value.set(d.fur.dark); f.uMarks.value.set(this.idn.grey, this.idn.mask, this.idn.freckles, this.idn.darkEars); f.uCoat.value.set(...this.idn.coat); f.uSaddle.value = this.idn.saddle; f.uPale.value.set(d.fur.belly).lerp(PALE, .62); f.uFurLen.value = this.idn.furLen; f.uTuft.value = this.idn.tuft;
     this.rig.setBind(this.assets.bind(id)); for (const l of [this.armL, this.armR, this.legL, this.legR]) l.init();
-    this.rig.b.head.scale.setScalar(this.idn.head); for (const n of ['eyeL', 'eyeR', 'lidUL', 'lidUR', 'lidDL', 'lidDR'] as const) this.rig.b[n].scale.setScalar(this.idn.eye * 1.08);
+    this.rig.b.head.scale.setScalar(this.idn.head); for (const n of ['eyeL', 'eyeR', 'lidUL', 'lidUR', 'lidDL', 'lidDR'] as const) this.rig.b[n].scale.setScalar(this.idn.eye * EYE_SIZE);
+    for (const n of ['handL', 'handR'] as const) this.rig.b[n].scale.set(1.12, 1.26, 1.06);
     this.setGeometry(); this.wear.setCapy(id, this.lod); this.placeHeadTop();
   }
 
@@ -172,8 +174,8 @@ export class CapybaraView {
     if (p.inside) for (const o of [C.FL, C.FR]) { c[o] *= .55; c[o + 2] -= .20; c[o + 3] *= .4; }
     // the inside knee opens and the outside foot braces
     for (const s of [1, -1]) { const o = s > 0 ? C.FL : C.FR, inside = -s * dr; c[o] += s * .05 * Math.max(0, inside); c[o + 1] += .03 * Math.max(0, inside); c[o + 2] += .03 * Math.max(0, -inside) - .05 * Math.max(0, inside); c[o + 3] += s * .6 * Math.max(0, inside); }
-    // in a drift the inside paw is stretched out flat over the snow, for balance
-    if (ad > .04) { const s = dr > 0 ? -1 : 1, o = s > 0 ? C.HL : C.HR; L1.set(c); hand(L1, s, .78, .40 + .030 * Math.sin(t * 7.3) + .012 * Math.sin(t * 19), .10 + .03 * Math.sin(t * 5.1), .25, -.55, -.80, .93, -.10, .34, .12, .99, .02, -.25); lerpInto(c, L1, ss(.18, .70, ad) * (1 - p.air) * (1 - p.aim), o, o + HAND); }
+    // in a drift the inside paw is stretched out over the snow for balance, its back to the camera: seen from its edge a paw looks like a fin
+    if (ad > .04) { const s = dr > 0 ? -1 : 1, o = s > 0 ? C.HL : C.HR; L1.set(c); hand(L1, s, .78, .40 + .030 * Math.sin(t * 7.3) + .012 * Math.sin(t * 19), .10 + .03 * Math.sin(t * 5.1), .25, -.55, -.80, .90, .30, .22, -.18, .50, -.85, -.12); lerpInto(c, L1, ss(.18, .70, ad) * (1 - p.air) * (1 - p.aim), o, o + HAND); }
     // a trick is pure bliss, a deep drift a matter of concentration: small changes, the face stays calm
     if (this.trickW > .01) { c[C.SMILE] += 1.0 * this.trickW; c[C.LID] += .42 * this.trickW; } c[C.BROW] += .30 * Math.abs(p.drift);
     // airborne: the seat lifts off, paws keep hold, feet dangle
@@ -316,7 +318,7 @@ export class CapybaraView {
 
   /** open 0..1 -> both lids turn about the line through the eye corners. */
   private lids(s: 1 | -1, open: number): void {
-    const up = -12 + 32 * open, lo = -11 - 20 * open, ax = s > 0 ? EYE_AXIS_L : EYE_AXIS_R, B = this.rig.b;
+    const up = -13 + 34 * Math.pow(open, .8), lo = -14 - 24 * open, ax = s > 0 ? EYE_AXIS_L : EYE_AXIS_R, B = this.rig.b;
     (s > 0 ? B.lidUL : B.lidUR).quaternion.setFromAxisAngle(ax, (40 - up) * DEG); (s > 0 ? B.lidDL : B.lidDR).quaternion.setFromAxisAngle(ax, (-40 - lo) * DEG);
   }
 

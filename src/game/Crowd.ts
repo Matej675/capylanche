@@ -135,6 +135,8 @@ export class Crowd {
     }
     this.group.visible = false; world.scene.add(this.group);
   }
+  /** how far the middle model reaches: further in the finish and podium pictures, where nothing else needs the time */
+  reach = 26;
   get count(): number { return this.sets.reduce((n, s) => n + s.m.length / 16, 0); }
   set visible(v: boolean) { this.group.visible = v; }
   /** Is anyone to be seen from this metre of the track? */
@@ -142,11 +144,13 @@ export class Crowd {
   /** Only those in front of the camera are drawn, and only the nearest ones in full detail. */
   update(dt: number, cam: THREE.PerspectiveCamera): void {
     this.time.value += dt; if (!this.group.visible) return; const e = cam.matrixWorld.elements, cx = e[12], cz = e[14], l = Math.hypot(e[8], e[10]) || 1, fx = -e[8] / l, fz = -e[10] / l; this.look.value.set(cx + fx * 6, e[13] - 1, cz + fz * 6); const wide = Math.tan(cam.fov * Math.PI / 360) * cam.aspect * 1.12;
+    // what counts is the size in the picture, so a long lens brings the finer models out
+    const zoom = Math.min(1, Math.tan(cam.fov * Math.PI / 360) / 0.66), z2 = zoom * zoom, r1 = this.reach * this.reach;
     for (const s of this.sets) {
       let a = 0, b = 0, c = 0, f = 0, w = 0, v = 0; const n = s.m.length / 16;
       for (let i = 0; i < n; i++) {
         const dx = s.m[i * 16 + 12] - cx, dz = s.m[i * 16 + 14] - cz, z = dx * fx + dz * fz, x = Math.abs(dx * fz - dz * fx); if (z < -1.5 || z > 420 || x > Math.max(0, z) * wide + 3) continue;
-        const d2 = dx * dx + dz * dz, tier = d2 < 13 * 13 ? 0 : d2 < 26 * 26 ? 1 : 2, q = tier === 0 ? s.body : tier === 1 ? s.plain : s.dot, at = tier === 0 ? a++ : tier === 1 ? b++ : c++, close = d2 < 17 * 17, wool = close ? s.wear : s.knit, wa = close ? w++ : v++;
+        const d2 = (dx * dx + dz * dz) * z2, tier = d2 < 13 * 13 ? 0 : d2 < r1 ? 1 : 2, q = tier === 0 ? s.body : tier === 1 ? s.plain : s.dot, at = tier === 0 ? a++ : tier === 1 ? b++ : c++, close = d2 < 17 * 17, wool = close ? s.wear : s.knit, wa = close ? w++ : v++;
         for (let k = 0; k < 16; k++) { const e2 = s.m[i * 16 + k]; q.instanceMatrix.array[at * 16 + k] = e2; wool.instanceMatrix.array[wa * 16 + k] = e2; }
         for (let k = 0; k < 3; k++) { q.instanceColor!.array[at * 3 + k] = s.c[i * 3 + k]; wool.instanceColor!.array[wa * 3 + k] = s.w[i * 3 + k]; }
         if (s.coat && d2 < FUR_NEAR * FUR_NEAR) { let g = Math.min(f, FURRY); if (f < FURRY) f++; else if (this.close[FURRY - 1].d <= d2) g = -1; else g = FURRY - 1; if (g >= 0) { while (g > 0 && this.close[g - 1].d > d2) { this.close[g].d = this.close[g - 1].d; this.close[g].i = this.close[g - 1].i; g--; } this.close[g].d = d2; this.close[g].i = i; } }

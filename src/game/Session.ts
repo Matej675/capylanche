@@ -59,7 +59,7 @@ export class Session {
   private readonly items: Projectiles; private readonly yeti: YetiView; private yetiKind = '';
   private readonly sounds: SledSound[] = []; private readonly loops = new Map<LoopName, LoopHandle>();
   private readonly mark = markMaterial();
-  private acc = 0; private alpha = 0; private phaseT = 0; private slow = 1; private stop = 0; private flash = 0; private under = 0; private chroma = 0; private fade = 0; private goT = 9; private banner = ''; private bannerT = 0; private radial = 0;
+  private finalCued = false; private acc = 0; private alpha = 0; private phaseT = 0; private slow = 1; private stop = 0; private flash = 0; private under = 0; private chroma = 0; private fade = 0; private goT = 9; private banner = ''; private bannerT = 0; private radial = 0;
   private summary: RaceSummary | null = null; private podium: Podium | null = null;
   private readonly stats = { tricks: 0, driftBoosts: 0, hitsGiven: 0, hitsTaken: 0, routes: new Set<string>(), topKmh: 0 };
   private near = 0; private readonly rec: GhostRecorder | null = null; private readonly ghost: GhostPlayer | null = null; private readonly lesson: Lesson | null = null;
@@ -89,7 +89,7 @@ export class Session {
     const th = w.theme; this.fx.setLight(w.sun.dir, _c.set(th.sunColor).multiplyScalar(th.sunPower * 0.3), new THREE.Color(0.42, 0.55, 0.78));
     this.contact = new Contact(scene, this.race.sleds.length, (x, z, y) => this.ground(x, z, y)); this.hoist = new Hoist(scene, d.audio); this.items = new Projectiles(this.race, scene, this.fx, d.audio); this.yeti = new YetiView(d.level); scene.add(this.yeti.root, this.shade); this.shade.visible = false; this.shade.renderOrder = 2; this.yeti.root.visible = false;
     this.camera.shakeOn = d.shake; this.look = { ...th.look };
-    this.hud = { visible: false, place: me.place, total: this.race.sleds.length, item: null, roulette: 0, itemArmed: false, time: 0, kmh: 0, boosting: false, driftLevel: 0, driftCharge: 0, avalanche: -1, chasers: [0, 1].map(() => ({ capy: me.capyId, color: '#fff', x: 0, near: 0 })), racers: this.race.sleds.map(s => ({ capy: s.capyId, color: color((s.isPlayer ? cfg.player.outfit : CAPYS.find(c => c.id === s.capyId)!.outfit).color).ui, u: 0, isPlayer: s.isPlayer, place: s.place })), warn: 0, warnSide: 0, warnKind: 'rocket', countdown: -1, finalStretch: false, finalText: false, finished: false, ghostDelta: NaN, banner: '' };
+    this.hud = { visible: false, place: me.place, total: this.race.sleds.length, item: null, roulette: 0, itemArmed: false, time: 0, kmh: 0, boosting: false, driftLevel: 0, driftCharge: 0, avalanche: -1, racers: this.race.sleds.map(s => ({ capy: s.capyId, color: color((s.isPlayer ? cfg.player.outfit : CAPYS.find(c => c.id === s.capyId)!.outfit).color).ui, u: 0, isPlayer: s.isPlayer, place: s.place })), warn: 0, warnSide: 0, warnKind: 'rocket', countdown: -1, finalStretch: false, finished: false, ghostDelta: NaN, banner: '' };
     if (cfg.mode === 'trial') { this.rec = new GhostRecorder(); if (cfg.ghost) this.ghost = new GhostPlayer(cfg.ghost, d.assets, scene); }
     if (cfg.mode === 'tutorial') this.lesson = new Lesson(this.race, d.ui);
     this.spectators(); if (d.noIntro || cfg.mode === 'tutorial') this.setPhase('race');
@@ -307,7 +307,7 @@ export class Session {
     const A = this.d.audio, cam = this.camera.cam.position, f = this.camera.fwd, race = this.race, me = race.sleds[this.watch], w = this.d.world;
     A.setListener(cam.x, cam.y, cam.z, f.x, f.y, f.z, me.vx, me.vy, me.vz);
     if (this.phase === 'intro' || this.podium) for (const s of this.sounds) s.silence();
-    else race.sleds.forEach((s, i) => { const v = this.views[i]; this.sounds[i].update({ x: v.pos.x, y: v.pos.y, z: v.pos.z, speed01: s.speed / SPEED.base * (s.busy ? 0.4 : 1), surface: s.surface === 'water' ? 'ice' : s.surface, grounded: s.grounded, drift: s.driftDir, driftLevel: s.driftLevel, driftCharge: s.isPlayer && s.driftDir ? chargeSteps(s.driftCharge) : undefined, brake: v.fx.brake01, boost: clamp01(s.boostT / 0.35), grind: s.onRail, boosters: clamp01(s.boosterT / 0.3), vx: s.vx, vy: s.vy, vz: s.vz }); });
+    else race.sleds.forEach((s, i) => { const v = this.views[i]; this.sounds[i].update({ x: v.pos.x, y: v.pos.y, z: v.pos.z, speed01: s.speed / SPEED.base * (s.busy ? 0.4 : 1), surface: s.surface === 'water' ? 'ice' : s.surface, grounded: s.grounded, drift: s.driftDir, driftLevel: s.driftLevel, driftCharge: s.isPlayer && s.driftDir ? chargeSteps(s.driftCharge) : undefined, brake: v.fx.brake01, scrape: s.wallT < 0.12 && !s.busy ? clamp01((s.speed - 4) / 24) : 0, boost: clamp01(s.boostT / 0.35), grind: s.onRail, boosters: clamp01(s.boosterT / 0.3), vx: s.vx, vy: s.vy, vz: s.vz }); });
     const sec = race.track.sectionAt(me.progress).id, inside = w.inside > 0.4, space: Space = inside ? w.insideKind : sec === 'forest' ? 'forest' : 'open';
     // wood all around: the hollow tree and the avalanche gallery echo
     const wooden = me.route === race.track.main && (race.track.def.sheds ?? []).some(q => me.p.s > q.s0 && me.p.s < q.s1); A.setSpace(wooden ? 'mine' : space);
@@ -315,7 +315,7 @@ export class Session {
     const p = me.progress, t = race.track, end = clamp01(1 - (t.finish - p) / 260); if (this.paused) return;
     amb('startWind', race.time < 14 ? 0.8 * clamp01(1 - race.time / 14) : 0); amb('forest', space === 'forest' ? 0.7 : 0); amb('cave', inside && w.insideKind === 'cave' ? 0.9 : 0); amb('mine', inside && w.insideKind === 'mine' ? 0.9 : 0); amb('village', end * 0.7);
     this.cheers(me); const fp = t.pointOn(t.main, t.finish + 4, 0, 2); amb('crowd', clamp01(end * 1.6) * (me.finished ? 1 : 0.7), fp);
-    if (!this.hud.finalText && p > t.finish - 345 && this.phase === 'race') { this.hud.finalText = true; A.play('finalCue'); }
+    if (!this.finalCued && p > t.finish - 345 && this.phase === 'race') { this.finalCued = true; A.play('finalCue'); }
     { const g = race.mountain.groomers[0]; if (g) { const d = Math.hypot(g.x - me.x, g.z - me.z); amb('groomer', d < 190 ? 0.55 + 0.45 * g.speed / GROOMER.speed : 0, g); } }
     const a = race.mountain.avalanche; if (a.active) { const q = t.pointOn(t.main, Math.min(a.front, t.main.length - 1), 0, 2); amb('avalanche', a.stopped ? 0 : clamp01(a.t), q); }
     const av = a.active && !a.stopped ? clamp01(1 - (p - a.front) / 160) : 0; A.music.setState({ first: me.place === 1, final: this.hud.finalStretch, avalanche: av, ice: inside && w.insideKind === 'cave' ? 1 : sec === 'glacier' || sec === 'lake' ? 0.5 : 0, village: clamp01((p - (t.finish - 370)) / 70) });
@@ -327,10 +327,6 @@ export class Session {
     h.visible = this.phase === 'race' || (this.phase === 'finish' && this.phaseT < 0.8); h.place = me.place; h.item = me.itemRoulette > 0 ? null : me.item; h.roulette = me.itemRoulette > 0 ? clamp(1 - me.itemRoulette / 1.05, 0.01, 1) : 0; h.itemArmed = me.shieldT > 0;
     h.time = me.finished ? me.finishTime : Math.max(0, race.time); h.kmh = me.kmh * (me.busy ? 0.6 : 1); h.boosting = me.boostT > 0; h.driftLevel = me.driftLevel; h.driftCharge = me.driftDir ? me.driftCharge : 0;
     for (let i = 0; i < race.sleds.length; i++) { const s = race.sleds[i], r = h.racers[i]; r.u = clamp01((s.progress - race.track.start) / total); r.place = s.place; }
-    // who is on my heels: the two nearest behind, where they are left and right
-    { const fx = Math.sin(me.yaw), fz = Math.cos(me.yaw); let n = 0; for (const c of h.chasers) c.near = 0;
-      for (let k = 0; k < 2; k++) { let best: Sled | null = null, bd = 26; for (const q of race.sleds) { if (q === me || q.finished || me.finished) continue; const d = (me.x - q.x) * fx + (me.z - q.z) * fz; if (d < 3.4 || d >= bd || Math.abs(q.y - me.y) > 9 || (k && q.capyId === h.chasers[0].capy)) continue; best = q; bd = d; }
-        if (!best) break; const c = h.chasers[n++], r = h.racers[best.index]; c.capy = best.capyId; c.color = r.color; c.x = clamp(((best.x - me.x) * -fz + (best.z - me.z) * fx) / 6, -1, 1); c.near = clamp01(1.12 - bd / 27); } }
     { const a = race.mountain.avalanche; h.avalanche = a.active && !a.stopped ? clamp01((a.front - race.track.start) / total) : -1; }
     this.goT += dt; h.countdown = race.time < 0 && race.time > -3.02 ? Math.ceil(-race.time) : this.goT < 0.9 ? 0 : -1;
     h.finished = me.finished; if (this.bannerT > 0) { this.bannerT -= dt; if (this.bannerT <= 0) this.banner = ''; } h.banner = this.banner;
@@ -376,7 +372,10 @@ export class Session {
       }
       case 'trick': { const s = S[e.id]; A.playAt('trick', e.x, e.y, e.z); say(s, 'trick'); if (mine(e.id)) { this.stats.tricks++; link.haptic(25); } break; }
       case 'wobble': { const s = S[e.id]; A.playAt('wobble', s.x, s.y, s.z); break; }
-      case 'wall': fx.wallHit(e.x, e.y, e.z, e.strength, e.surf); A.playAt(e.surf === 'hay' ? 'landHard' : e.strength > 0.4 ? 'wallHit' : 'wallScrape', e.x, e.y, e.z, { volume: 0.4 + e.strength * 0.6 }); if (mine(e.id) && e.strength > 0.25) { cam.shake(e.strength * 0.5); link.haptic(20 + Math.round(e.strength * 50)); } break;
+      case 'wall': {   // strength is the speed into the wall: 2 m/s is a brush, 18 a real crash
+        const k = clamp01((e.strength - 2) / 16); fx.wallHit(e.x, e.y, e.z, k, e.surf); A.playAt(e.surf === 'hay' ? 'landHard' : k > 0.3 ? 'wallHit' : 'wallScrape', e.x, e.y, e.z, { volume: 0.45 + k * 0.55 });
+        if (mine(e.id)) { if (k > 0.15) cam.shake(k * 0.5); link.haptic(14 + Math.round(k * 60)); } break;
+      }
       case 'bump': {
         const a = S[e.a], b = S[e.b], heavy = a.stats.weight > b.stats.weight ? a : b; fx.bump(e.x, e.y, e.z, e.slam ? 1 : 0.5); A.playAt(BUMP_SOUND[heavy.sledId], e.x, e.y, e.z, { volume: e.slam ? 1 : 0.6 });
         if (mine(e.a) || mine(e.b)) { cam.shake(e.slam ? 0.4 : 0.2); link.haptic(e.slam ? 60 : 25); } if (e.slam) say(e.slam > 0 ? b : a, 'grunt'); break;
@@ -399,7 +398,7 @@ export class Session {
       case 'itemReady': if (mine(e.id)) { A.play('itemReady'); link.haptic([20, 30, 20]); link.pulse('ready'); } break;
       case 'itemUse': this.use(e, v(e.id)); if (mine(e.id)) link.haptic(e.item === 'rpg' ? 90 : 30); break;
       case 'explosion': {
-        fx.explosion(e.x, e.y, e.z, e.size, e.ground, this.icy(e.x, e.z)); A.playAt('explosion', e.x, e.y, e.z); const k = near(e.x, e.z, 70); if (k < 0.2) A.playAt('explosionFar', e.x, e.y, e.z); A.playAt('explosionEcho', e.x, e.y, e.z, { delay: 0.45 });
+        fx.explosion(e.x, e.y, e.z, e.size, e.ground, this.icy(e.x, e.z)); A.playAt('explosion', e.x, e.y, e.z); const k = near(e.x, e.z, 70); 
         if (k > 0) { cam.shake(0.25 + k * 0.75); if (k > 0.75) { this.hitStop(HIT.hitStop); this.flash = Math.max(this.flash, 0.22 * k); } link.haptic(Math.round(30 + k * 120)); } break;
       }
       case 'grenadeBounce': A.playAt('grenadeBounce', e.x, e.y, e.z, { volume: clamp01(e.speed / 9) }); break;
@@ -412,7 +411,6 @@ export class Session {
       case 'yetiSwat': A.playAt('yetiSwat', e.x, e.y, e.z); fx.yetiStomp(e.x, e.y, e.z); if (mine(e.target)) { cam.shake(e.hit ? 1 : 0.4); if (e.hit && this.phase === 'race') { cam.beast.set(e.x, e.y, e.z); cam.aside = 0.95; cam.blockers = this.d.world.dressing.items.filter(q => /^(pine|rock|cliff|ice_)/.test(q.name) && Math.hypot(q.x - e.x, q.z - e.z) < 18).map(q => ({ x: q.x, z: q.z, r: /pine/.test(q.name) ? 2.3 * q.scale : 1.3 * q.scale })); } } break;
       case 'event': this.event(e); break;
       case 'iceCrack': fx.iceCrack(e.x, e.y, e.z, e.level); A.playAt(e.level > 2 ? 'iceCrackBig' : 'iceCrackSmall', e.x, e.y, e.z); if (near(e.x, e.z, 25) > 0) { cam.shake(0.2); link.haptic(30); } break;
-      case 'section': { const n = SECTION_NAMES[e.section]; if (n && race.time > 1) this.say(n); break; }
       case 'avalancheStart': { const p = race.track.pointOn(race.track.main, Math.max(0, race.mountain.avalanche.front), 0, 3); A.playAt('avalancheStart', p.x, p.y, p.z); this.say('Avalanche!'); this.avOn = true; cam.shake(0.8); { const me = S[this.watch], g = me.progress - race.mountain.avalanche.front; if (!me.finished && !me.busy && g > 15 && g < 160 && this.phase === 'race') { cam.rear = AVALANCHE.lookBack; race.handsOff = AVALANCHE.lookBack + 0.12; } } link.haptic([200, 80, 200]); break; }
       case 'avalancheHit': { const s = S[e.id]; A.playAt('avalancheHit', s.x, s.y, s.z); fx.landing(s.x, s.y, s.z, 1, 'powder'); if (mine(e.id)) { cam.shake(0.7); link.haptic([80, 40, 80]); } break; }
       case 'final': this.hud.finalStretch = true; break;
@@ -504,5 +502,4 @@ export class Session {
     for (const s of this.sounds) s.dispose(); for (const l of this.loops.values()) l.stop(0.1); this.loops.clear(); this.mark.map?.dispose(); this.mark.dispose(); this.d.world.reset();
   }
 }
-const SECTION_NAMES: Record<string, string> = { summit: 'Summit', forest: 'Pine forest', glacier: 'Glacier', lake: 'Frozen lake', split: 'Three ways down', waterfall: 'Frozen waterfall', avalanche: '', village: 'The village' };
 

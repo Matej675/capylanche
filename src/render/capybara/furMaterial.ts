@@ -137,6 +137,11 @@ const FRAG_COLOR = /* glsl */`
   c *= mix(vec3(1.07, .97, .84), vec3(.94, 1.02, 1.12), smoothstep(.15, .85, hue)) * (.92 + .20 * smoothstep(.62, .95, hue));
   c *= mix(lum, .60 + .3 * (lum - .75), furBare * .8);
   furRough = mix(.86, mix(.62, .30, sk.r), max(furBare * .7, sk.r));
+  { // dark rims: bare skin round the eye and a dark edge on both lids, so that half closed eyes read as sleepy and not as buttons
+    vec3 e = vec3(abs(vBind.x), vBind.yz) - vec3(.1344, 1.1100, .1278); float lid = step(.25, vMisc.x) * (1. - furEye), ph = abs(atan(dot(e, vec3(-.0864, .9950, -.0503)), dot(e, vec3(.8602, .1000, .5001))));
+    c = mix(c, uDark * .16, lid * (.08 + .86 * smoothstep(1.00, .80, ph)));
+    c = mix(c, uDark * .45, (1. - lid) * (1. - furEye) * .62 * smoothstep(.060, .036, length(e)));
+  }
   if (furEye > .5) {
     float r = vMisc.y; vec3 iris = mix(vec3(.030, .012, .006), vec3(.070, .028, .011), smoothstep(.10, .42, r));
     c = mix(vec3(.004), iris, smoothstep(.17, .21, r)); c = mix(c, vec3(.012, .007, .005), smoothstep(.42, .56, r));

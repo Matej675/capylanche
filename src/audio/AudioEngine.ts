@@ -49,6 +49,8 @@ export interface SledState {
   driftCharge?: number;
   /** 0..1, feet dug into the snow */
   brake?: number;
+  /** 0..1, dragging along a wall */
+  scrape?: number;
   /** 0..1 */
   boost: number;
   /** On the lift cable. */
@@ -291,7 +293,7 @@ export class SledSound {
   private a!: Layer; private b!: Layer; private body!: Layer; private skid!: Layer; private stopper!: Layer; private charge!: Layer;
   private jet!: Layer; private rockets!: Layer; private wind: Layer | null = null;
   private cur: Surface | 'grind' | null = null;
-  private onA = true; private mix = 1; private last = 0; private lvl = 0;
+  private onA = true; private mix = 1; private last = 0; private lvl = 0; private rub = 0;
 
   constructor(private e: AudioEngine, readonly isPlayer: boolean, private sledId: SledId) {}
 
@@ -358,7 +360,10 @@ export class SledSound {
     const dr = Math.abs(finite(s.drift, 0));
     const lv = s.driftLevel | 0;
     this.skid.set(on * (s.grounded ? Math.min(1, dr * 1.3) * (0.45 + 0.55 * k) : 0), pitch * (0.88 + 0.1 * lv + 0.12 * k), 3000 + 9000 * k);
-    this.stopper.set(on * (s.grounded ? clamp(finite(s.brake ?? 0, 0), 0, 1) * Math.min(1, v * 3) * (0.5 + 0.5 * k) : 0), pitch * (0.72 + 0.42 * v1), 1800 + 5200 * k, 0.05);
+    // feet in the snow, or a runner dragging along a wall: the same rasp, lower and duller at the wall
+    const br = s.grounded ? clamp(finite(s.brake ?? 0, 0), 0, 1) * Math.min(1, v * 3) * (0.5 + 0.5 * k) : 0; this.rub += (clamp(finite(s.scrape ?? 0, 0), 0, 1) - this.rub) * Math.min(1, dt * 14);
+    const rub = this.rub * 0.85, wall = rub > br ? 1 : 0;
+    this.stopper.set(on * Math.max(br, rub), pitch * (0.72 + 0.42 * v1) * (1 - 0.24 * wall), (1800 + 5200 * k) * (1 - 0.35 * wall), 0.05);
     // the player hears the charge climb from the first moment of a drift, not only when a level is reached
     const ch = clamp(finite(s.driftCharge ?? lv, lv), 0, 3);
     this.charge.set(on * (dr > 0.05 && ch > 0.12 ? (ch < 1 ? 0.10 + 0.40 * ch : 0.35 + 0.2 * ch) : 0), 0.78 + ch * 0.21, HZ_OPEN, 0.06);
