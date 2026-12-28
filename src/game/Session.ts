@@ -421,7 +421,7 @@ export class Session {
   private event(e: Extract<SimEvent, { type: 'event' }>): void {
     const A = this.d.audio, fx = this.fx, { x, y, z } = e, k = clamp01(1 - Math.hypot(x - this.focus.x, z - this.focus.z) / 90), shake = (v: number): void => { if (k > 0) { this.camera.shake(v * k); this.d.link.haptic(Math.round(40 + 80 * k)); } };
     switch (e.event) {
-      case 'slabStart': A.playAt('iceCrackBig', x, y + 12, z); break;
+      case 'slabStart': { const q = this.d.world.structures.rim(e.id); if (q) { fx.snowSlab(q.x, q.y, q.z, 2.2); A.playAt('iceCrackBig', q.x, q.y, q.z); } break; }
       case 'slab': fx.snowSlab(x, y, z, 5); A.playAt('snowSlab', x, y, z); shake(0.8); break;
       case 'icicle': fx.icicleBreak(x, y, z); A.playAt('icicleFall', x, y, z); break;
       case 'geyser': fx.geyser(x, y, z); A.playAt('splash', x, y, z, { rate: 0.7 }); break;

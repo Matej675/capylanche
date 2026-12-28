@@ -586,5 +586,23 @@
 "rock": 620,
 "ice": 336
 }
+],
+"bull_wheel": [
+{
+"solid": 948
+},
+{
+"solid": 344
+}
+],
+"lift_portal": [
+{
+"solid": 3584,
+"ice": 2040
+},
+{
+"solid": 1046,
+"ice": 432
+}
 ]
 }

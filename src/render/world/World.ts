@@ -80,7 +80,7 @@ export class World {
     s.add(farMountains(this.terrain, farA, tx, th.far.base, th.ground.snow, th.ground.rock));
     this.paint = rampPaint(track); if (this.paint.length) s.add(...this.paint); this.kicks = kickerBlocks(track); if (this.kicks.length) s.add(...this.kicks);
     this.nets = nets(track, this.terrain); s.add(this.nets);
-    this.dressing = dress(track, this.terrain, props, [0.72, 0.9, 1][lvl]);
+    this.dressing = dress(track, this.terrain, props, [0.72, 0.9, 1][lvl], this.structures.keep);
     this.field = props.createField([...this.dressing.items, ...this.structures.items], { chunk: 44, shadow: true }); s.add(this.field.object);
     for (let i = 0; i < this.dressing.poles.length; i += 40) this.poles.push(poleMesh(this.dressing.poles.slice(i, i + 40))); s.add(...this.poles);
     propUniforms.uSnowTint.value.setRGB(...th.snowTint);

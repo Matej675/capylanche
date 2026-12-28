@@ -24,7 +24,9 @@ export class Structures {
   private lamps: THREE.Mesh | null = null; private readonly lampTime = { value: 0 };
   readonly glows: Glow[] = []; readonly lit: THREE.Mesh[] = [];
   private falls: Fall[] = []; private walls: THREE.Mesh[] = []; private bridgeT = -1;
-  private holes: { m: THREE.Mesh; t: number }[] = []; private slabs: { o: THREE.Object3D; x: number; y: number; z: number; r: number }[] = []; private icicles: THREE.Object3D[] = [];
+  private holes: { m: THREE.Mesh; t: number }[] = []; private slabs: { o: THREE.Object3D; id: string; x: number; y: number; z: number; r: number; from: THREE.Vector3; lean: number; yaw: number }[] = [];
+  /** places where nothing else may stand */
+  readonly keep: { x: number; z: number; r: number }[] = []; private icicles: THREE.Object3D[] = [];
   private groomers: { near: THREE.Object3D; far: THREE.Object3D }[] = [];
   private readonly own: THREE.BufferGeometry[] = []; private readonly ownMat: THREE.Material[] = [];
   readonly tunnels: { r: Route; a: number; b: number; kind: 'cave' | 'mine' }[] = [];
@@ -95,7 +97,14 @@ export class Structures {
     // falling slabs and icicles of the event list
     for (const e of track.def.events) {
       const r = track.route(e.route), p = P(r, e.s, e.d ?? 0), y = track.ground(r, p.x, p.z, { s: e.s, d: e.d ?? 0 }); if (y !== -Infinity) p.y = y;
-      if (e.kind === 'slab') { const o = this.slab(e.r ?? 3, mats.land, e.s); o.position.copy(p); o.visible = false; g.add(o); this.slabs.push({ o, x: p.x, y: p.y, z: p.z, r: e.r ?? 3 }); }
+      // a cornice on the rim above the road: everybody can see it hang there, until it breaks off
+      if (e.kind === 'slab') {
+        const o = this.slab(e.r ?? 3, mats.land, e.s), side = Math.sign(e.d ?? 1), hw = r.at(r.hw, e.s), rim = (out: number): THREE.Vector3 => { const q = P(r, e.s, side * (hw + out)); q.y = this.terrain.height(q.x, q.z); return q; };
+        let out = 0; for (let k = 3; k <= 13 && !out; k += 0.5) if (rim(k).y > p.y + 7.2) out = k + 0.8;
+        const from = rim(out || 7.2); let lean = 0.26; if (out) from.y -= 0.55;
+        if (!out && lib.has('rock_e')) { const b = lib.bounds('rock_e'), k = 7.4 / b.height; put('rock_e', from.clone().setY(from.y - 0.9), r.at(r.yaw, e.s) + 0.3, k); put('rock_d', P(r, e.s - 6.5, side * (hw + 6.4)).setY(rim(6.4).y - 0.6), 1.9, k * 0.62); put('rock_d', P(r, e.s + 6.8, side * (hw + 8)).setY(rim(8).y - 0.6), 4.1, k * 0.72); this.keep.push({ x: from.x, z: from.z, r: 11 }); from.y += b.height * k - 3.0; lean = 0.10; }
+        g.add(o); this.slabs.push({ o, id: e.id, x: p.x, y: p.y, z: p.z, r: e.r ?? 3, from, lean, yaw: r.at(r.yaw, e.s) - side * Math.PI / 2 }); this.keep.push({ x: from.x, z: from.z, r: 5 });
+      }
       if (e.kind === 'groomer' && lib.has('groomer')) { const near = lib.make('groomer', 0), far = lib.make('groomer', 1); g.add(near, far); this.groomers.push({ near, far }); }
       if (e.kind === 'icicles') { const o = lib.has('icicles_b') ? lib.make('icicles_b', 1) : new THREE.Group(); const top = this.hang(e.route, e.s, e.d); o.position.set(p.x, p.y + top, p.z); o.userData.top = top; o.scale.setScalar(0.95); g.add(o); this.icicles.push(o); }
     }
@@ -138,14 +147,17 @@ export class Structures {
   }
 
   private lift(r: Route, rng: Rng, put: (n: string, p: THREE.Vector3, yaw: number, scale?: number, tilt?: number) => void): void {
-    // ropes: the one you grind and the one coming back
-    const at = (s: number, side: number): THREE.Vector3 => { const t = clamp(s, 0, r.length), over = s - t, p = P(r, t, side, 0.0); if (over) { p.x += r.at(r.fx, t) * over; p.z += r.at(r.fz, t) * over; p.y += over * (over < 0 ? 0.02 : -0.04); } p.y += side ? 0.35 : -0.06; return p; };
+    // At the top the rope you ride is anchored inside the take-off ramp and the one coming back turns around a wheel at the first tower. At the bottom both reach the wheel under a gate across the road.
+    const main = this.track.main, END = 20, T0 = 40, y1 = P(r, r.length, 0).y;
+    const at = (s: number, side: number): THREE.Vector3 => { const t = clamp(s, 0, r.length), over = s - t, p = P(r, t, side, 0); p.x += r.at(r.fx, t) * over; p.z += r.at(r.fz, t) * over; p.y += over < 0 ? -0.06 + over * 0.5 : lerp(side ? 0.35 : -0.06, 1.7, smooth(clamp01(over / END))); return p; };
     const mat = new THREE.MeshStandardMaterial({ color: 0x3c4148, roughness: 0.38, metalness: 0.85 }); this.ownMat.push(mat);
-    for (const [side, rad] of [[0, 0.085], [4.8, 0.06]] as const) { const pts: THREE.Vector3[] = []; for (let s = -46; s <= r.length + 52; s += 6) pts.push(at(s, side)); const g = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), pts.length * 2, rad, 6); this.own.push(g); const m = new THREE.Mesh(g, mat); m.castShadow = true; m.matrixAutoUpdate = false; this.group.add(m); }
+    for (const [side, rad] of [[0, 0.085], [4.8, 0.06]] as const) { const pts: THREE.Vector3[] = []; for (let s = side ? T0 : -4; s < r.length + END - 2; s += 6) pts.push(at(s, side)); pts.push(at(r.length + END, side)); const g = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), pts.length * 2, rad, 6); this.own.push(g); const m = new THREE.Mesh(g, mat); m.castShadow = true; m.matrixAutoUpdate = false; this.group.add(m); }
     const tower = this.lib.has('lift_tower') ? this.lib.extra('lift_tower').cable as number[][] : null, H = tower ? tower[0][1] : 11;
     for (let s = 40; s < r.length - 20; s += 58) { const p = P(r, s, 2.4), y = r.at(r.y, s) - H - 0.15, gy = this.terrain.height(p.x, p.z); p.y = y; put('lift_tower', p, r.at(r.yaw, s), 1); if (gy < y - 0.4) this.posts.push({ x: p.x, y: gy - 1, z: p.z, h: y - gy + 1.4 }); }
-    for (let s = 14, k = 0; s < r.length; s += 23, k++) put('lift_chair', at(s, 4.8), r.at(r.yaw, s) + Math.PI, 1);
-    for (const [s, dir] of [[-50, 1], [r.length + 54, -1]] as const) { const p = at(s, 2.4); const gy = this.terrain.height(p.x, p.z); p.y = Math.min(p.y - 4.6, gy + 6); if (gy < p.y - 0.3) p.y = gy - 0.1; put('lift_station', p, r.at(r.yaw, s < 0 ? 0 : r.length) + (dir > 0 ? 0 : Math.PI), 1); }
+    for (let s = T0 + 14, k = 0; s < r.length; s += 23, k++) put('lift_chair', at(s, 4.8), r.at(r.yaw, s) + Math.PI, 1);
+    { const w = at(T0, 2.4), e = at(r.length + END, 2.4); w.y = P(r, T0, 0).y + 0.2; e.y = y1 + 1.7; put('bull_wheel', w, r.at(r.yaw, T0), 1); put('bull_wheel', e, r.at(r.yaw, r.length), 1);
+      let s = 0, best = 1e9; for (let q = 0; q < main.length; q++) { const d = Math.hypot(main.at(main.x, q) - e.x, main.at(main.z, q) - e.z); if (d < best) { best = d; s = q; } }
+      const p = P(main, s, 0, 0); p.y = e.y + 1.3 - 9.4; put('lift_portal', p, main.at(main.yaw, s), 1); for (const d of [-14, 14]) { const q = P(main, s, d); this.keep.push({ x: q.x, z: q.z, r: 5 }); } }
     void rng;
   }
 
@@ -171,12 +183,18 @@ export class Structures {
 
   /** A heap of broken snow blocks. */
   private slab(r: number, mat: THREE.Material, seed: number): THREE.Object3D {
-    const g = new THREE.Group(), A = 28, B = 9, pos: number[] = [], w: number[] = [], idx: number[] = [];
-    for (let j = 0; j <= B; j++) for (let i = 0; i <= A; i++) { const a = i / A * Math.PI * 2, k = j / B, rr = r * 1.15 * k * (1 + 0.22 * noise2(Math.cos(a) * 1.7 + seed, Math.sin(a) * 1.7, 4)), h = 2.5 * Math.pow(1 - k * k, 0.8) * (0.8 + 0.5 * noise2(Math.cos(a) * k * 2.6 + seed, Math.sin(a) * k * 2.6, 5)) + 0.35 * noise2(Math.cos(a) * k * 7, Math.sin(a) * k * 7 + seed, 6) * (1 - k); pos.push(Math.cos(a) * rr, Math.max(-0.3, h) - 0.25, Math.sin(a) * rr); w.push(0, 0, 0.8, 0); }
-    const n = A + 1; for (let j = 0; j < B; j++) for (let i = 0; i < A; i++) { const q = j * n + i; idx.push(q, q + 1, q + n, q + 1, q + n + 1, q + n); }
-    const geo = this.geo(pos, w, idx), N = geo.getAttribute('normal') as THREE.BufferAttribute; if (N.getY(n * 4) < 0) { for (let i = 0; i < idx.length; i += 3) { const q = idx[i + 1]; idx[i + 1] = idx[i + 2]; idx[i + 2] = q; } geo.setIndex(idx); geo.computeVertexNormals(); }
+    // a thick block of wind-packed snow: a soft cushion on top, a broken edge in layers all around, rough underneath
+    const g = new THREE.Group(), A = 40, B = 18, pos: number[] = [], w: number[] = [], idx: number[] = [], n = A + 1;
+    for (let j = 0; j <= B; j++) for (let i = 0; i <= A; i++) {
+      const a = (i % A) / A * Math.PI * 2, t = j / B, ca = Math.cos(a), sa = Math.sin(a), side = smoothstep(0.30, 0.42, t) * (1 - smoothstep(0.72, 0.9, t)), f = (0.5 - t) * Math.PI;
+      const out = 1 + 0.20 * noise2(ca * 1.5 + seed, sa * 1.5, 4) + 0.09 * noise2(ca * 4 + seed, sa * 4, 6), lay = side * (0.055 * noise2(j * 5.3 + ca * 0.8, sa * 0.8 + seed, 9) + 0.05 * noise2(ca * 6, sa * 6 + j * 0.8, 8));
+      const R = r * 1.1 * Math.pow(Math.max(0, Math.cos(f)), 0.5) * out * (1 + lay) * (1 - 0.22 * smoothstep(0.55, 0.95, t)), up = Math.sin(f), x = ca * R, z = sa * R, rough = noise2(x * 0.8 + seed, z * 0.8, 5);
+      pos.push(x, up > 0 ? 1.95 * Math.pow(up, 0.6) * (1 + 0.16 * rough) : -1.15 * Math.pow(-up, 0.7) * (1 + 0.5 * rough), z); w.push(0, 0, 0.8 * (1 - 0.6 * side), 0);
+    }
+    for (let j = 0; j < B; j++) for (let i = 0; i < A; i++) { const q = j * n + i; idx.push(q, q + 1, q + n, q + 1, q + n + 1, q + n); }
+    const geo = this.geo(pos, w, idx), N = geo.getAttribute('normal') as THREE.BufferAttribute; if (N.getY(n * 3) < 0) { for (let i = 0; i < idx.length; i += 3) { const q = idx[i + 1]; idx[i + 1] = idx[i + 2]; idx[i + 2] = q; } geo.setIndex(idx); geo.computeVertexNormals(); }
+    for (let j = 0; j <= B; j++) { const p0 = j * n, p1 = p0 + A, v = new THREE.Vector3(N.getX(p0) + N.getX(p1), N.getY(p0) + N.getY(p1), N.getZ(p0) + N.getZ(p1)).normalize(); for (const q of [p0, p1]) N.setXYZ(q, v.x, v.y, v.z); }
     const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; g.add(m);
-    if (this.lib.has('ice_boulder')) for (let i = 0; i < 5; i++) { const q = this.lib.make('ice_boulder', 1), a = i * 1.26 + seed, k = this.lib.bounds('ice_boulder').radius; q.position.set(Math.cos(a) * r * 0.6, i === 0 ? 1.2 : 0.1, Math.sin(a) * r * 0.6); q.scale.setScalar(r * (0.2 + 0.09 * (i % 3)) / k); q.rotation.set(a, a * 2, 0); g.add(q); }
     return g;
   }
 
@@ -206,8 +224,8 @@ export class Structures {
     if (this.bridgeT >= 0) { this.bridgeT += dt; for (const f of this.falls) if (this.bridgeT > f.delay && f.o.visible) { f.vy -= 16 * dt; f.o.position.y += f.vy * dt; f.o.rotation.x += f.rx * dt; f.o.rotation.z += f.rz * dt; if (f.o.position.y < f.y - 34) f.o.visible = false; } }
     if (m.lakeBroken) for (const h of this.holes) { if (h.t < 0) { h.t = 0; h.m.visible = true; } h.t = Math.min(1, h.t + dt * 2.2); h.m.scale.set(smooth(h.t), 1, smooth(h.t)); h.m.position.y += Math.sin(time * 2) * 0.0002; }
     for (let i = 0; i < this.slabs.length && i < m.slabs.length; i++) {
-      const s = this.slabs[i], q = m.slabs[i]; s.o.visible = q.state !== 'wait';
-      if (q.state === 'falling') { const t = clamp01(q.t / 1.25); s.o.position.set(s.x, s.y + 30 * (1 - t * t), s.z); s.o.rotation.set((1 - t) * 1.2, 0, (1 - t) * 0.8); } else if (q.state === 'down') { s.o.position.set(s.x, s.y, s.z); s.o.rotation.set(0, 0, 0); }
+      const s = this.slabs[i], q = m.slabs[i], t = q.state === 'wait' ? 0 : q.state === 'down' ? 1 : clamp01(q.t / 1.25), k = smooth(clamp01(t * 1.15)) * 0.4 + t * 0.6, f = s.from;   // slides off, then falls
+      s.o.position.set(lerp(f.x, s.x, k), lerp(f.y, s.y, t * t), lerp(f.z, s.z, k)); s.o.rotation.set((1 - t) * s.lean + Math.sin(t * Math.PI) * 0.5, s.yaw, Math.sin(t * Math.PI) * 0.25, 'YXZ');
     }
     for (let i = 0; i < this.groomers.length && i < m.groomers.length; i++) {
       const o = this.groomers[i], q = m.groomers[i], r = q.route, at = (ds: number, dd: number): number => { const p = r.at(r.fx, q.s), z = r.at(r.fz, q.s), y = race.track.ground(r, q.x + p * ds - z * dd, q.z + z * ds + p * dd, { s: q.s + ds, d: q.d + dd }); return y === -Infinity ? q.y : y; };
@@ -227,6 +245,8 @@ export class Structures {
     for (const f of this.falls) { f.o.updateMatrixWorld(true); f.o.traverse(o => { const m = o as THREE.Mesh; if (!m.isMesh) return; const e = byMat.get(m.material as THREE.Material) ?? { geo: [], m }; e.geo.push(m.geometry.clone().applyMatrix4(m.matrixWorld)); byMat.set(m.material as THREE.Material, e); }); f.o.visible = false; }
     for (const [mat, e] of byMat) { const g = mergeGeometries(e.geo); for (const q of e.geo) q.dispose(); if (!g) continue; const m = new THREE.Mesh(g, mat); m.customDepthMaterial = e.m.customDepthMaterial; m.castShadow = m.receiveShadow = true; m.name = 'deck'; this.deck.push(m); this.group.add(m); }
   }
+  /** Where a cornice hangs before it falls. */
+  rim(id: string): THREE.Vector3 | undefined { return this.slabs.find(q => q.id === id)?.from; }
   reset(): void { this.bridgeT = -1; for (const d of this.deck) d.visible = true; for (const f of this.falls) { f.o.visible = false; f.vy = 0; f.o.position.copy(f.base); f.o.rotation.copy(f.rot); } for (const h of this.holes) { h.t = -1; h.m.visible = false; } for (const s of this.slabs) s.o.visible = false; for (const w of this.walls) w.visible = true; }
   dispose(): void { for (const g of this.own) g.dispose(); for (const m of this.ownMat) m.dispose(); this.group.clear(); }
 }

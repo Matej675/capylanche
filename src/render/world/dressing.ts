@@ -31,14 +31,14 @@ export interface Dressing { fans: { s: number; x: number; y: number; z: number; 
 
 /** The steaming pool with the cheering bathers, right behind the finish line. */
 export function springAt(track: Track): { x: number; y: number; z: number; yaw: number } { const m = track.main, s = track.finish + 13, p = track.pointOn(m, s, m.at(m.hw, s) + 5.6, 0); return { x: p.x, y: m.at(m.y, s) - 0.1, z: p.z, yaw: m.at(m.yaw, s) }; }
-export function dress(track: Track, terrain: Terrain, lib: PropLibrary, density: number): Dressing {
+export function dress(track: Track, terrain: Terrain, lib: PropLibrary, density: number, taken: readonly { x: number; z: number; r: number }[] = []): Dressing {
   const items: PropItem[] = [], poles: Dressing['poles'] = [], lanterns: Dressing['lanterns'] = [], rng = new Rng(track.def.seed * 977 + 5), m = track.main, missing = new Set<string>();
   const put = (name: string, x: number, y: number, z: number, yaw: number, scale = 1, tilt = 0, tint?: number): void => { if (!lib.has(name)) { missing.add(name); return; } items.push({ name, x, y, z, yaw, scale, tilt, tint }); };
   const P = (r: Route, s: number, d: number): { x: number; z: number } => { const cx = r.at(r.x, s), cz = r.at(r.z, s), fx = r.at(r.fx, s), fz = r.at(r.fz, s); return { x: cx - fz * d, z: cz + fx * d }; };
   /** on the ground beside the main road, facing it when face = true */
   const beside = (name: string, s: number, d: number, face: number, scale = 1, sink = 0): void => { const p = P(m, s, d); put(name, p.x, terrain.height(p.x, p.z) - sink, p.z, m.at(m.yaw, s) + face, scale); };
   // places other things need: no trees there
-  const keep: { x: number; z: number; r: number }[] = [];
+  const keep: { x: number; z: number; r: number }[] = [...taken];
   const free = (x: number, z: number): boolean => { for (const k of keep) if ((x - k.x) ** 2 + (z - k.z) ** 2 < k.r * k.r) return false; return true; };
   for (const r of track.routes) {
     const look = r.side?.look; if (!look || terrain.open(r)) continue;

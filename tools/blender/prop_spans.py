@@ -1,4 +1,4 @@
-"""Two things that cross over the road between the lake and the frozen waterfall: the ore railway of the mine on its timber trestle, and an arch of rock.
+"""Things that cross over the road: the ore railway of the mine on its timber trestle, an arch of rock, and the gate that carries the wheel at the end of the ski lift.
   $S/bvenv/bin/python tools/blender/prop_spans.py <folder with the Poly Haven gltf downloads> <display font .ttf>      -> public/models/props/spans.glb
 """
 import sys
@@ -67,6 +67,9 @@ def rock_arch(lod, W=35., H=12.2):
     for i, u in enumerate(uu):
         fade = min(1, min(u - .17, .83 - u) / .12); fade = fade * fade * (3 - 2 * fade)
         for j, w in enumerate(ww): h = max(0, 1 - abs(w) ** 3.2) ** .55; T[i, j, 1] += -.45 + (1.35 + .25 * math.sin(u * 23) * math.cos(w * 2)) * h * (.25 + .75 * fade)
+    for q in rk.P:                                                       # no splinter of rock pokes through the cushion
+        i = int(np.abs(T[:, 5 if hi else 2, 0] - q[0]).argmin()); z = T[i, :, 2]; o = max(0, z.min() - q[2], q[2] - z.max())
+        if o < 1.4 and abs(q[0]) < T[:, :, 0].max() + .5 and q[1] > C[:, 1].max() * .2: q[1] = min(q[1], np.interp(q[2], z, T[i, :, 1]) - .30 + .25 * o)
     cap = grid(T, 'snow', snow=1.); cap = cap if cap.fn()[:, 1].mean() > 0 else grid(T, 'snow', snow=1., flip=True); ice = Geo()
     for k in range(40 if hi else 14):
         u = r.uniform(.14, .86); row = PG[int(u * (nu - 1))]; low = row[row[:, 1].argmin()]; L = r.uniform(.5, 2.3) * (1.05 - .9 * abs(u - .5)); w = .06 + .08 * L
@@ -74,5 +77,31 @@ def rock_arch(lod, W=35., H=12.2):
     bake_ao([rk, cap], [], rays=20 if hi else 12, dist=4., floor=.36, ground=False)
     return {'rock': Geo().add(rk, cap), 'ice': ice}
 
+def bull_wheel(lod, R=2.4):
+    """The big red wheel a lift rope turns around, lying flat. Origin = middle, at the height of the rope; it hangs from a post 1.3 m tall."""
+    reseed(91); hi = lod == 0; g = Geo(); n = 34 if hi else 14; RED, DK = (.8, .16, .06), (.30, .31, .34)
+    g.add(lathe([(R - .24, -.15), (R + .03, -.13), (R - .06, 0), (R + .03, .13), (R - .24, .15), (R - .24, -.15)], n, 'metal', RED, angle=30, flags=FLAG_METAL))
+    for k in range(6): a = k * np.pi / 3; g.add(beam((.18 * np.cos(a), 0, .18 * np.sin(a)), ((R - .18) * np.cos(a), 0, (R - .18) * np.sin(a)), .19, .15, .012 if hi else 0, 'metal', RED))
+    g.add(lathe([(.012, -.42), (.30, -.40), (.36, -.30), (.36, .26), (.22, .34), (.22, 1.3), (.012, 1.3)], 14 if hi else 7, 'metal', DK, angle=40, flags=FLAG_METAL))
+    for k in range(4): a = k * np.pi / 2 + np.pi / 4; g.add(beam((.2 * np.cos(a), .55, .2 * np.sin(a)), (.85 * np.cos(a), 1.3, .85 * np.sin(a)), .11, .11, .01 if hi else 0, 'metal', DK))
+    return finish(g, Geo(), dist=1.5, ground=False)
+
+def lift_portal(lod, X=13.2, H=9.4):
+    """A gate of round timber standing on both ice walls. It carries the wheel at the lower end of the ski lift. H = underside of the beams above the road."""
+    reseed(92); hi = lod == 0; g, ice = Geo(), Geo(); seg = 9 if hi else 5; b = .025 if hi else 0
+    for s in (-1, 1):
+        for k in (-1, 1): g.add(tube([(s * (X + .7), .4, k * 1.9), (s * (X + .3), 5, k * 1.45), (s * X, H, k * 1.0)], [.40, .36, .32], seg, 'timber', TIM, caps=True, up=(1, 0, 0), wob=.05, endlayer='logend'))
+        for y in (4.1, 6.6): z = 1.0 + (H - y) * .1; g.add(beam((s * (X + .35), y, -z - .35), (s * (X + .35), y, z + .35), .24, .18, b, 'timber', DARK))
+        for k in (-1, 1):
+            g.add(beam((s * (X + .32), 4.2, -k * 1.45), (s * (X + .1), H - .5, k * 1.05), .20, .13, b, 'timber', DARK)); g.add(beam((s * (X - .1), H - 3.6, k * 1.2), (s * (X - 4.2), H + .15, k * 1.0), .28, .28, b, 'timber', DARK))
+        g.add(box(.9, .5, 4.4, .05 if hi else 0, 'stone', (1.15, 1.1, 1.05)).move(s * (X + .65), 2.4, 0), mound(1.7, 3.4, .8, 16 + s, 14 if hi else 7, 3 if hi else 2).move(s * (X + .6), 2.2, 0))
+        g.add(tube([(s * (X - 4.8), H, 0), (s * (X - 4.8), H - .9, 0)], .025, 4, 'rust')); g.add(lantern(lod).scale(2.1).move(s * (X - 4.8), H - .9, 0))
+    for k in (-1, 1):
+        x = np.linspace(-X - 1.1, X + 1.1, 12 if hi else 4); g.add(tube(np.column_stack([x, H + .33 + .03 * np.sin(x * .8 + k), 0 * x + k * 1.0]), .33, seg, 'timber', TIM, up=(0, 1, 0), wob=.05, caps=True, endlayer='logend'))
+        g.add(snow_pillow((X + .8) * 2, .52, .22, 13 + k, 40 if hi else 12, 5 if hi else 3).move(0, H + .60, k * 1.0))
+    for x in np.linspace(-X + 1, X - 1, 13 if hi else 7): g.add(beam((x, H + .33, -1.25), (x, H + .33, 1.25), .20, .22, b, 'timber', DARK))
+    for z, sd in ((1.22, 15), (-1.22, 16)): ice.add(icicles((-X + 1, H + .10, z), (X - 1, H + .10, z), 34 if hi else 12, .25, 1.2, .055, 5 if hi else 3, sd))
+    return finish(g, ice, dist=2.4, ground=False)
+
 if __name__ == '__main__':
-    pack(dict(mine_trestle=dict(lods=[trestle(0), trestle(1)], extra=dict(cull=900)), rock_arch=dict(lods=[rock_arch(0), rock_arch(1)], extra=dict(cull=900))), f'{OUT_MODELS}/spans.glb')
+    pack(dict(mine_trestle=dict(lods=[trestle(0), trestle(1)], extra=dict(cull=900)), rock_arch=dict(lods=[rock_arch(0), rock_arch(1)], extra=dict(cull=900)), bull_wheel=dict(lods=[bull_wheel(0), bull_wheel(1)], extra=dict(cull=700)), lift_portal=dict(lods=[lift_portal(0), lift_portal(1)], extra=dict(cull=900))), f'{OUT_MODELS}/spans.glb')
