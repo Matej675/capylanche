@@ -20,7 +20,7 @@ function install(): void {
     #endif
     if (nfA <= .02) discard;
     #ifndef NEAR_BLEND
-      nfA = (floor(nfA * 4.0) + step(nfN, fract(nfA * 4.0))) * .25; if (nfA < .1) discard;   // steps the samples can show, a trace of noise in between
+      nfA = floor(nfA * 4.0 + 0.5) * .25; if (nfA < .1) discard;   // only steps the samples can show: noise in between was seen as a net of dots
     #endif
   }
   #endif

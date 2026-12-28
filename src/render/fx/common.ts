@@ -53,5 +53,6 @@ export const mixN = (a: number, b: number, t: number): number => a + (b - a) * t
 
 // The avalanche may roar all around, but the next stretch of road can always be made out: powder in front of a place on the road ahead thins out around it.
 // w = how much of it is taken away, 0 to 1; above 1 the opening also grows.
-export const LANE_VERT = 'uniform vec4 uLane; varying vec3 vR;\nvoid lane(vec4 mv) { vec3 l = (viewMatrix * vec4(uLane.xyz, 1.0)).xyz; vR = vec3((mv.xy * (l.z / min(mv.z, -0.1)) - l.xy) / (vec2(11.0, 4.6) * (1.0 + max(uLane.w - 1.0, 0.0) * vec2(0.8, 1.0))), l.z < -5.0 ? min(uLane.w, 1.0) * smoothstep(-7.0, 4.0, mv.z - l.z) : 0.0); }\n';
-export const LANE_FRAG = 'varying vec3 vR;\nfloat clearing() { return 1.0 - vR.z * (1.0 - smoothstep(0.30, 1.25, length(vR.xy))); }\n';
+// The opening is a corridor that starts at the sled, with a wide soft edge: a round hole looked punched out.
+export const LANE_VERT = 'uniform vec4 uLane; uniform vec3 uHero; varying vec3 vR; varying vec2 vRh;\nvoid lane(vec4 mv) { vec3 l = (viewMatrix * vec4(uLane.xyz, 1.0)).xyz, h = (viewMatrix * vec4(uHero, 1.0)).xyz; vec2 k = vec2(11.0, 4.6) * (1.0 + max(uLane.w - 1.0, 0.0) * vec2(0.8, 1.0)); vRh = h.z < -1.0 ? (h.xy * (l.z / h.z) + vec2(0.0, 2.0) - l.xy) / k : vec2(0.0); vR = vec3((mv.xy * (l.z / min(mv.z, -0.1)) - l.xy) / k, l.z < -5.0 ? min(uLane.w, 1.0) * smoothstep(-7.0, 4.0, mv.z - l.z) : 0.0); }\n';
+export const LANE_FRAG = 'varying vec3 vR; varying vec2 vRh;\nfloat clearing() { float t = clamp(dot(vR.xy, vRh) / max(dot(vRh, vRh), 1e-4), 0.0, 1.0), s = smoothstep(0.15, 1.75, length(vR.xy - vRh * t)); return 1.0 - vR.z * (1.0 - s * s * s); }\n';

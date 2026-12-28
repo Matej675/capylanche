@@ -29,8 +29,8 @@ void guide(float part, float u, out vec4 p, out vec4 d) {
   p = uP[k0] * w.x + uP[k] * w.y + uP[k + 1] * w.z + uP[k3] * w.w; d = uD[k0] * w.x + uD[k] * w.y + uD[k + 1] * w.z + uD[k3] * w.w;
 }`;
 // powder between the camera and the driver opens a little around them, so the sled can always be made out
-const WINDOW = LANE_VERT + 'uniform vec3 uHero; varying vec3 vH;\nvoid window(vec4 mv, float size) { lane(mv); vec3 hv = (viewMatrix * vec4(uHero, 1.0)).xyz; vH = vec3((mv.xy * (hv.z / min(mv.z, -0.1)) - hv.xy - vec2(0.0, 0.25)) / vec2(1.7, 1.7), hv.z < -1.0 ? smoothstep(-0.6 - 0.4 * size, 0.3, mv.z - hv.z) : 0.0); }\n';
-const SEEN = 'clearing() * (1.0 - vH.z * 0.80 * (1.0 - smoothstep(0.0, 1.9, length(vH.xy))))';
+const WINDOW = LANE_VERT + 'varying vec3 vH;\nvoid window(vec4 mv, float size) { lane(mv); vec3 hv = (viewMatrix * vec4(uHero, 1.0)).xyz; vH = vec3((mv.xy * (hv.z / min(mv.z, -0.1)) - hv.xy - vec2(0.0, 0.25)) / vec2(1.7, 1.7), hv.z < -1.0 ? smoothstep(-0.6 - 0.4 * size, 0.3, mv.z - hv.z) : 0.0); }\n';
+const SEEN = 'clearing() * (1.0 - vH.z * 0.90 * (1.0 - smoothstep(0.0, 1.9, length(vH.xy))))';
 const VERT = /* glsl */`
 precision highp float;
 uniform vec2 uG[${WALL_N}]; varying float vFoot; varying vec3 vS;   // height above the ground · the true lie of the surface, for its outline

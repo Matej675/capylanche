@@ -103,7 +103,8 @@ uniform float uSnow, uNight, uCover; uniform vec3 uSnowTint; uniform float uTime
 float pSnow = 0.; float pAo = 1.;
 float ign(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(.06711056, .00583715)))); }
 /** Cross-fade without holes: the arriving LOD (f < 0) fades in while the leaving one (f >= 0) is still whole, then that one fades out. */
-float propPart(float f){ if (f > 1.5) { float v = (f - 2.) * 4.; return (floor(v) + step(ign(gl_FragCoord.xy), fract(v))) * .25; } return f >= 1. ? 1. : clamp(2. * (f >= 0. ? f : 1. + f), 0., 1.); }
+float propPart(float f){ if (f > 1.5) return floor((f - 2.) * 4. + .5) * .25;   // even steps the samples can show, no net of dots
+   return f >= 1. ? 1. : clamp(2. * (f >= 0. ? f : 1. + f), 0., 1.); }
 void propFade(float f){ if (f > 1.5) { if (uCover < .5 ? ign(gl_FragCoord.xy) >= f - 2. : propPart(f) < .1) discard; } else if (f < 1. && ign(gl_FragCoord.xy) >= propPart(f)) discard; }
 /** Sharp cut-out edge as pixel coverage. */
 float propCut(float a, float f){ if (uCover < .5) { propFade(f); if (a < .5) discard; return 1.; } a = clamp((a - .5) / max(fwidth(a), .0001) + .5, 0., 1.) * propPart(f); if (a < .03) discard; return a; }

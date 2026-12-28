@@ -47,7 +47,7 @@ export interface Preset {
 const VERT = /* glsl */`
 precision highp float;
 attribute vec4 a0, a1, a2, a3, a4, a5;
-uniform vec3 uSunDir, uHero; uniform float uVeil; uniform vec4 uSleds[8];
+uniform vec3 uSunDir; uniform float uVeil; uniform vec4 uSleds[8];
 ${LANE_VERT}varying vec2 vUv; varying vec4 vCol; varying vec3 vW, vU, vH; varying vec2 vG;
 flat varying vec4 vF;   // layer, mode, grid, frame
 flat varying vec4 vP;   // additive, heat, erode, back light
@@ -107,7 +107,7 @@ vec4 cell(vec2 uv, float f) { vec2 q = vec2(mod(f, vF.z), floor(f / vF.z)); vec2
 vec2 motion(vec2 uv, float f) { vec2 q = vec2(mod(f, 4.0), floor(f / 4.0)); vec2 m = texture(tMotion, vec3((q.x + clamp(uv.x, .02, .98)) / 4.0, (q.y + 1.0 - clamp(uv.y, .02, .98)) / 4.0, vF.x)).rg;
   return (m - 0.50196) * 0.5 * vec2(1.0, -1.0); }
 void main() {
-  float g = vK > 0.0 ? smoothstep(0.0, 1.0, (vG.x - vO.x * (vO.x > 0.0 ? vS.x : vS.y) - vO.y * (vO.y > 0.0 ? vS.z : vS.w)) * vK) * vG.y : vG.y; g *= 1.0 - vH.z * 0.86 * (1.0 - smoothstep(0.42, 1.25, length(vH.xy))); g *= clearing(); if (g <= 0.002) discard;
+  float g = vK > 0.0 ? smoothstep(0.0, 1.0, (vG.x - vO.x * (vO.x > 0.0 ? vS.x : vS.y) - vO.y * (vO.y > 0.0 ? vS.z : vS.w)) * vK) * vG.y : vG.y; g *= 1.0 - vH.z * 0.92 * (1.0 - smoothstep(0.42, 1.25, length(vH.xy))); g *= clearing(); if (g <= 0.002) discard;
   vec4 t; float f0 = floor(vF.w), k = vF.w - f0;
   if (vF.z > 5.0) t = cell(vUv, f0);
   else {
