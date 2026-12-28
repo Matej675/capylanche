@@ -15,10 +15,10 @@ export function kickerBlocks(track: Track): THREE.Mesh[] {
     for (const side of [-1, 1]) {
       const edge = side < 0 ? q.d0 : q.d1;
       for (let s = q.s0 + (q.s1 - q.s0) * 0.10; s < q.s1 - step * 0.5; s += step) {
-        const e = Math.min(s + step - (wood ? 0.03 : 0.07), q.s1), m = (s + e) / 2, hw = r.at(r.hw, m); let d = edge === undefined || Math.abs(edge) > hw ? side * (hw - 0.05) : edge + side * 0.22; if (Math.abs(d) > hw + 0.3) d = side * (hw + 0.3);
+        const last = s + step * 1.5 >= q.s1, e = last ? q.s1 + 0.09 : s + step - (wood ? 0.03 : 0.07), m = (s + e) / 2, hw = r.at(r.hw, m); let d = edge === undefined || Math.abs(edge) > hw ? side * (hw - 0.05) : edge + side * 0.22; if (Math.abs(d) > hw + 0.3) d = side * (hw + 0.3);
         const w = (wood ? 0.17 : 0.31 + rng.range(-0.02, 0.03)) * big, up = (wood ? 0.13 : 0.19 + rng.range(-0.03, 0.04)) * big, turn = rng.range(-0.02, 0.02), shade = rng.range(0.95, 1.35);
         const top = (t: number): number => r.at(r.y, t) + track.profile(r, t, d, false) + rampHeight(whole, Math.min(t, q.s1), 0, hw) + up;
-        const hA = top(s), hB = top(e), deep = Math.min(0.35 + rampHeight(whole, m, 0, hw), q.height > 5 ? 0.45 : 99) + up;   // on the high falls the foot would show below the lip
+        const hA = top(s), hB = top(e), deep = Math.min(0.45 + rampHeight(whole, Math.min(e, q.s1), 0, hw), q.height > 5 ? 0.45 : 99) + up;   // on the high falls the foot would show below the lip
         // eight corners, their edges cut off, every face with its own shading
         const c = (t: number, x: number, y: number): THREE.Vector3 => { const fx = r.at(r.fx, t), fz = r.at(r.fz, t), dd = d + x + turn * (t - m); return new THREE.Vector3(r.at(r.x, t) - fz * dd, y, r.at(r.z, t) + fx * dd); };
         const B = wood ? 0.05 : 0.06, face = (a: THREE.Vector3, b: THREE.Vector3, g: THREE.Vector3, h: THREE.Vector3, want: THREE.Vector3, uw: number, vw: number, k: number): void => {
