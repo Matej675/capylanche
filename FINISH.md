@@ -61,13 +61,15 @@ All gameplay numbers are in one file: <https://github.com/Matej675/capylanche/bl
 |---|---|---|---|
 | Faster or calmer game | `SPEED.base` | 30 | 27 to 33 |
 | Sled turns more | `STEER.yawRate` | 0.88 | 0.8 to 1.0 |
-| Sled answers softer | `STEER.response` | 15 | 9 to 18 |
+| Sled answers softer | `STEER.response` | 22 | 10 to 22 |
 | More sliding | `STEER.grip` | 6.2 | 5 to 8 |
 | Tighter drifts | `DRIFT.rateIn` | 1.52 | 1.4 to 1.7 |
-| Quicker drift boost | `DRIFT.chargeTimes` | 0.75, 1.65, 2.85 | 0.6, 1.4, 2.4 |
-| Easier or harder rivals | `RIVALS`, value `pace` | 0.925 / 0.965 / 1.0 | steps of 0.01 |
+| Quicker drift boost | `DRIFT.chargeTimes` | 0.72, 1.55, 2.5 | 0.6, 1.4, 2.3 |
+| Easier or harder rivals | `RIVALS`, value `pace` | 0.95 / 1.0 / 1.01 | steps of 0.01 |
 | Rivals closer around you | `RIVALS`, value `company` (metres ahead or behind you) | see file | smaller numbers |
-| Rivals helped or slowed less | `RIVALS`, values `catchUp` and `holdBack` | 0.05 / 0.05 to 0.07 | 0.03 to 0.08 |
+| Rivals helped or slowed less | `RIVALS`, values `catchUp` and `holdBack` | 0.05 / 0.09 to 0.12 | 0.03 to 0.14 |
+| All help for rivals together | `CHASE.max` | 0.12 | 0.06 to 0.15 |
+| Easier balance on the cable and mine rails | `RAIL.tip` | 0.32 | 0.2 to 0.4 |
 | Failed tricks cost less | `AIR.trickFail` | 0.88 | 0.8 to 0.95 |
 | Avalanche closer (smaller) or further away | `AVALANCHE.heels` | 26 | 18 to 40 |
 | Rockets that follow better or worse | `ITEM.rpg.homing` | 1.5 | 1.0 to 2.0 |

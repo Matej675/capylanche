@@ -114,7 +114,7 @@ Choices made without asking, because the brief says to choose what makes the gam
 - **A close rival becomes see-through as a whole.** Anything that covers the player fades evenly. A dot pattern looked broken, and hiding it would be unfair because it can still be hit.
 - **Ice breaks, snow flies.** On ice an explosion leaves cracks and splinters, in snow a crater. A snow crater on a lake looked wrong.
 - **A rescue is a crane hook, not a floating sled.** Cable, pulley and four slings make clear at a glance that somebody is helping; it still takes under 2 seconds.
-- **Things right in front of the camera turn see-through** (trees as a whole, snow blocks, rivals). Better a ghost of a tree for a moment than a road you cannot see.
+- **Things right in front of the camera turn see-through** (trees as a whole, snow blocks, rivals). They fade away completely now; a lasting ghost of a tree looked broken.
 - **A frozen bay with a ship and a hollow giant tree** instead of more trees: every part of the track should have one thing you remember. They use the existing textures, so they cost no texture memory. The road through the tree is narrower (6.6 m to each side); the simulations showed no extra falls.
 
 - **Rails want balance.** The sled tips to one side by itself and the stick holds it upright. Without that the cable and the mine were free time; now they pay about 2 seconds ridden well and cost 1 to 2 ridden badly. Steering help on Easy holds the sled upright.
@@ -124,3 +124,5 @@ Choices made without asking, because the brief says to choose what makes the gam
 - **Second wind for the pursuers.** If the player leads with nobody within 10 m for 6 seconds, the two best rivals make fewer mistakes and ride up to 10 % faster while they are more than 10 to 22 m back, and keep their rockets for the player. It stops as soon as they are close. In 24 simulated races a clearly faster player still wins as often as before, but rides alone much less.
 - **Steering answers faster (45 ms).** The drift, the grip and the 8 % dead zone did not change.
 - **Landmarks are made from the capybara itself.** The snow figure, the ice figure and the totem heads use the same sculpted shape as the racers, so they fit the style, are our own work and need no new textures.
+- **Rivals are faster by nature and wait, instead of slower and pulled along.** Same difficulty, but they are in the picture: on Normal seven favourite places from 28 m ahead to 9 m behind you, which fall back by 46 m over the last third so that good driving wins. All help together stays below 12 %.
+- **One misfortune at a time.** The avalanche does not bury a sled that was just hit, and a buried sled cannot be hit. Two penalties in a row felt unfair and cost more than the 2.5 seconds a single hit may cost.
