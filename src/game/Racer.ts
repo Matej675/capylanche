@@ -87,7 +87,7 @@ export class RacerView {
     const trick = s.trick >= 0 ? clamp01(s.trickT) : 0, ease = trick * trick * (3 - 2 * trick), turn = Math.PI * 2 * ease;
     this.brake += ((s.ctl.brake && s.grounded && !s.busy && !s.onRail && s.speed > 8 ? 1 : 0) - this.brake) * k(10);
     let tx = -this.pitch + this.brake * 0.035, ty = spin, tz = this.roll;
-    if (s.trick >= 0) { const t = s.trick % 6; if (t === 0 || t === 3) ty += turn * (s.index % 2 ? 1 : -1); else if (t === 1) tz += turn * (s.index % 2 ? 1 : -1); else if (t === 4) tx -= turn; }
+    if (s.trick >= 0) { const t = s.trick % 6; if (t === 0 || t === 3) ty -= turn * s.trickDir; else if (t === 1) tz += turn * s.trickDir; else if (t === 4) tx -= turn; }
     tx += this.flip; if (this.flip) tz += Math.sin(this.flip * 0.5) * 0.5;
     // in the avalanche: up to the chest in snow and thrown about like a cork
     const bury = s.buried; if (bury > 0) { tz += bury * (Math.sin(time * 5.1) * 0.27 + Math.sin(time * 8.3 + 1) * 0.08); tx += bury * (Math.sin(time * 3.9 + 0.7) * 0.20 - 0.06); ty += bury * Math.sin(time * 2.9) * 0.22; }

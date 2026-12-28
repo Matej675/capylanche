@@ -324,7 +324,12 @@ export class Effects {
     // rolling fire: one big ball in the middle, smaller ones thrown out around it
     P.tint(1, 1, 1, 1, k * 0.98, 1, 1.4); P.spawn(PRE.fireball, x, y + 1.3 * k, z, c.x, 1.4, c.z);
     const n = this.q === 0 ? 4 : this.q === 1 ? 5 : 7; const a0 = rnd() * 6.28;
-    for (let i = 0; i < n; i++) { const a = a0 + i / n * 6.2832 + rs(0.3), e = rr(0.15, 0.9), v = rr(12, 20) * k; P.tint(1, 1, 1, 1, k * rr(0.75, 1.08), rr(0.85, 1.1), 1.45); P.spawn(PRE.fireRoll, x + Math.cos(a) * 0.7 * k, y + 0.7 * k + e * 0.5, z + Math.sin(a) * 0.7 * k, Math.cos(a) * v * (1 - e * 0.5) + c.x, v * e + 1, Math.sin(a) * v * (1 - e * 0.5) + c.z); }
+    // big slow ones that merge with it, small fast ones that tear off, and dark smoke in between: no separate balls
+    for (let i = 0; i < n; i++) {
+      const fast = i % 3 === 2, a = a0 + i / n * 6.2832 + rs(0.45), e = rr(0.05, 0.95), v = (fast ? rr(14, 21) : rr(5, 11)) * k, ca = Math.cos(a) * (1 - e * 0.35), sa = Math.sin(a) * (1 - e * 0.35), w = fast ? rr(0.42, 0.62) : rr(0.85, 1.28);
+      P.tint(1, 1, 1, 1, k * w, rr(0.7, 1.15), rr(1.1, 1.6)); P.spawn(PRE.fireRoll, x + ca * 0.8 * k, y + (0.5 + e * 1.1) * k, z + sa * 0.8 * k, c.x + ca * v, e * v * 0.75 + 1, c.z + sa * v);
+      if (fast) { P.tint(1, 1, 1, 0.75, k * 0.42, 0.5); for (let q = 1; q < 4; q++) P.spawn(PRE.smokeCol, x + ca * k * (0.5 + q * 0.4), y + (0.6 + e * (0.6 + q * 0.4)) * k, z + sa * k * (0.5 + q * 0.4), c.x + ca * v * 0.2 * q, e * v * 0.2 * q + 1, c.z + sa * v * 0.2 * q); }
+    }
     // the first instant: long white-hot rays, dark smoke already pushed out between the flames
     P.tint(2.4, 2.2, 1.9, 1, 2.6 * k); this.ball(PRE.bigSpark, 30, x, y + 0.9 * k, z, 1.2 * k, 26 * k, 48 * k, 7, c.x, 0, c.z);
     P.tint(1, 1, 1, 0.95, k * 0.9); this.ball(PRE.smokeCol, 8, x, y + 1.4 * k, z, 1.3 * k, 5 * k, 11 * k, 2.5, c.x, 0, c.z);
@@ -336,7 +341,7 @@ export class Effects {
     const m = [2, 4, 6][this.q], b0 = rnd() * 6.28; for (let i = 0; i < m; i++) { const a = b0 + i / m * 6.2832 + rs(0.4), v = rr(6, 11) * k; this.emitter(E_TRAIL, rr(0.7, 1.15), x, y + 0.6, z, Math.cos(a) * v, rr(9, 15) * Math.sqrt(k), Math.sin(a) * v, k * rr(0.7, 1.1)); }
     if (onGround && has) {
       // fire that rolls out flat over the snow: it ties the ball to the ground
-      for (let i = 0, f = this.q ? 6 : 4; i < f; i++) { const a = a0 + 0.4 + i / f * 6.2832, ca = Math.cos(a), sa = Math.sin(a), v = rr(13, 18) * k; P.tint(1, 1, 1, 1, k * rr(0.55, 0.75), rr(1, 1.25), 1.3); P.spawn(PRE.fireRoll, x + ca * k, gy + 0.55 * k + (P.pa * ca + P.pb * sa) * k, z + sa * k, ca * v + c.x, (P.pa * ca + P.pb * sa) * v, sa * v + c.z); }
+      for (let i = 0, f = this.q ? 6 : 4; i < f; i++) { const a = a0 + 0.4 + i / f * 6.2832 + rs(0.35), ca = Math.cos(a), sa = Math.sin(a), v = (i % 2 ? rr(6, 10) : rr(12, 18)) * k; P.tint(1, 1, 1, 1, k * (i % 2 ? rr(0.7, 0.95) : rr(0.42, 0.6)), rr(1, 1.25), 1.3); P.spawn(PRE.fireRoll, x + ca * k, gy + 0.55 * k + (P.pa * ca + P.pb * sa) * k, z + sa * k, ca * v + c.x, (P.pa * ca + P.pb * sa) * v, sa * v + c.z); }
       P.tint(0.86, 0.80, 0.76, 0.75, 0.95 * k); this.ring(PRE.burst, 15, x, gy, z, 1.6 * k, 13 * k, 19 * k, 0.4, 1.8, c.x, 0, c.z);
       P.tint(1, 1, 1, 1, 1.25 * k); this.ring(PRE.dust, 14, x, gy, z, 1.2 * k, 5 * k, 10 * k, 1, 4, c.x, 0, c.z);
       P.tint(0.46, 0.42, 0.40, 1, 0.95 * k); this.ring(PRE.burst, 9, x, gy, z, 0.5 * k, 3, 7 * k, 5, 11, c.x, 0, c.z); P.tint(1, 1, 1, 1, 1.5 * k); this.ring(PRE.grains, 18, x, gy, z, 0.8 * k, 5 * k, 11 * k, 7, 14, c.x, 0, c.z);

@@ -58,7 +58,9 @@ export class Sled {
   trick = -1;
   trickT = 0;
   private trickArmed = 0;
-  private trickCount = 0;
+  /** Which way the sled spins: the stick decides, otherwise a coin toss. */
+  trickDir = 1;
+  private trickSeed = 0; private lastTrick = 5;
 
   // --- trouble
   hit: HitKind | null = null;
@@ -300,7 +302,9 @@ export class Sled {
   }
 
   private startTrick(): void {
-    this.trick = this.trickCount++ % 6; this.trick = (this.trick * 5 + this.index) % 6; this.trickT = 0;
+    // a surprise every time, never the same one twice in a row; taken from the ride itself so that a race can be repeated exactly
+    const n = this.trickSeed = Math.imul(this.trickSeed ^ Math.floor(this.p.s * 97 + this.speed * 31 + this.index * 1013), 0x9e3779b1) >>> 0, k = (n >>> 8) % 5;
+    this.trick = this.lastTrick = (this.lastTrick + 1 + k) % 6; this.trickT = 0; this.trickDir = Math.abs(this.ctl.steer) > 0.2 ? Math.sign(this.ctl.steer) : n & 64 ? 1 : -1;
     this.emit({ type: 'trick', id: this.index, trick: this.trick, x: this.x, y: this.y, z: this.z });
   }
 
