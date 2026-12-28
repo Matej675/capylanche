@@ -308,7 +308,7 @@ export class Sled {
     }
     if (!c.drift) { this.arm = Math.min(this.arm, 0); if (this.driftDir && (this.grounded || this.airTime > 0.25)) this.endDrift(true); }
     if (this.driftDir && this.speed < DRIFT.minSpeed) this.endDrift(false);
-    if (this.arm > 0 && c.drift && !this.driftDir && this.grounded && Math.abs(this.ctl.steer) >= DRIFT.stickNeeded && this.speed > DRIFT.minSpeed) this.startDrift(Math.sign(this.ctl.steer));
+    if (this.arm > 0 && c.drift && !this.driftDir && (this.grounded || this.hop) && Math.abs(this.ctl.steer) >= DRIFT.stickNeeded && this.speed > DRIFT.minSpeed) this.startDrift(Math.sign(this.ctl.steer));
   }
 
   private startTrick(): void {

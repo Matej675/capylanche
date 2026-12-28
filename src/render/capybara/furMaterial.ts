@@ -151,7 +151,7 @@ const FRAG_COLOR = /* glsl */`
   #endif
   // soot: uneven, darkest on the tips
   float s = uSinge * smoothstep(.95, .25, hue * .55 + .45 * fur.r - uSinge * .55 + .10) * (1. - furEye);
-  c = mix(c, vec3(.022, .019, .018) + c * .16, clamp(s, 0., .86)); furRough = mix(furRough, .97, s);
+  c = mix(c, vec3(.034, .021, .013) + c * .20, clamp(s, 0., .84)); furRough = mix(furRough, .97, s);
   diffuseColor.rgb = mix(vec3(dot(c, vec3(.30, .55, .15))), c, .90);
 }
 `;

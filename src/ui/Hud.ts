@@ -151,9 +151,9 @@ export class Hud {
     if (h0.banner !== s.banner) { s.banner = h0.banner; if (s.banner) { (this.banner.firstChild as HTMLElement).textContent = s.banner; replay(this.banner, 'on'); } else this.banner.classList.remove('on'); }
   }
 
-  /** Heads close together fan out over three columns; along the line a head moves by 4 % at most, and always away from you: who is ahead looks ahead. */
+  /** Heads close together fan out over three columns; along the line a head moves by 5 % at most, and always away from you: who is ahead looks ahead. */
   private columns(racers: HudState['racers']): void {
-    const mine = racers.find(r => r.isPlayer)?.u ?? 0, GAP = 0.052, MAX = 0.04; this.spot.clear();
+    const mine = racers.find(r => r.isPlayer)?.u ?? 0, GAP = 0.066, MAX = 0.055; this.spot.clear();
     for (const dir of [1, -1]) {
       const last = [-9, -9, -9], list = racers.filter(r => !r.isPlayer && (dir > 0 ? r.u >= mine : r.u < mine)).sort((a, b) => (a.u - b.u) * dir);
       for (const r of list) {

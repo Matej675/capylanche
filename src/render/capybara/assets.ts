@@ -95,6 +95,20 @@ async function texture(loader: THREE.TextureLoader, url: string, srgb: boolean, 
   return t;
 }
 
+/** The paws rest on the knees in the bind pose, so the automatic weights glued shins and paws together a little:
+ *  whoever stood up had his shins pulled towards his hands. A point now belongs to an arm or to a leg, never to both. */
+function unglue(g: THREE.BufferGeometry, names: string[]): void {
+  const idx = g.getAttribute('skinIndex'), w = g.getAttribute('skinWeight'), out = new Float32Array(w.count * 4);
+  const kind = names.map(n => /^(arm|fore|hand|fing)/.test(n) ? 1 : /^(thigh|shin|foot|toe)/.test(n) ? 2 : 0);
+  for (let i = 0; i < w.count; i++) {
+    const sum = [0, 0, 0]; for (let k = 0; k < 4; k++) sum[kind[idx.getComponent(i, k)]] += w.getComponent(i, k);
+    const drop = sum[1] > 0 && sum[2] > 0 ? (sum[1] > sum[2] ? 2 : 1) : -1; let t = 0;
+    for (let k = 0; k < 4; k++) { const v = kind[idx.getComponent(i, k)] === drop ? 0 : w.getComponent(i, k); out[i * 4 + k] = v; t += v; }
+    for (let k = 0; k < 4; k++) out[i * 4 + k] /= t || 1;
+  }
+  g.setAttribute('skinWeight', new THREE.BufferAttribute(out, 4));
+}
+
 const RENAME: Record<string, string> = { _flow: 'aFlow', _misc: 'aMisc', _part: 'aPart' };
 
 /** Loads the shared model and textures once. `base` is import.meta.env.BASE_URL (or './'). */
@@ -115,5 +129,6 @@ export async function loadCapybaras(base: string, onProgress?: (f: number) => vo
     // scarf nodes are simulated in root space, so they hang off the root directly
     def.parent[i] = def.names[i].startsWith('tail') ? -1 : S.bones.indexOf(S.bones[i].parent as THREE.Bone);
   }
+  for (const k of ['body0', 'body1']) unglue(bm.get(k)!, def.names);
   return new CapybaraAssets(def, [bm.get('body0')!, bm.get('body1')!], outfit ? meshes(outfit.scene) : new Map(), { fur, normal, region, marks, skin, strand: makeStrandTexture() }, { knitN, knitC, details });
 }

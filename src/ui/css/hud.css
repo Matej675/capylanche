@@ -14,7 +14,7 @@
 .trial .place, .tutorial .place { display: none; }
 
 .item { left: 4.4rem; top: 3.8rem; width: 16.4rem; height: 16.4rem; }
-.item { transition: transform .25s, opacity .25s; transform-origin: 0 0; } .item.none { transform: scale(.62); opacity: .55; }
+.item { transition: transform .25s, opacity .25s; transform-origin: 0 0; } .item.none { transform: scale(.5); opacity: .4; }
 .item .frame { position: absolute; inset: -.8rem; background: url('/ui/slot.webp') center / 100% 100% no-repeat; filter: drop-shadow(0 .5rem .6rem rgba(8, 18, 36, .5)); }
 .item .win { position: absolute; inset: 1.7rem; overflow: hidden; border-radius: 1.8rem; }
 .reel { position: absolute; inset: 0; } .pick { position: absolute; left: 0; top: 0; width: 100%; height: 100%; opacity: 0; } .pick img { width: 100%; height: 100%; object-fit: contain; } .pick.on { opacity: 1; background: radial-gradient(circle, rgba(226, 242, 255, .95) 0 30%, rgba(190, 220, 250, .55) 52%, transparent 72%); } .pick img { filter: drop-shadow(0 .2rem .25rem rgba(8, 18, 36, .55)); }
@@ -28,14 +28,14 @@
 .clock { right: 4.4rem; top: 3.8rem; display: flex; flex-direction: column; align-items: flex-end; } .delta { font: 400 3.8rem/1.2 Capy; color: #ffb08a; } .delta.good { color: #8fe6b3; }
 .speed { right: 4.4rem; bottom: 3.6rem; display: flex; align-items: baseline; gap: 1rem; } .speed .digits { font-size: 7.6rem; justify-content: flex-end; } .speed small { font: 400 2.6rem/1 Capy; -webkit-text-stroke-width: .22em; } .speed.boost { color: #ffd257; }
 
-.map { right: 10rem; top: 14rem; bottom: 17rem; width: 6rem; } .map .ico { position: absolute; left: 50%; width: 5.4rem; height: 5.4rem; margin-left: -2.7rem; color: #a9cbe0; } .map .top { top: 0; } .map .low { bottom: 0; color: #8a552e; }
+.map { right: 13.4rem; top: 14rem; bottom: 17rem; width: 6rem; } .map .ico { position: absolute; left: 50%; width: 5.4rem; height: 5.4rem; margin-left: -2.7rem; color: #a9cbe0; } .map .top { top: 0; } .map .low { bottom: 0; color: #8a552e; }
 .cable { position: absolute; left: 50%; top: 5.6rem; bottom: 5.8rem; width: 1.4rem; margin-left: -.7rem; border-radius: 1rem; background: linear-gradient(#ffffff, #cfe6f2); box-shadow: 0 0 0 .4rem #14243f; }
 /* rivals on your heels, at the bottom edge */
 /* the avalanche on the route line: a white cloud that eats the way behind the racers */
 .slide { position: absolute; left: -1.1rem; top: 0; width: 2.2rem; border-radius: 1.1rem; background: linear-gradient(#dfeaf8, #fff 70%, #8fb4e6); opacity: 0; transition: opacity .5s; } .slide.on { opacity: 1; }
 .slide i { position: absolute; left: 50%; bottom: -1.5rem; width: 5.2rem; height: 3.6rem; transform: translateX(-50%); background: radial-gradient(circle at 26% 58%, #fff 0 1.05rem, transparent 1.12rem), radial-gradient(circle at 50% 40%, #fff 0 1.45rem, transparent 1.52rem), radial-gradient(circle at 74% 58%, #fff 0 1.05rem, transparent 1.12rem); filter: drop-shadow(0 0 .16rem #14243f) drop-shadow(0 0 .16rem #14243f); }
 .lane { position: absolute; left: 50%; top: 5.6rem; bottom: 5.8rem; width: 0; }
-.racer { position: absolute; left: 0; top: 0; height: 100%; will-change: transform; } .racer { transition: transform .22s linear; } .racer .head { transform: translateX(calc(var(--col, 0) * 3.5rem)); transition: transform .3s; position: absolute; left: 1.3rem; top: -1.7rem; width: 3.4rem; height: 3.4rem; border-radius: 50%; background: var(--k); box-shadow: 0 0 0 .35rem var(--k), 0 0 0 .6rem #14243f; }
+.racer { position: absolute; left: 0; top: 0; height: 100%; will-change: transform; } .racer { transition: transform .22s linear; } .racer .head { transform: translateX(calc(var(--col, 0) * 4.3rem)); transition: transform .3s; position: absolute; left: 1.3rem; top: -1.7rem; width: 3.4rem; height: 3.4rem; border-radius: 50%; background: var(--k); box-shadow: 0 0 0 .35rem var(--k), 0 0 0 .6rem #14243f; }
 .racer.me .head { transform: none; left: -7.6rem; top: -3.6rem; width: 7.2rem; height: 7.2rem; box-shadow: 0 0 0 .5rem #fff3dc, 0 0 0 .9rem #14243f; } .racer.me::before { content: ''; position: absolute; left: -.9rem; top: -.8rem; border: .9rem solid transparent; border-left: 1.4rem solid #fff3dc; }
 
 .warn { left: 50%; bottom: 7rem; width: 14rem; height: 14rem; margin-left: -7rem; opacity: 0; transition: opacity .15s; will-change: transform; } .warn.on { opacity: 1; } .warn .ico { position: absolute; inset: 1.4rem; width: auto; height: auto; color: #fff3dc; display: none; animation: jitter .16s linear infinite alternate; } .warn.rocket .r, .warn.yeti .y, .warn.powder .s { display: block; } .warn .r svg { transform: rotate(-45deg); }

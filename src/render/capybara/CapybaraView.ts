@@ -117,7 +117,7 @@ export class CapybaraView {
 
   update(dt: number, p: DriverPose): void {
     // standing: the soles, not the ankle joints, touch the ground
-    this.inner.position.y = p.mode === 'stand' || p.mode === 'crowd' ? -0.142 * this.scale : 0;
+    this.inner.position.y = p.mode === 'stand' || p.mode === 'crowd' ? -0.022 * this.scale : 0;
     dt = Math.min(dt, .1); this.t += dt; const t = this.t, c = this.tgt, b = this.base;
     this.motion(dt, p);
     // ---- 1. base pose
@@ -318,7 +318,7 @@ export class CapybaraView {
 
   /** open 0..1 -> both lids turn about the line through the eye corners. */
   private lids(s: 1 | -1, open: number): void {
-    const up = -13 + 34 * Math.pow(open, .8), lo = -14 - 24 * open, ax = s > 0 ? EYE_AXIS_L : EYE_AXIS_R, B = this.rig.b;
+    const up = -15 + 27 * Math.pow(open, .8), lo = -14 - 24 * open, ax = s > 0 ? EYE_AXIS_L : EYE_AXIS_R, B = this.rig.b;
     (s > 0 ? B.lidUL : B.lidUR).quaternion.setFromAxisAngle(ax, (40 - up) * DEG); (s > 0 ? B.lidDL : B.lidDR).quaternion.setFromAxisAngle(ax, (-40 - lo) * DEG);
   }
 

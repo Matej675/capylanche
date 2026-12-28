@@ -342,7 +342,11 @@ export class Session {
     const y = race.items.yeti; if (y && y.target === me.index && (y.phase === 'horn' || y.phase === 'chase')) { warn = Math.max(warn, y.phase === 'horn' ? 0.45 : clamp01(1.1 - y.gap / 34)); h.warnKind = 'yeti'; side = y.side * 0.4; }
     { const a = race.mountain.avalanche, gap = me.progress - a.front; if (warn < 0.01 && a.active && !a.stopped && !me.finished && gap > 0 && this.camera.rear <= 0) { warn = clamp01((38 - gap) / 28); h.warnKind = 'powder'; } }
     h.warn = warn; h.warnSide = side; for (const v of this.views) v.warned = race.items.rockets.some(r => r.target === v.s.index && (r.x - v.s.x) ** 2 + (r.z - v.s.z) ** 2 < 1600);
-    if (warn > 0 && h.warnKind !== 'powder' && !this.paused) { this.warnBeep -= dt * (1.5 + warn * 6.5); if (this.warnBeep <= 0) { this.warnBeep = 1; this.d.audio.play('rocketWarning', { volume: 0.6 + warn * 0.4 }); } } else this.warnBeep = 0;
+    // every danger has its own sound: a nervous horn for the rocket, heavy steps for the yeti, the surge of the snow for the avalanche
+    if (warn > 0 && !this.paused) {
+      const k = h.warnKind; this.warnBeep -= dt * (k === 'rocket' ? 1.5 + warn * 6.5 : k === 'yeti' ? 1.3 + warn * 2.2 : 0.7);
+      if (this.warnBeep <= 0) { this.warnBeep = 1; if (k === 'rocket') this.d.audio.play('rocketWarning', { volume: 0.6 + warn * 0.4 }); else if (k === 'yeti') this.d.audio.play('yetiStep', { volume: 0.7 + warn * 0.5, rate: 0.74 }); else this.d.audio.play('avalancheHit', { volume: 0.18 + warn * 0.3, rate: 0.62 }); }
+    } else this.warnBeep = 0;
     if (h.roulette > 0 && !this.paused) { this.roulTick -= dt * lerp(17, 7, h.roulette); if (this.roulTick <= 0) { this.roulTick = 1; this.d.audio.play('rouletteTick', { rate: 0.95 + h.roulette * 0.25 }); } }
     if (!me.busy && this.phase === 'race') this.stats.topKmh = Math.max(this.stats.topKmh, me.kmh);
     if (this.phase === 'race') { const ready = !!h.item; if (h.item !== this.sentItem || ready !== this.sentReady) { this.sentItem = h.item; this.sentReady = ready; link.setState({ item: h.item, itemReady: ready }); } }

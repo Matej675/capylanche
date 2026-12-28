@@ -297,7 +297,7 @@ export class Particles {
       o[w + 4] = cr; o[w + 5] = cg; o[w + 6] = cb; o[w + 7] = this.al[i];
       o[w + 8] = this.rot[i]; o[w + 9] = p.layer + p.mode * 16 + (p.cell !== undefined ? 64 : 0); o[w + 10] = fr; o[w + 11] = (p.erode ?? 0) * t;
       if (p.stretch) {
-        const s = p.stretch, sp = Math.hypot(this.vx[i], this.vy[i], this.vz[i]) || 1, m = Math.max(s, (p.minStretch ?? 0) * size / sp);
+        const s = p.stretch, sp = Math.hypot(this.vx[i], this.vy[i], this.vz[i]) || 1, m = Math.min(Math.max(s, (p.minStretch ?? 0) * size / sp), 0.75 / sp);
         o[w + 12] = this.vx[i] * m; o[w + 13] = this.vy[i] * m; o[w + 14] = this.vz[i] * m;
       } else { o[w + 12] = 0; o[w + 13] = 0; o[w + 14] = 0; }
       o[w + 15] = p.add ?? 0;

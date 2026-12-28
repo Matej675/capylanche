@@ -44,8 +44,8 @@ const FRAG_COLOR = /* glsl */`
   if (id < 1.5) {
     vec3 k = texture2D(tKnit, vUvF).rgb; clN = texture2D(tKnitN, vUvF).xyz * 2. - 1.;
     // a stitch is a V, so colour changes follow the V and not a square grid
-    vec2 cell = vec2(st.x, st.y + .22 - max(abs(fract(st.x) - .5) - .125, 0.) * 4.6 + .5);
-    float p = 0.; if (pat > .5) { if (pat > 1.5 && pat < 2.5) cell.y += 16.; else if (pat > 5.5) cell.y = -cell.y; else if (pat < 1.5) cell.y = min(cell.y, 31.); if (pat > 2.5 && pat < 3.5) p = 1.; else p = chart(pat, cell); }
+    vec2 cell = vec2(st.x, st.y + .22 - max(abs(fract(st.x) - .5) - .125, 0.) * (pat > 4.5 ? 1.7 : 4.6) + .5);
+    float p = 0.; if (pat > .5) { if (pat > 1.5 && pat < 2.5) cell.y += 16.; else if (pat > 5.5) cell.y = -cell.y; else if (pat < 1.5) cell.y = min(cell.y, 31.); if (pat > 2.5 && pat < 3.5) p = 1.; else if (pat > 4.5) { float e = clamp(fwidth(st.y) * .5, .06, 1.5); p = (chart(pat, cell - vec2(0., e)) + chart(pat, cell - vec2(0., e * .33)) + chart(pat, cell + vec2(0., e * .33)) + chart(pat, cell + vec2(0., e))) * .25; } else p = chart(pat, cell); }
     // far away the chart melts into its average instead of flickering
     float px = max(length(dFdx(st)), length(dFdy(st))); 
     if (pat > .5 && pat < 2.5) {
@@ -60,7 +60,7 @@ const FRAG_COLOR = /* glsl */`
     float g = texture2D(tDetail, vUvF * .9).r; clBump = .0030; c = pat < .5 ? uMain * .80 : pat < 1.5 ? mix(uLight, vec3(.72, .60, .46), .35) : vec3(.045); c *= .62 + .72 * g; clRough = .88; clFuzz = pat < .5 ? .45 : .8;
     if (pat < .5) { }
   } else if (id < 4.5) {                                 // mirrored lens
-    vec2 q = vUvF * 2. - 1.; float r = length(q); vec3 a = mix(vec3(1., .42, .06), vec3(.95, .12, .30), smoothstep(-.7, .7, q.y)); c = mix(a, vec3(.12, .30, .95), smoothstep(.30, 1.02, abs(q.x) + .35 * abs(q.y))); clRough = .07; clMetal = .92; clFuzz = 0.;
+    vec2 q = vUvF * 2. - 1.; float r = length(q); vec3 a = mix(vec3(1., .42, .06), vec3(.95, .12, .30), smoothstep(-.7, .7, q.y)); c = mix(a, vec3(.12, .30, .95), smoothstep(.30, 1.02, abs(q.x) + .35 * abs(q.y))); c *= 1.5; clRough = .10; clMetal = .45; clFuzz = 0.;
   } else if (id < 5.5) {                                 // woven strap
     float g = texture2D(tDetail, vUvF * vec2(2.2, 2.2)).g, m = abs(fract(st.y * .125 * 1.0) - .5); c = mix(uMain, uLight, step(.0, sin(st.x * .7853982)) * step(abs(vPart.z - .5), 2.) * .0 + smoothstep(.30, .34, abs(sin(st.x * .392699)) * .5)); c = mix(uMain * .85, c, .55); c *= .45 + .75 * g; clBump = .0022; clRough = .72; clFuzz = .35;
   } else if (id < 6.5) {                                 // yuzu peel
@@ -69,7 +69,7 @@ const FRAG_COLOR = /* glsl */`
     float m = abs(vUvF.y - .5); c = pat < .5 ? mix(vec3(.10, .26, .045), vec3(.045, .15, .03), smoothstep(.0, .5, m)) : vec3(.16, .17, .05); if (pat < .5) { c = mix(vec3(.30, .42, .13), c, smoothstep(.012, .045, m)); c *= .9 + .12 * sin((vUvF.x * 9. - m * 6.) * 6.28); } clRough = .34; clFuzz = .05;
   } else if (id < 8.5) { c = pat < .5 ? vec3(.022, .024, .028) : uMain * .9; clRough = pat < .5 ? .42 : .34; clFuzz = 0.; }
   else { float tw = .5 + .5 * sin((vUvF.x * 10. + vUvF.y * 9.) * 6.2831853); c = mix(uMain, uLight, pat < .5 ? smoothstep(.45, .55, tw) * .8 : .0) * (.62 + .45 * tw); clRough = .95; }
-  c = mix(c, vec3(.012), uSinge * .82 * smoothstep(.2, .8, texture2D(tDetail, vUvF * .37).r + uSinge * .35) * (1. - clMetal));
+  c = mix(c, vec3(.030, .017, .010) + c * .10, uSinge * .72 * smoothstep(.2, .8, texture2D(tDetail, vUvF * .37).r + uSinge * .35) * (1. - clMetal));
   diffuseColor.rgb = c;
 }
 `;
@@ -103,7 +103,8 @@ const FRAG_LIGHT = /* glsl */`
 `;
 
 export function makeClothMaterial(tex: Record<string, THREE.Texture>, chart: THREE.Texture, u: ClothUniforms): THREE.MeshStandardMaterial {
-  const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 1, side: THREE.FrontSide }); m.name = 'capyCloth';
+  // both sides: scarves, yuzu, goggles and straps are modelled with the faces inwards, one-sided they would show their far inner wall
+  const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 1, side: THREE.DoubleSide }); m.name = 'capyCloth';
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, u, { tKnit: { value: tex.knitC }, tKnitN: { value: tex.knitN }, tDetail: { value: tex.details }, tChart: { value: chart } });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aPart; varying vec2 vUvF; varying vec4 vPart;').replace('#include <uv_vertex>', '#include <uv_vertex>\nvUvF = uv; vPart = aPart;');

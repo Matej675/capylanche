@@ -17,10 +17,10 @@ function paint(): THREE.CanvasTexture {
   for (const y of [84, 196, 308]) { g.beginPath(); g.moveTo(200, y); g.lineTo(306, y + 84); g.lineTo(306, y + 134); g.lineTo(200, y + 50); g.lineTo(94, y + 134); g.lineTo(94, y + 84); g.closePath(); g.fill(); }
   g.fillRect(0, 0, W, 34); g.fillRect(440, 30, 72, H - 40);
   // sprayed by hand: grainy, worn, thin at the start of the ramp
-  { const t = document.createElement('canvas'); t.width = W; t.height = H; const q = t.getContext('2d')!; q.filter = 'blur(9px)'; q.drawImage(c, 0, 0); q.drawImage(c, 0, 0); g.clearRect(0, 0, W, H); g.drawImage(t, 0, 0); }     // spray has no sharp edge
+  { const t = document.createElement('canvas'); t.width = W; t.height = H; const q = t.getContext('2d')!; q.filter = 'blur(5px)'; q.drawImage(c, 0, 0); q.drawImage(c, 0, 0); g.clearRect(0, 0, W, H); g.drawImage(t, 0, 0); }     // spray has no sharp edge
   const d = g.getImageData(0, 0, W, H), a = d.data; let r = 7; const rnd = (): number => (r = (r * 16807) % 2147483647) / 2147483647;
   const N = 33, n = Array.from({ length: N * N }, rnd), at = (x: number, y: number): number => { const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, q = (p: number, o: number): number => n[((j + o) % N) * N + (i + p) % N]; return (q(0, 0) * (1 - u) + q(1, 0) * u) * (1 - v) + (q(0, 1) * (1 - u) + q(1, 1) * u) * v; };
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = (y * W + x) * 4, m = at(x / 26, y / 26) * 0.6 + at(x / 9, y / 9) * 0.4, k = clamp01((a[i + 3] / 255 + (m - 0.5) * 0.75 + (rnd() - 0.5) * 0.3 - 0.30) / 0.42); a[i + 3] = 255 * k * k * (3 - 2 * k) * Math.min(1, Math.max(0, 0.30 + m * 1.1)) * (0.78 + 0.22 * rnd()) * Math.min(1, (H - y) / 90); a[i] = a[i + 1] = a[i + 2] = 255; }
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = (y * W + x) * 4, m = at(x / 26, y / 26) * 0.6 + at(x / 9, y / 9) * 0.4, k = clamp01((a[i + 3] / 255 + (m - 0.5) * 0.55 + (rnd() - 0.5) * 0.25 - 0.36) / 0.26); a[i + 3] = 255 * k * k * (3 - 2 * k) * Math.min(1, Math.max(0, 0.30 + m * 1.1)) * (0.78 + 0.22 * rnd()) * Math.min(1, (H - y) / 90); a[i] = a[i + 1] = a[i + 2] = 255; }
   g.putImageData(d, 0, 0); const t = new THREE.CanvasTexture(c); t.anisotropy = 8; return t;
 }
 

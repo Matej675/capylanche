@@ -645,7 +645,7 @@ export class AudioEngine {
     this._musicIn = this.pauseLp;
 
     this.send = g(master, 0); this.send.disconnect();
-    this._world.connect(this.send);
+    this._world.connect(this.send); this.voiceVol.connect(this.send);     // voices echo in the caves as well
     this.conv = c.createConvolver();
     this.convOut = g(this.worldMute);
     this.send.connect(this.conv); this.conv.connect(this.convOut);
