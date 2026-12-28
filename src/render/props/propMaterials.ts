@@ -61,7 +61,9 @@ vec3 propRot(vec3 v){
   return v;
 #endif
 }
-vec3 propTint(float t){ return vec3(floor(t / 65536.), floor(mod(t, 65536.) / 256.), mod(t, 256.)) / 255.; }
+vec3 propUnpack(float t){ return vec3(floor(t / 65536.), floor(mod(t, 65536.) / 256.), mod(t, 256.)) / 255.; }
+/** below zero it is no colour but the ground a stone lies on, see lieOn() */
+vec3 propTint(float t){ return t < 0. ? vec3(1.) : propUnpack(t); }
 /** Position in field space with wind. */
 vec3 propPos(vec3 p){
 #ifdef PROP_INST
@@ -147,6 +149,10 @@ const SOLID_NORMAL = /* glsl */`
   mN.xy *= vec2(1., -1.) * (pIsSnow ? .75 : mix(1.15, .15, pSnow));
   normal = normalize(propTBN(-vViewPosition, normal, vPUv) * mN);
 }`;
+/** Snow the wind has piled up at the foot of a stone: higher on the lee side, with a ragged edge. */
+const DRIFT = /* glsl */`
+float propDrift(float n, float r){ if (vPH > 4.) return 0.; float lee = dot(normalize(vPN.xz + 1e-4), vec2(.80, .60)); float top = .20 + .22 * lee + (n - .5) * .55 + (texture(uSolidD, vec3(vPW.xz * .11, 0.)).a - .5) * .5; return 1. - smoothstep(top, top + .16 + .10 * r, vPH); }
+`;
 const ROCK_MAP = /* glsl */`
 propFade(vPI.w);
 vec3 pTint = vPC.rgb * vPC.rgb * 2.;
@@ -166,8 +172,9 @@ vec4 sT = texture(uSolidD, vec3(vPW.xz * .42, 0.)), sM = texture(uSolidN, vec3(v
 {
   float amt = pWN.y + (uSnow - .5) * .8 + (.5 - pA.a) * .42 + (sT.a - .5) * .5;
   pSnow = max(pSnow, smoothstep(.50, .64, amt) * smoothstep(.2, .6, vPC.a));
+  pSnow = max(pSnow, propDrift(sT.a, pA.a));
 }
-vec3 pBase = pA.rgb * pTint * vPI.rgb;
+vec3 pBase = pA.rgb * pTint * vPI.rgb * mix(.62, 1., smoothstep(.0, .9, vPH));   // damp and dark where it comes out of the snow
 vec2 sR = (sM.xy * 2. - 1.) * .9 + (texture(uSolidN, vec3(vPW.xz * .13 + .3, 0.)).xy * 2. - 1.) * 1.1; float pRelief = clamp(.96 + dot(sR, vec2(.62, .38)) * .55, .72, 1.12) * mix(.80, 1., smoothstep(.15, .85, pWN.y));
 diffuseColor.rgb = mix(pBase, uSnowTint * (sT.rgb / .80) * pRelief * mix(vec3(1.), pTint, .45), pSnow);
 `;
@@ -227,7 +234,7 @@ vec3 deep = vec3(.018, .17, .34), mid = vec3(.10, .45, .66), rim = vec3(.62, .84
 vec3 iC = mix(deep, mid, smoothstep(.05, .55, c1)); iC = mix(iC, rim, clamp(iF * .8 + smoothstep(.35, .8, dot(c0.rgb, vec3(.33))) * .55, 0., 1.));
 vec4 sT = texture(uSolidD, vec3(vPW.xz * .42, 0.)), sM = texture(uSolidN, vec3(vPW.xz * .42, 0.)), sB = texture(uSolidN, vec3(vPW.xz * .13 + .3, 0.));
 float amt = pWN.y + (uSnow - .5) * .7 + (sT.a - .5) * .5;
-pSnow = vPD.x < .5 ? 1. : smoothstep(.62, .80, amt) * smoothstep(.35, .75, vPC.a);
+pSnow = vPD.x < .5 ? 1. : max(smoothstep(.62, .80, amt) * smoothstep(.35, .75, vPC.a), propDrift(sT.a, c0.a));
 vec2 sR = (sM.xy * 2. - 1.) * .9 + (sB.xy * 2. - 1.) * 1.1; float pRelief = clamp(.96 + dot(sR, vec2(.62, .38)) * .55, .72, 1.12) * mix(.80, 1., smoothstep(.15, .85, pWN.y));
 vec3 iGlow = (iC * iC * 1.2 + deep * .35) * (1. - pSnow);
 diffuseColor.rgb = mix(iC * pTint * vPI.rgb, uSnowTint * (sT.rgb / .80) * pRelief * mix(vec3(1.), pTint, .45), pSnow);
@@ -284,12 +291,13 @@ function patchVertex(src: string, o: PatchOpts, depth: boolean): string {
     #if defined(PROP_OBJ)
       #ifdef PROP_INST
         vPObj = position * iA.w; vPYw = vec2(sin(iB.x), cos(iB.x));
+        vPH = 9.; if (iB.z < 0.) { vec3 g = propUnpack(-iB.z), w = propRot(position * iA.w); vPH = w.y - g.y * 2.55 - dot(w.xz, g.xz * 3. - 1.5); }
       #else
-        vPObj = position; vPYw = vec2(0., 1.);
+        vPObj = position; vPYw = vec2(0., 1.); vPH = 9.;
       #endif
       vPObjN = normal;
     #endif`;
-  let s = src.replace('#include <common>', `#include <common>\n${VERT_PARS}${o.key === 'rock' || o.key === 'ice' ? '\n#define PROP_OBJ\nvarying vec3 vPObj; varying vec3 vPObjN; flat varying vec2 vPYw;' : ''}`);
+  let s = src.replace('#include <common>', `#include <common>\n${VERT_PARS}${o.key === 'rock' || o.key === 'ice' ? '\n#define PROP_OBJ\nvarying float vPH; varying vec3 vPObj; varying vec3 vPObjN; flat varying vec2 vPYw;' : ''}`);
   s = s.replace('#include <begin_vertex>', pos + (o.key === 'fur' ? '' : ''));
   if (!depth) s = s.replace('#include <beginnormal_vertex>', imp ? 'vec3 objectNormal = vec3(0., 1., 0.);' : 'vec3 objectNormal = propRot(normal); vPN = normalize(mat3(modelMatrix) * objectNormal);');
   return s;
@@ -302,14 +310,14 @@ const FRAG: Partial<Record<MatKey, { pars: string; map: string; normal: string; 
     emissive: 'if (vPD.y > 0.) { float e = vPD.y / 255.; totalEmissiveRadiance += pA.rgb * pTint * vPI.rgb * e * mix(.25, 5., uNight); }',
   },
   rock: {
-    pars: `uniform sampler2DArray uSolidD, uSolidN; varying vec3 vPObj; varying vec3 vPObjN; flat varying vec2 vPYw;\n#define ROCK_FREQ .23\nvec3 propFragRot(vec3 v){ return vec3(vPYw.y * v.x + vPYw.x * v.z, v.y, vPYw.y * v.z - vPYw.x * v.x); }`,
+    pars: `uniform sampler2DArray uSolidD, uSolidN; varying float vPH; varying vec3 vPObj; varying vec3 vPObjN; flat varying vec2 vPYw;\n#define ROCK_FREQ .23\nvec3 propFragRot(vec3 v){ return vec3(vPYw.y * v.x + vPYw.x * v.z, v.y, vPYw.y * v.z - vPYw.x * v.x); }${DRIFT}`,
     map: ROCK_MAP, normal: ROCK_NORMAL, rough: 'float roughnessFactor = mix(clamp(pM.z, .55, 1.), .82, pSnow);',
   },
   foliage: { pars: 'uniform sampler2D uFoliageD, uFoliageN; uniform sampler2DArray uSolidD, uSolidN;', map: FOLIAGE_MAP, normal: FOLIAGE_NORMAL, rough: 'float roughnessFactor = mix(.78, .84, pSnow);' },
   water: { pars: 'uniform sampler2DArray uSolidD, uSolidN;', map: WATER_MAP, normal: WATER_NORMAL, rough: 'float roughnessFactor = .06;', emissive: 'totalEmissiveRadiance += wC * mix(.04, .35, uNight);' },
   impostor: { pars: 'uniform sampler2D uImpD, uImpN; uniform vec2 uImpSize; varying vec2 vPUv1; flat varying vec3 vPYaw; varying float vPMix;', map: IMPOSTOR_MAP, normal: IMPOSTOR_NORMAL, rough: 'float roughnessFactor = .85;' },
   ice: {
-    pars: 'uniform sampler2DArray uSolidD, uSolidN; varying vec3 vPObj; varying vec3 vPObjN; flat varying vec2 vPYw;', map: ICE_MAP, normal: ICE_NORMAL, rough: 'float roughnessFactor = mix(.10 + .25 * c0.a, .82, pSnow);',
+    pars: 'uniform sampler2DArray uSolidD, uSolidN; varying float vPH; varying vec3 vPObj; varying vec3 vPObjN; flat varying vec2 vPYw;' + DRIFT, map: ICE_MAP, normal: ICE_NORMAL, rough: 'float roughnessFactor = mix(.10 + .25 * c0.a, .82, pSnow);',
     emissive: 'totalEmissiveRadiance += iGlow * vPI.rgb * (.16 + iD * mix(1.6, 5., uNight));',
   },
 };

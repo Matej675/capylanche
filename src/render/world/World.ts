@@ -14,6 +14,7 @@ import { groundMaterial, loadGroundTextures, type GroundMaterial, type GroundTex
 import { gapMeshes, roadMeshes, terrainMeshes, type LandBlock, bakeGlows, ceilingAt } from './meshes';
 import { Structures, type InsideInfo } from './structures';
 import { rampPaint } from './rampPaint';
+import { snowDrifts } from './drifts';
 import { kickerBlocks } from './kicker';
 import { nets } from './nets';
 import { Terrain, covered } from './terrain';
@@ -81,6 +82,7 @@ export class World {
     this.paint = rampPaint(track); if (this.paint.length) s.add(...this.paint); this.kicks = kickerBlocks(track); if (this.kicks.length) s.add(...this.kicks);
     this.nets = nets(track, this.terrain); s.add(this.nets);
     this.dressing = dress(track, this.terrain, props, [0.72, 0.9, 1][lvl], this.structures.keep);
+    { const heaps = snowDrifts(this.dressing.stones); if (heaps.length) { s.add(...heaps); this.kicks.push(...heaps); } }
     this.field = props.createField([...this.dressing.items, ...this.structures.items], { chunk: 44, shadow: true }); s.add(this.field.object);
     for (let i = 0; i < this.dressing.poles.length; i += 40) this.poles.push(poleMesh(this.dressing.poles.slice(i, i + 40))); s.add(...this.poles);
     propUniforms.uSnowTint.value.setRGB(...th.snowTint);

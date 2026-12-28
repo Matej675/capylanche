@@ -1,4 +1,5 @@
 // Decides where trees, rocks, signs, houses and everything else stand. Pure placement, same result every time.
+import type { Stone } from './drifts';
 import { Rng, clamp, fbm, lerp, noise2, smoothstep } from '../../sim/math';
 import { STEP, type Route, type Track } from '../../sim/track';
 import type { PropItem, PropLibrary } from '../props/PropLibrary';
@@ -27,13 +28,16 @@ const ZONES: Record<string, Zone> = {
 };
 function choose(m: Mix, q: number): string { let t = 0; for (const [, w] of m) t += w; q *= t; for (const [n, w] of m) { q -= w; if (q <= 0) return n; } return m[0][0]; }
 
-export interface Dressing { fans: { s: number; x: number; y: number; z: number; yaw: number }[]; items: PropItem[]; poles: { x: number; y: number; z: number; right: boolean }[]; lanterns: { x: number; y: number; z: number }[] }
+export interface Dressing { fans: { s: number; x: number; y: number; z: number; yaw: number }[]; items: PropItem[]; poles: { x: number; y: number; z: number; right: boolean }[]; lanterns: { x: number; y: number; z: number }[]; stones: Stone[] }
 
 /** The steaming pool with the cheering bathers, right behind the finish line. */
 export function springAt(track: Track): { x: number; y: number; z: number; yaw: number } { const m = track.main, s = track.finish + 13, p = track.pointOn(m, s, m.at(m.hw, s) + 5.6, 0); return { x: p.x, y: m.at(m.y, s) - 0.1, z: p.z, yaw: m.at(m.yaw, s) }; }
+/** The ground a stone lies on, packed into one number that takes the place of its tint: its depth in the snow (m) and the slope there. The shader lets the snow drift up at its foot. */
+export function lieOn(deep: number, sx: number, sz: number): number { const b = (v: number): number => Math.round(clamp(v, 0, 1) * 255); return -(b(sx / 3 + 0.5) * 65536 + b(deep / 2.55) * 256 + b(sz / 3 + 0.5)); }
 export function dress(track: Track, terrain: Terrain, lib: PropLibrary, density: number, taken: readonly { x: number; z: number; r: number }[] = []): Dressing {
-  const items: PropItem[] = [], poles: Dressing['poles'] = [], lanterns: Dressing['lanterns'] = [], rng = new Rng(track.def.seed * 977 + 5), m = track.main, missing = new Set<string>();
+  const items: PropItem[] = [], poles: Dressing['poles'] = [], lanterns: Dressing['lanterns'] = [], stones: Stone[] = [], rng = new Rng(track.def.seed * 977 + 5), m = track.main, missing = new Set<string>();
   const put = (name: string, x: number, y: number, z: number, yaw: number, scale = 1, tilt = 0, tint?: number): void => { if (!lib.has(name)) { missing.add(name); return; } items.push({ name, x, y, z, yaw, scale, tilt, tint }); };
+  const lie = (x: number, y: number, z: number, h = 1.2): number => lieOn(terrain.height(x, z) - y, (terrain.height(x + h, z) - terrain.height(x - h, z)) / (2 * h), (terrain.height(x, z + h) - terrain.height(x, z - h)) / (2 * h));
   const P = (r: Route, s: number, d: number): { x: number; z: number } => { const cx = r.at(r.x, s), cz = r.at(r.z, s), fx = r.at(r.fx, s), fz = r.at(r.fz, s); return { x: cx - fz * d, z: cz + fx * d }; };
   /** on the ground beside the main road, facing it when face = true */
   const beside = (name: string, s: number, d: number, face: number, scale = 1, sink = 0): void => { const p = P(m, s, d); put(name, p.x, terrain.height(p.x, p.z) - sink, p.z, m.at(m.yaw, s) + face, scale); };
@@ -113,7 +117,7 @@ export function dress(track: Track, terrain: Terrain, lib: PropLibrary, density:
       const E = P(m, q.s, Math.sign(q.d) * m.at(m.hw, q.s)), S = P(r, s, 0), L = Math.hypot(E.x - S.x, E.z - S.z), f = r.at(r.hw, s) / Math.max(1, L), gap = L - r.at(r.hw, s); if (gap < 2.6 + n * 1.7) continue;
       const x = (E.x + S.x + (E.x - S.x) * f) / 2, z = (E.z + S.z + (E.z - S.z) * f) / 2, name = ['rock_c', 'rock_d', 'rock_e'][n]!, R = Math.min(gap * 0.4, 1.5 + n * 0.9); n++;
       if (!lib.has(name) || blocks(x, z)) continue; let lo = 1e9; for (let a = 0; a < 6; a++) lo = Math.min(lo, terrain.height(x + Math.cos(a * 1.05) * R * 0.7, z + Math.sin(a * 1.05) * R * 0.7));
-      put(name, x, Math.max(lo, terrain.height(x, z) - R * 0.5) - 0.2, z, rng.range(0, 6.28), R / lib.bounds(name).radius); keep.push({ x, z, r: R + 1.5 });
+      { const y = Math.max(lo, terrain.height(x, z) - R * 0.5) - 0.2; put(name, x, y, z, rng.range(0, 6.28), R / lib.bounds(name).radius, 0, lie(x, y, z)); } keep.push({ x, z, r: R + 1.5 });
     }
   }
   // the outer wall right behind the mine would end in a square corner
@@ -145,7 +149,9 @@ export function dress(track: Track, terrain: Terrain, lib: PropLibrary, density:
     const p = P(r, o.s, o.d), y = track.ground(r, p.x, p.z, { s: o.s, d: o.d }), yy = y === -Infinity ? r.at(r.y, o.s) : y;
     if (o.kind === 'hay') { put('hay_stack', p.x, yy - 0.05, p.z, m.at(m.yaw, o.s) + rng.range(-0.25, 0.25), 1); continue; }
     const n = o.kind === 'tree' ? 'pine_b' : o.kind === 'rock' ? (o.r > 1.6 ? 'rock_c' : 'rock_b') : o.kind === 'ice' ? 'ice_boulder' : o.kind === 'cart' ? 'minecart' : 'rock_a';
-    const sc = o.kind === 'tree' ? 1.05 : lib.has(n) ? o.r * 1.12 / lib.bounds(n).radius : 1; put(n, p.x, yy - (o.kind === 'tree' ? 0.1 : 0.15 * o.r), p.z, rng.range(0, 6.28), sc);
+    const sc = o.kind === 'tree' ? 1.05 : lib.has(n) ? o.r * 1.12 / lib.bounds(n).radius : 1; const stone = o.kind === 'rock' || o.kind === 'ice', at = (a: number, b: number): number => { const g = track.ground(r, p.x + a, p.z + b, { s: o.s, d: o.d }); return g === -Infinity ? yy : g; }, down = o.kind === 'tree' ? 0.1 : 0.15 * o.r;
+    put(n, p.x, yy - down, p.z, rng.range(0, 6.28), sc, 0, stone ? lieOn(down, (at(1, 0) - at(-1, 0)) / 2, (at(0, 1) - at(0, -1)) / 2) : undefined);
+    if (stone) stones.push({ x: p.x, z: p.z, r: o.r * 0.92, s: r.at(r.mainS, o.s), ground: (a, b) => at(a - p.x, b - p.z) });
   }
   // --- cliffs along rock walls, ice hanging from ice walls
   for (const [side, edge] of [[-1, m.left], [1, m.right]] as const) for (let s = 10; s < m.length - 10; s += 2) {
@@ -155,7 +161,7 @@ export function dress(track: Track, terrain: Terrain, lib: PropLibrary, density:
       const b = lib.bounds(n), sc = rng.range(0.55, 0.85), d = side * (hw + 5.5 + b.radius * sc * 0.42), p = P(m, s, d); if (!free(p.x, p.z)) continue;
       // these are faces of rock with a slope of snow behind them: without a hill at their back they would look like a sail, so a whole boulder stands there
       const here = terrain.height(p.x, p.z), h = b.height * sc * 0.58; let bare = false; for (const [ds, dd] of [[0, 9], [-8, 6], [8, 6], [0, 15]]) { const q = P(m, s + ds, d + side * dd); if (terrain.height(q.x, q.z) < here + h * 0.35) bare = true; }
-      if (bare) { const w = choose([['rock_c', 1], ['rock_d', 1], ['rock_e', 1]], rng.next()); if (lib.has(w)) { const k = rng.range(2.6, 3.8) / lib.bounds(w).radius; put(w, p.x, here - 0.7, p.z, rng.range(0, 6.28), k); keep.push({ x: p.x, z: p.z, r: 4.5 }); } continue; }
+      if (bare) { const w = choose([['rock_c', 1], ['rock_d', 1], ['rock_e', 1]], rng.next()); if (lib.has(w)) { const k = rng.range(2.6, 3.8) / lib.bounds(w).radius; put(w, p.x, here - 0.7, p.z, rng.range(0, 6.28), k, 0, lie(p.x, here - 0.7, p.z)); keep.push({ x: p.x, z: p.z, r: 4.5 }); } continue; }
       put(n, p.x, terrain.height(p.x, p.z) - b.height * sc * 0.42, p.z, m.at(m.yaw, s) - side * Math.PI / 2 + Math.PI + rng.range(-0.25, 0.25), sc); keep.push({ x: p.x, z: p.z, r: b.radius * sc * 0.8 });
     }
     if (edge[i] === 'ice' && Math.floor(s / 13) !== Math.floor((s - 2) / 13) && rng.next() < 0.8) {      // on the shoulder of the wall, never on its steep face
@@ -248,13 +254,13 @@ export function dress(track: Track, terrain: Terrain, lib: PropLibrary, density:
       const slope = Math.max(Math.hypot(terrain.height(x + 1.5, z) - y, terrain.height(x, z + 1.5) - y), Math.hypot(terrain.height(x - 1.5, z) - y, terrain.height(x, z - 1.5) - y)) / 1.5;
       const thin = density * (1 - 0.72 * smoothstep(70, R, out)), line = n.route === m ? edgeStart(m, n.s, n.d, Z.edge) : Z.edge;
       if (out > line && h3 < Z.trees * clump * thin && slope < 1.05) { const nm = choose(Z.mix, h4), sc = (0.72 + 0.62 * hash(gx, gz, 5)) * (out < line + 5 ? 0.86 : 1) ; put(nm, x, y - 0.12 - slope * 0.35, z, h1 * 6.28, sc, (h2 - 0.5) * 0.09, tintOf(hash(gx, gz, 6))); continue; }
-      const q = hash(gx, gz, 7);
-      if (Z.extra && out > 2.2 && out < 60 && q < (Z.extras ?? 0) * density) { if (slope < 0.6) put(choose(Z.extra, h4), x, y - 0.35 - slope * 1.1, z, h1 * 6.28, 0.6 + 1.0 * hash(gx, gz, 8)); continue; }       // nothing sticks out of a steep wall
-      if (out > 2.4 && slope < 1.3 && q > 1 - Z.rocks * (0.4 + clump) * density) put(choose(Z.rockMix, h4), x, y - 0.25 - slope * 0.4, z, h1 * 6.28, 0.5 + 0.8 * hash(gx, gz, 8), (h2 - 0.5) * 0.3);
+      const q = hash(gx, gz, 7), heap = (): void => { const g = items[items.length - 1]; if (g && g.x === x && out < 26 && slope < 0.7) stones.push({ x, z, r: lib.bounds(g.name).radius * (g.scale ?? 1) * 0.66, s: ms, ground: (a, b) => terrain.height(a, b) }); };
+      if (Z.extra && out > 2.2 && out < 60 && q < (Z.extras ?? 0) * density) { if (slope < 0.6) put(choose(Z.extra, h4), x, y - 0.35 - slope * 1.1, z, h1 * 6.28, 0.6 + 1.0 * hash(gx, gz, 8), 0, lie(x, y - 0.35 - slope * 1.1, z)); heap(); continue; }       // nothing sticks out of a steep wall
+      if (out > 2.4 && slope < 1.3 && q > 1 - Z.rocks * (0.4 + clump) * density) put(choose(Z.rockMix, h4), x, y - 0.25 - slope * 0.4, z, h1 * 6.28, 0.5 + 0.8 * hash(gx, gz, 8), (h2 - 0.5) * 0.3, lie(x, y - 0.25 - slope * 0.4, z)), heap();
     }
   }
   if (missing.size) console.info('dressing: not available yet:', [...missing].join(', '));
-  void noise2; return { fans, items, poles, lanterns };
+  void noise2; return { fans, items, poles, lanterns, stones };
 }
 /** Walls push the trees further out. */
 function edgeStart(m: Route, s: number, d: number, e: number): number { const i = m.idx(s), k = d > 0 ? m.right[i] : m.left[i]; return k === 'rock' || k === 'ice' ? Math.max(e, 7) : k === 'bank' ? Math.max(e, 3.6) : e; }
