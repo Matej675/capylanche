@@ -18,6 +18,15 @@ def quads(cells, color_of, w_of, layer='cloth'):
     for i, q in enumerate(cells):
         q = np.array(q); g.add(Geo(q, [[0, 1, 2], [0, 2, 3]], np.tile([0, 0, 1.], (4, 1)), q[:, :2] / .6, layer=layer, color=color_of(i), flags=FLAG_WAVE, snow=0)); g.D[-4:, 2] = [np.clip(w_of(p), 0, 1) * 255 for p in q]
     b = g.copy(); b.F = b.F[:, ::-1]; b.N *= -1; return g.add(b)
+def open_c(t, which):
+    """The C of the display font is nearly closed and reads as a G from the start line: opens the mouth of the letters with these numbers."""
+    from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import connected_components
+    _, v = np.unique(np.round(t.P, 4), axis=0, return_inverse=True); v = v.ravel(); a = v[t.F].reshape(-1, 3); n = v.max() + 1
+    _, c = connected_components(coo_matrix((np.ones(len(a) * 2), (np.r_[a[:, 0], a[:, 1]], np.r_[a[:, 1], a[:, 2]])), (n, n)), directed=False); c = c[v]
+    order = sorted(set(c), key=lambda k: t.P[c == k, 0].min())
+    for w in which:
+        m = c == order[w]; P = t.P[m]; lo, hi = P.min(0), P.max(0); px = 29 + 198 * (P[:, 0] - lo[0]) / (hi[0] - lo[0]); k = (hi[1] - lo[1]) / 246; py = 363 - (P[:, 1] - lo[1]) / k
+        r = np.clip((px - 158) / 60, 0, 1); r = r * r * (3 - 2 * r); d = py - 229; P[:, 1] -= k * r * np.where(d > 0, 42 * np.clip(1 - (d - 26) / 100, 0, 1), -30 * np.clip(1 - (-d - 30) / 82, 0, 1)); t.P[m] = P
 def post(p0, p1, r=.09, lod=0, c=TIM, cap=True, seed=0, r1=None):
     g = tube(np.linspace(p0, p1, 4 if lod == 0 else 2), np.linspace(r, r1 or r * .88, 4 if lod == 0 else 2), 8 if lod == 0 else 5, 'timber', c, caps=True, up=(0, 0, 1), wob=.05, endlayer='logend')
     if cap: g.add(snow_pillow(r * 2.5, r * 2.5, r * 1.7, seed, 6, 6).move(*(np.asarray(p1) - [0, .01, 0])))
@@ -72,7 +81,7 @@ def arch(lod, finish_):
         rows = 5 if lod == 0 else 1
         for i in range(rows): hh = bh / rows; g.add(box(bw, hh - (.02 if rows > 1 else 0), .10, .015 if lod == 0 else 0, 'plank' if not finish_ else 'plank', np.array((.88, .66, .47)) * rng.uniform(.85, 1.12), 0).move(0, by + .14 + hh * (i + .5) - .02, dz * .52))
         for x in np.linspace(-bw / 2 + .2, bw / 2 - .2, 7 if lod == 0 else 3): g.add(box(.22, bh + .1, .10, .015 if lod == 0 else 0, 'timber', DARK, 1).move(x, by + .10 + bh / 2, dz * .60)) if abs(x) > bw / 2 - .3 else None
-        t = text('CAPYLANCHE' if not finish_ else 'CAPYLANCHE', 1.70 if not finish_ else 1.30, .30, .035, FT, 'paint', (1.55, 1.50, 1.38) if not finish_ else (1.55, 1.50, 1.38), 2 if lod == 0 else 1, 1.04, sidecolor=(.60, .16, .06)); lo, hi = t.bounds(); L = hi[0] - lo[0]; tw = (17.2 if not finish_ else 13.0); t.scale(tw / L, 1.0, 1.); lo, hi = t.bounds(); t.move(-(lo[0] + hi[0]) / 2, by + .12 + bh / 2 - (lo[1] + hi[1]) / 2, 0)
+        t = text('CAPYLANCHE' if not finish_ else 'CAPYLANCHE', 1.70 if not finish_ else 1.30, .30, .035, FT, 'paint', (1.55, 1.50, 1.38) if not finish_ else (1.55, 1.50, 1.38), 2 if lod == 0 else 1, 1.04, sidecolor=(.60, .16, .06)); open_c(t, (0, 7)); t.D[:, 1] = 64; lo, hi = t.bounds(); L = hi[0] - lo[0]; tw = (17.2 if not finish_ else 13.0); t.scale(tw / L, 1.34, 1.); lo, hi = t.bounds(); t.move(-(lo[0] + hi[0]) / 2, by + .12 + bh / 2 - (lo[1] + hi[1]) / 2, 0)
         if lod == 0:
             cap = snow_field([t], .045, .10, .09, .55, target=1500, sink=.01, noise=.5, seed=2, minarea=.01, smooth=.7, ymin=by, jump=.09); t.add(cap)
         t.move(0, 0, .57)
