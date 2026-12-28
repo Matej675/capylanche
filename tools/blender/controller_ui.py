@@ -223,16 +223,21 @@ def backdrop():
 
 
 def drift():
-    """Snow drift along the bottom of the phone's screen."""
-    w, h = 1700, 210
-    g = frame(w, h, res=int(1700 if SCALE < 1.4 else 2400 / SCALE))
-    line = -0.42 + 0.30 * noise(g, 0.28, 61, 2) + 0.10 * noise(g, 0.9, 62, 2) + 0.40 * (np.abs(g.X) / 8.5) ** 2
-    d = line - g.Y
-    z = 0.05 + 1.1 * round_edge(d, 1.5) + 0.05 * noise(g, 1.6, 63, 4) * smooth(0, 0.5, d)
-    mesh('snow', g, z, d > 0, snow())
-    a = render('drift', w, h)
-    a[..., :3] = a[..., :3] ** 1.25 * np.array([0.50, 0.63, 0.86])        # moonlit: must not outshine the controls
-    if SCALE >= 1: save_webp(a, f'{PAD}/drift.webp', 80)
+    """Snow drift along the bottom of the phone's screen: soft humps in moonlight, combed by the wind, with a bright lip. Shaded directly from its heights."""
+    from scipy.ndimage import gaussian_filter as blur
+    W, H = 2550, 315; r = np.random.default_rng(61); y, x = np.mgrid[0:H, 0:W].astype(float)
+    def cloud(sx, sy, seed): n = blur(np.random.default_rng(seed).normal(size=(H + 200, W + 200)), (sy, sx))[100:-100, 100:-100]; return n / n.std()
+    line = lambda sx, seed: blur(np.random.default_rng(seed).normal(size=W + 800), sx)[400:-400]
+    top = sum(a * line(s, k) / line(s, k).std() for a, s, k in ((20, 150, 3), (6, 45, 4), (1.6, 9, 5))); u = np.linspace(-1, 1, W); top = 165 + top - 42 * u ** 2
+    d = y - top[None]; alpha = np.clip(d / 1.6 + 0.5, 0, 1); q = np.maximum(d, 0)
+    z = 34 * smooth(0, 1, 0.5 + 0.5 * np.clip(q / 85, 0, 1)) * 2 - 34 + 14 * np.sqrt(1 - (1 - np.clip(q / 16, 0, 1)) ** 2)                                                              # rounded lip
+    z += smooth(0, 80, q) * (10 * cloud(130, 40, 7) + 1.5 * cloud(34, 12, 8)) + smooth(0, 30, q) * 0.34 * cloud(4.5, 2.8, 9)
+    z += smooth(10, 70, q) * 0.8 * np.maximum(np.sin((x * 0.30 + y * 1.0 + 26 * cloud(140, 40, 10)) / 5.4), -0.4) * np.clip(0.5 + 0.6 * cloud(120, 30, 12), 0, 1)   # ripples here and there
+    gy, gx = np.gradient(z); n = np.dstack([-gx, -gy, np.ones_like(z)]); n /= np.linalg.norm(n, axis=2, keepdims=True); l = np.array([-0.55, -0.66, 0.52]); l /= np.linalg.norm(l)
+    lam = np.clip((n @ l + 0.25) / 1.25, 0, 1); hollow = np.clip((blur(z, 22) - z) / 14, -0.5, 1); v = np.clip(0.10 + 0.95 * lam - 0.22 * hollow, 0, 1) * (1.04 - 0.34 * np.clip(q / 190, 0, 1))
+    v += (r.random((H, W)) > 0.9985) * 0.25 * lam + 0.012 * r.normal(size=(H, W))                                        # glitter and grain
+    ramp = np.array([[0.11, 0.18, 0.36], [0.20, 0.31, 0.54], [0.36, 0.49, 0.72], [0.58, 0.69, 0.86], [0.80, 0.87, 0.97]]); t = np.clip(v, 0, 1) * 4; i = np.minimum(t.astype(int), 3); f = (t - i)[..., None]
+    a = np.dstack([ramp[i] * (1 - f) + ramp[i + 1] * f, alpha]); save_webp(a, f'{PAD}/drift.webp', 82)
 
 
 def turn():
