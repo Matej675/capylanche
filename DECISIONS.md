@@ -83,7 +83,7 @@ Choices made without asking, because the brief says to choose what makes the gam
 - **Speed blur in its own half-size pass.** Costs one more small full-screen pass, but gives smooth streaks instead of noise.
 - **True places on the route line.** Heads may overlap a little; a wrong place would be worse.
 - **Faces stay calm.** A critic asked for strain and joy; the brief wants the same calm face throughout. So a boost flutters the cheeks, a trick gives a blissful half-closed look, nothing more.
-- **Sleds differ by feel, not by top speed.** Top speeds lie within 1.2 %, acceleration between 0.86 and 1.28, handling between 0.93 and 1.09. In 64 simulated races per difficulty every sled wins 6 to 15 times.
+- **Sleds differ for real, but no one is best.** Top speeds lie within 2.1 %, paid back through acceleration (0.84 to 1.30), handling (0.93 to 1.09) and how fast a drift charges (0.86 to 1.16). In 900 simulated races every sled wins 14 to 19 %. Before, top speeds were almost equal and the choice hardly mattered.
 - **Hairpins of different size.** Five with the same radius felt copied. Now 20 to 28 m and one that opens, so each asks for a different drift.
 - **Mirror only on roads that are ice from edge to edge.** Small ice patches in snow showed broken bits of reflection; blue ice alone reads better there.
 - **Longer ice cave and mine.** They are the big side routes; about 450 m each makes them a place, not a corridor, and driven well they gain 2.5 to 3 s on Hard.
@@ -110,3 +110,6 @@ Choices made without asking, because the brief says to choose what makes the gam
 - **A thumb roll stays a forward throw.** A critic wanted drift, item and back in one roll to throw backwards. The thumb makes that movement by accident, so backwards stays a clear swipe down, as the brief says.
 - **Nothing solid-looking stands on the road without collision.** Stations became a gate the road runs under, walls stand along the edge. A test tool checks it.
 - **Snow slabs fall from a rim you can see.** They wait there for the whole race, so an attentive player can expect them.
+- **Longer air, bigger boost.** A trick pays by the time in the air: short hops little, the canyon and the waterfall a lot. One button and random tricks stay as the brief wants, the choice is which jump to take.
+- **A close rival becomes see-through as a whole.** Anything that covers the player fades evenly. A dot pattern looked broken, and hiding it would be unfair because it can still be hit.
+- **Ice breaks, snow flies.** On ice an explosion leaves cracks and splinters, in snow a crater. A snow crater on a lake looked wrong.

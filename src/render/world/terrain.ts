@@ -25,7 +25,7 @@ const LAND: Record<string, [Side, Side]> = {
 };
 
 const SEG = 48;                    // samples per piece
-interface Piece { r: Route; i0: number; i1: number; x0: number; x1: number; z0: number; z1: number; kind: 0 | 1 | 2 }   // 0 road, 1 tunnel, 2 gorge
+interface Piece { r: Route; i0: number; i1: number; x0: number; x1: number; z0: number; z1: number; kind: 0 | 1 | 2; /** the road goes on in another piece before / after this one */ before: boolean; after: boolean }   // 0 road, 1 tunnel, 2 gorge
 /** Part of a side route that is not an open road: tunnel, bridge deck or cable. */
 export function covered(r: Route): [number, number] | null {
   switch (r.side?.look) { case 'cave': case 'mine': return [r.sepS + (r.side.look === 'mine' ? 26 : 18), r.joinS - 22]; case 'bridge': return [118, 262]; case 'cable': return [0, r.length]; default: return null; }
@@ -53,7 +53,7 @@ export class Terrain {
       if (!c) parts.push([0, r.n - 1, 0]);
       else if (r.side!.look !== 'cable') { const a = Math.round(c[0] / STEP), b = Math.round(c[1] / STEP); parts.push([0, a, 0], [a, b, r.side!.look === 'bridge' ? 2 : 1], [b, r.n - 1, 0]); }
       for (const [pa, pb, kind] of parts) for (let i = pa; i < pb; i += SEG) {
-        const p: Piece = { r, i0: i, i1: Math.min(pb, i + SEG), x0: 1e9, x1: -1e9, z0: 1e9, z1: -1e9, kind };
+        const p: Piece = { r, i0: i, i1: Math.min(pb, i + SEG), x0: 1e9, x1: -1e9, z0: 1e9, z1: -1e9, kind, before: i > pa, after: i + SEG < pb };
         for (let j = p.i0; j <= p.i1; j++) { p.x0 = Math.min(p.x0, r.x[j]); p.x1 = Math.max(p.x1, r.x[j]); p.z0 = Math.min(p.z0, r.z[j]); p.z1 = Math.max(p.z1, r.z[j]); }
         const k = this.pieces.push(p) - 1, R = REACH;
         for (let gx = Math.floor((p.x0 - R) / CELL); gx <= Math.floor((p.x1 + R) / CELL); gx++) for (let gz = Math.floor((p.z0 - R) / CELL); gz <= Math.floor((p.z1 + R) / CELL); gz++) { const key = gx * 4096 + gz + 2048; const l = this.grid.get(key); if (l) l.push(k); else this.grid.set(key, [k]); }
@@ -121,6 +121,8 @@ export class Terrain {
       const fx = r.fx[bi], fz = r.fz[bi], dx = x - r.x[bi], dz = z - r.z[bi];
       const along = clamp(dx * fx + dz * fz, -STEP, STEP), s = clamp(bi * STEP + along, 0, r.length), lat = -dx * fz + dz * fx;
       const dist = Math.sqrt(best), dd = Math.abs(along) < STEP * 0.99 ? Math.abs(lat) : Math.sqrt(Math.max(lat * lat, best));
+      // past the end of this piece the next one knows better: counting both would lift the land under a half-pipe
+      const ahead = dx * fx + dz * fz; if (bi === p.i1 ? p.after && ahead > 0 : bi === p.i0 && p.before && ahead < 0) continue;
       const hw = r.hw[bi], out = dd - hw, right = lat > 0;
       const y0 = r.at(r.y, s);
       if (p.kind) {
@@ -131,7 +133,7 @@ export class Terrain {
         continue;
       }
       if (r === this.track.main && out < mainOut) mainOut = out;
-      let h = y0 + this.track.profile(r, s, clamp(right ? dd : -dd, -hw - 5.5, hw + 5.5));
+      let h = y0 + this.track.profile(r, s, clamp(right ? dd : -dd, -hw - 5.5, hw + 5.5), out > -2);   // under the road itself the land knows nothing of the jumps
       if (out > 0) h += this.land(r, s, right, out, x, z);
       const u = Math.max(0, out) / 1.1, f = 1 / (1 + u * u), w = f * f;
       sum += h * w; wsum += w;

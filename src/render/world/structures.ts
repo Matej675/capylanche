@@ -1,5 +1,6 @@
 // Tunnels, bridge, ski lift, rails, lake holes, the cracked ice wall and falling slabs: everything built along the side routes.
 import * as THREE from 'three';
+import { nearFade } from '../nearFade';
 import { Rng, clamp, clamp01, lerp, noise2, smooth, smoothstep } from '../../sim/math';
 import type { Race } from '../../sim/race';
 import type { Route, Track } from '../../sim/track';
@@ -20,6 +21,8 @@ export interface InsideInfo { kind: 'cave' | 'mine' | null; amount: number }
 /** Wind-packed snow broken out of a slope: layers in the edge, crumbs and pits, drawn in the space of the block so nothing swims while it falls. */
 function packedSnow(): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.94 }); m.name = 'packed-snow';
+  // while see-through, the picture's alpha stays above 1: below 1 it would mean "mirror" to the final pass
+  m.blending = THREE.CustomBlending; m.blendSrc = THREE.OneFactor; m.blendDst = THREE.ZeroFactor; m.blendSrcAlpha = m.blendDstAlpha = THREE.OneFactor;
   m.onBeforeCompile = q => {
     q.vertexShader = q.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vOb;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvOb = position;');
     q.fragmentShader = q.fragmentShader.replace('#include <common>', `#include <common>
@@ -228,6 +231,7 @@ export class Structures {
     for (let j = 0; j <= B; j++) { const p0 = j * n, p1 = p0 + A, v = new THREE.Vector3(N.getX(p0) + N.getX(p1), N.getY(p0) + N.getY(p1), N.getZ(p0) + N.getZ(p1)).normalize(); for (const q of [p0, p1]) N.setXYZ(q, v.x, v.y, v.z); }
     if (!this.packed) { this.packed = packedSnow(); this.ownMat.push(this.packed); }
     const m = new THREE.Mesh(geo, this.packed); m.castShadow = m.receiveShadow = true; g.add(m);
+    nearFade(g, 1.75);   // a block between the camera and the driver never hides the driver
     return g;
   }
 
