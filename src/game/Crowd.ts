@@ -3,29 +3,31 @@
 import * as THREE from 'three';
 import { shadeOnly } from '../render/shadows';
 import { COLORS } from '../shared/roster';
-import { Rng } from '../sim/math';
+import { Rng, smoothstep } from '../sim/math';
 import { CapybaraView } from '../render/capybara/CapybaraView';
-import { defaultPose } from '../render/capybara/types';
+import { defaultPose, type DriverPose } from '../render/capybara/types';
 import type { World } from '../render/world/World';
 import type { Assets } from './assets';
 
 interface Baked { body: THREE.BufferGeometry; neck: THREE.Vector3; top: THREE.Vector3 }
 let baked: Baked[] | null = null;
 const CAPSULE = new THREE.CapsuleGeometry(0.33, 0.62, 2, 7); CAPSULE.translate(0, 0.64, 0);
-const FURRY = 9, FUR_NEAR = 15;   // spectators per pose with real fur, and within how many metres
+const FURRY = 4, FUR_NEAR = 12.5;   // spectators per pose with real fur, and within how many metres
 // what capybaras really look like, from the most common coat to the rarest
 const COATS = ['#8d5f38', '#7a4d2c', '#9d6f42', '#6a4429', '#8a6a4c', '#a87c4c', '#553a29', '#b98f5e', '#7d6655', '#c9a878'];
+// four ways to cheer: both arms up, quietly pleased, waving, clapping
+const POSES: Partial<DriverPose>[] = [{ celebrate: 1 }, { celebrate: 0.25 }, { wave: 1, lookPitch: 0.1 }, { mode: 'crowd' }];
 const SHADE = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
 
 /** Freezes a pose and merges close vertices: about a tenth of the triangles, enough for figures seen from ten metres and more. */
-function bake(assets: Assets, celebrate: number, CELL: number): Baked {
-  const v = new CapybaraView(assets.capys, 'miso', { hat: 'none', scarf: 'none', color: 'cherry' }, { lod: 1, shells: 0 }), p = { ...defaultPose(), mode: 'stand' as const, celebrate };
+function bake(assets: Assets, pose: Partial<DriverPose>, CELL: number, fine = 0.8): Baked {
+  const v = new CapybaraView(assets.capys, 'miso', { hat: 'none', scarf: 'none', color: 'cherry' }, { lod: 1, shells: 0 }), p: DriverPose = { ...defaultPose(), mode: 'stand', ...pose };
   for (let i = 0; i < 70; i++) { v.root.updateMatrixWorld(true); v.update(1 / 60, p); }
   v.root.updateMatrixWorld(true); let skin: THREE.SkinnedMesh | null = null; v.root.traverse(o => { const m = o as THREE.SkinnedMesh; if (m.isSkinnedMesh && !skin && !Array.isArray(m.material) && m.material.name === 'capySkin') skin = m; });
   const mesh = skin as unknown as THREE.SkinnedMesh; mesh.skeleton.update();
   const at = mesh.geometry.getAttribute('position'), ix = mesh.geometry.index!, cells = new Map<string, number>(), sum: number[][] = [], map = new Int32Array(at.count), b = new THREE.Vector3(), w = new THREE.Vector3(), nn = mesh.geometry.getAttribute('normal'), n = new THREE.Vector3(), n0 = new THREE.Vector3();
   for (let i = 0; i < at.count; i++) {
-    b.fromBufferAttribute(at, i); const head = b.y > 0.86 ? 0.8 : 1, k = [b.x, b.y, b.z].map(q => Math.round(q / (CELL * head))).join();
+    b.fromBufferAttribute(at, i); const head = b.y > 0.86 ? fine : 1, k = [b.x, b.y, b.z].map(q => Math.round(q / (CELL * head))).join();
     let c = cells.get(k); if (c === undefined) { c = sum.length; cells.set(k, c); sum.push([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]); }
     mesh.getVertexPosition(i, w).applyMatrix4(mesh.matrixWorld); const s = sum[c];
     // the soft shading comes from the full model: normals of the coarse one show every fold
@@ -40,17 +42,19 @@ function bake(assets: Assets, celebrate: number, CELL: number): Baked {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('rest', new THREE.BufferAttribute(rest, 3)); g.setIndex(idx);
   const nor = new Float32Array(sum.length * 3); sum.forEach((s, i) => { const l = Math.hypot(s[8], s[9], s[10]) || 1; nor.set([s[8] / l, s[9] / l, s[10] / l], i * 3); }); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
   const top = v.headTop.getWorldPosition(new THREE.Vector3()), neck = v.root.getObjectByName('neck')!.getWorldPosition(new THREE.Vector3()); v.dispose();
+  // how much a vertex turns with the head, and the axis it turns around
+  const hd = new Float32Array(sum.length * 3); for (let i = 0; i < sum.length; i++) hd.set([smoothstep(0.80, 0.93, rest[i * 3 + 1]), neck.x, neck.z], i * 3); g.setAttribute('aHead', new THREE.BufferAttribute(hd, 3));
   return { body: g, neck, top };
 }
 
 export class Crowd {
-  private readonly group = new THREE.Group(); private readonly time = { value: 0 }; private readonly meshes: THREE.InstancedMesh[] = []; private readonly mats: THREE.Material[] = []; private readonly own: THREE.BufferGeometry[] = [];
+  private readonly group = new THREE.Group(); private readonly time = { value: 0 }; private readonly look = { value: new THREE.Vector3() }; private readonly meshes: THREE.InstancedMesh[] = []; private readonly mats: THREE.Material[] = []; private readonly own: THREE.BufferGeometry[] = [];
   private readonly sets: { body: THREE.InstancedMesh; plain: THREE.InstancedMesh; dot: THREE.InstancedMesh; wear: THREE.InstancedMesh; knit: THREE.InstancedMesh; coat: THREE.InstancedMesh | null; m: Float32Array; c: Float32Array; w: Float32Array }[] = [];
   /** Layers of short fur on the few spectators closest to the camera, and how many of them get it. */
   private readonly layers: number; private readonly close = Array.from({ length: FURRY }, () => ({ i: 0, d: 0 }));
   constructor(world: World, assets: Assets, share: number, level: 0 | 1 | 2 = 2) {
-    this.layers = [0, 4, 7][level];
-    baked ??= [bake(assets, 1, 0.052), bake(assets, 0.25, 0.052), bake(assets, 1, 0.115), bake(assets, 0.25, 0.115), bake(assets, 1, 0.17), bake(assets, 0.25, 0.17)];
+    this.layers = [0, 4, 6][level];
+    baked ??= [[0.054, 0.5], [0.115, 0.8], [0.17, 0.8]].flatMap(([cell, fine]) => POSES.map(p => bake(assets, p, cell, fine)));
     const t = world.track, m = t.main, rng = new Rng(77), at: { x: number; y: number; z: number; yaw: number }[] = [], rows = (assets.props.extra('grandstand').rows as number[][] | undefined) ?? [[0.48, 1.5]];
     for (const it of world.dressing.items) if (it.name === 'grandstand') for (const [y, z] of rows) for (let k = 0; k < 6; k++) {
       if (rng.next() > 0.92 * share) continue; const x = (k - 2.5) * 1.04 + rng.range(-0.12, 0.12), s = Math.sin(it.yaw), c = Math.cos(it.yaw);
@@ -72,12 +76,22 @@ export class Crowd {
     }
     const mat = (rough: number, face: boolean, shells = 0): THREE.MeshStandardMaterial => {
       const q = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: rough }); this.mats.push(q);
-      q.onBeforeCompile = s => { s.uniforms.uTime = this.time; s.vertexShader = 'uniform float uTime;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      q.onBeforeCompile = s => { s.uniforms.uTime = this.time; s.uniforms.uLook = this.look; s.vertexShader = 'uniform float uTime; uniform vec3 uLook; attribute vec3 aHead; varying vec4 vWool;\n' + s.vertexShader.replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
+        // the heads follow whoever comes past
+        vec3 to_ = transpose(mat3(instanceMatrix)) * (uLook - instanceMatrix[3].xyz); float id_ = fract(sin(dot(instanceMatrix[3].xz, vec2(39.35, 11.14))) * 24634.63), tw_ = clamp(atan(to_.x, max(to_.z, -0.2 * abs(to_.x))) * 0.92 + 0.16 * sin(uTime * (0.7 + id_) + id_ * 40.0), -1.05, 1.05) * aHead.x;
+        mat2 turn_ = mat2(cos(tw_), -sin(tw_), sin(tw_), cos(tw_)); objectNormal.xz = turn_ * objectNormal.xz; vWool = vec4(position, id_);`).replace('#include <begin_vertex>', `#include <begin_vertex>
+        #ifndef FURRED
+        transformed.xz = turn_ * (transformed.xz - aHead.yz) + aHead.yz;
+        #endif
         { vec3 o = instanceMatrix[3].xyz; float h = fract(sin(dot(o.xz, vec2(12.9898, 78.233))) * 43758.5453), a = uTime * (6.2 + 3.0 * h) + h * 40.0, hop = max(0.0, sin(a)) * smoothstep(-0.7, 0.5, sin(uTime * 0.7 + h * 23.0));
           transformed.y *= 1.0 - 0.05 * max(0.0, -sin(a)); float sw = sin(a * 0.5) * 0.07 * transformed.y; transformed.x += sw; transformed.y += hop * 0.17; }`);
-        if (!face) return;
-        s.vertexShader = 'attribute vec3 rest; varying vec3 vRest;\n' + s.vertexShader.replace('#include <begin_vertex>', `vRest = rest;
+        if (!face) { // knitted: ribs, and on two out of three a pattern in cream
+          s.fragmentShader = 'varying vec4 vWool;\n' + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+          { float a_ = atan(vWool.x, vWool.z), k_ = floor(vWool.w * 2.999), y_ = vWool.y * 26.0, zig = abs(fract(a_ * 2.23) - 0.5) * 2.0, band = k_ < 0.5 ? 0.0 : k_ < 1.5 ? smoothstep(0.35, 0.5, abs(fract(y_ * 0.5) - 0.5) * 2.0 - 0.15) : smoothstep(0.25, 0.4, abs(fract(y_ * 0.42 + zig * 0.5) - 0.5) * 2.0 - 0.2);
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.82, 0.78, 0.70), band * 0.85) * (0.80 + 0.28 * abs(sin(a_ * 26.0)) * (0.7 + 0.3 * sin(y_ * 9.0))); }`); return; }
+        s.vertexShader = '#define FURRED\nattribute vec3 rest; varying vec3 vRest;\n' + s.vertexShader.replace('#include <begin_vertex>', `vRest = rest;
         #include <begin_vertex>
+        transformed.xz = turn_ * (transformed.xz - aHead.yz) + aHead.yz;
         ${shells ? `{ vShell = float(gl_InstanceID % ${shells} + 1) / ${shells}.0; float bare = smoothstep(0.84, 0.92, rest.y) * smoothstep(0.02, 0.18, rest.z), paw = 1.0 - smoothstep(0.05, 0.12, rest.y); transformed += (objectNormal * vShell + vec3(0.0, -0.35, 0.0) * vShell * vShell) * 0.021 * (1.0 - 0.78 * max(bare, paw)); }` : ''}`);
         if (shells) s.vertexShader = 'varying float vShell;\n' + s.vertexShader;
         s.fragmentShader = `varying vec3 vRest; ${shells ? 'varying float vShell;' : ''} float cHash(vec3 p) { return fract(sin(dot(p, vec3(12.99, 78.23, 37.72))) * 43758.5); }
@@ -88,20 +102,20 @@ export class Crowd {
             diffuseColor.rgb *= mix(vec3(1.0), vec3(0.52, 0.47, 0.45), head * smoothstep(0.17, 0.37, q.z));                       // muzzle
             diffuseColor.rgb *= 1.0 - 0.72 * smoothstep(0.075, 0.045, length((q - vec3(0.0, 1.10, 0.425)) * vec3(0.8, 1.0, 0.9)));  // nose
             diffuseColor.rgb *= 1.0 - 0.60 * head * smoothstep(0.012, 0.004, abs(q.y - 0.965 - 0.05 * q.x)) * smoothstep(0.2, 0.26, q.z); // mouth
-            float eye = length((q - vec3(0.150, 1.112, 0.140)) * vec3(1.0, 1.15, 0.9)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.012, 0.008, 0.007), smoothstep(0.044, 0.034, eye));
+            float eye = length((q - vec3(0.150, 1.112, 0.140)) * vec3(1.0, 1.15, 0.9)); diffuseColor.rgb *= 1.0 - 0.45 * smoothstep(0.066, 0.046, eye) * head; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.012, 0.008, 0.007), smoothstep(0.046, 0.038, eye)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.6), smoothstep(0.013, 0.008, length((q - vec3(0.158, 1.126, 0.154)) * vec3(0.8, 1.0, 1.0))));
             float nostril = length((q - vec3(0.052, 1.128, 0.43)) * vec3(1.0, 1.5, 0.35)); diffuseColor.rgb *= 1.0 - 0.8 * smoothstep(0.034, 0.018, nostril); }`); };
       if (shells) q.customProgramCacheKey = () => 'crowdShell' + shells; else q.customProgramCacheKey = () => face ? 'crowdFur' : 'crowd'; return q;
     };
     const fur = mat(0.95, true), fuzz = this.layers ? mat(0.95, true, this.layers) : null, wool = mat(0.9, false), color = new THREE.Color(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
-    for (let k = 0; k < 2; k++) {
-      const b = baked[k], simple = baked[k + 2], tiny = baked[k + 4];
-      const list = at.filter((_, i) => i % 2 === k); if (!list.length) continue;
+    const N = POSES.length; for (let k = 0; k < N; k++) {
+      const b = baked[k], simple = baked[k + N], tiny = baked[k + 2 * N];
+      const list = at.filter((_, i) => (i * 7 + (i >> 2)) % N === k); if (!list.length) continue;
       // scarf and hat as one woollen piece
       const wool3 = (fine: boolean): THREE.BufferGeometry => {
-        const ring = new THREE.TorusGeometry(0.262, 0.07, fine ? 6 : 4, fine ? 14 : 8).toNonIndexed(), hat = new THREE.SphereGeometry(0.215, fine ? 10 : 6, fine ? 5 : 2, 0, 6.2832, 0, 1.5).toNonIndexed(), bob = new THREE.IcosahedronGeometry(0.075, fine ? 1 : 0); ring.rotateX(Math.PI / 2 + 0.22); ring.scale(1, 1.15, 1.02); ring.translate(b.neck.x, b.neck.y - 0.02, b.neck.z + 0.045); hat.scale(1, 0.95, 1.08); hat.translate(b.top.x, b.top.y - 0.10, b.top.z - 0.02); bob.translate(b.top.x, b.top.y + 0.15, b.top.z - 0.03);
-        const g = new THREE.BufferGeometry(), parts = [ring, hat, bob], n = parts.reduce((q, p) => q + p.getAttribute('position').count, 0), pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3).fill(1); let o = 0;
-        for (const p of parts) { pos.set(p.getAttribute('position').array as Float32Array, o); nor.set(p.getAttribute('normal').array as Float32Array, o); if (p === bob) col.fill(1.6, o, o + p.getAttribute('position').count * 3); o += p.getAttribute('position').count * 3; p.dispose(); }
-        g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); this.own.push(g); return g;
+        const ring = new THREE.TorusGeometry(0.262, 0.07, fine ? 6 : 4, fine ? 14 : 8).toNonIndexed(), hat = new THREE.SphereGeometry(0.215, fine ? 10 : 6, fine ? 5 : 2, 0, 6.2832, 0, 1.5).toNonIndexed(), bob = new THREE.IcosahedronGeometry(0.075, fine ? 1 : 0); ring.rotateX(Math.PI / 2 + 0.22); ring.scale(1, 1.15, 1.02); ring.translate(b.neck.x, b.neck.y - 0.02, b.neck.z + 0.045); hat.scale(1.09, 1.08, 1.20); hat.translate(b.top.x, b.top.y - 0.10, b.top.z - 0.02); bob.translate(b.top.x, b.top.y + 0.15, b.top.z - 0.03);
+        const hd: number[] = []; const g = new THREE.BufferGeometry(), parts = [ring, hat, bob], n = parts.reduce((q, p) => q + p.getAttribute('position').count, 0), pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3).fill(1); let o = 0;
+        for (const p of parts) { pos.set(p.getAttribute('position').array as Float32Array, o); nor.set(p.getAttribute('normal').array as Float32Array, o); for (let q = p.getAttribute('position').count; q > 0; q--) hd.push(p === ring ? 0.25 : 1, b.neck.x, b.neck.z); if (p === bob) col.fill(1.6, o, o + p.getAttribute('position').count * 3); o += p.getAttribute('position').count * 3; p.dispose(); }
+        g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('aHead', new THREE.Float32BufferAttribute(hd, 3)); this.own.push(g); return g;
       };
       const body = new THREE.InstancedMesh(b.body, fur, list.length), wear = new THREE.InstancedMesh(wool3(true), wool, list.length), knit = new THREE.InstancedMesh(wool3(false), wool, list.length), plain = new THREE.InstancedMesh(simple.body, fur, list.length), dot = new THREE.InstancedMesh(tiny.body, fur, list.length);
       list.forEach((q, i) => {
@@ -120,18 +134,18 @@ export class Crowd {
   set visible(v: boolean) { this.group.visible = v; }
   /** Only those in front of the camera are drawn, and only the nearest ones in full detail. */
   update(dt: number, cam: THREE.PerspectiveCamera): void {
-    this.time.value += dt; if (!this.group.visible) return; const e = cam.matrixWorld.elements, cx = e[12], cz = e[14], l = Math.hypot(e[8], e[10]) || 1, fx = -e[8] / l, fz = -e[10] / l, wide = Math.tan(cam.fov * Math.PI / 360) * cam.aspect * 1.12;
+    this.time.value += dt; if (!this.group.visible) return; const e = cam.matrixWorld.elements, cx = e[12], cz = e[14], l = Math.hypot(e[8], e[10]) || 1, fx = -e[8] / l, fz = -e[10] / l; this.look.value.set(cx + fx * 6, e[13] - 1, cz + fz * 6); const wide = Math.tan(cam.fov * Math.PI / 360) * cam.aspect * 1.12;
     for (const s of this.sets) {
-      let a = 0, b = 0, c = 0, f = 0; const n = s.m.length / 16;
+      let a = 0, b = 0, c = 0, f = 0, w = 0, v = 0; const n = s.m.length / 16;
       for (let i = 0; i < n; i++) {
         const dx = s.m[i * 16 + 12] - cx, dz = s.m[i * 16 + 14] - cz, z = dx * fx + dz * fz, x = Math.abs(dx * fz - dz * fx); if (z < -1.5 || x > Math.max(0, z) * wide + 3) continue;
-        const d2 = dx * dx + dz * dz, tier = d2 < 14 * 14 ? 0 : d2 < 34 * 34 ? 1 : 2, q = tier === 0 ? s.body : tier === 1 ? s.plain : s.dot, at = tier === 0 ? a++ : tier === 1 ? b++ : c++, wool = tier < 2 ? s.wear : s.knit, wa = tier < 2 ? a + b - 1 : at;
-        for (let k = 0; k < 16; k++) { const v = s.m[i * 16 + k]; q.instanceMatrix.array[at * 16 + k] = v; wool.instanceMatrix.array[wa * 16 + k] = v; }
+        const d2 = dx * dx + dz * dz, tier = d2 < 13 * 13 ? 0 : d2 < 26 * 26 ? 1 : 2, q = tier === 0 ? s.body : tier === 1 ? s.plain : s.dot, at = tier === 0 ? a++ : tier === 1 ? b++ : c++, close = d2 < 17 * 17, wool = close ? s.wear : s.knit, wa = close ? w++ : v++;
+        for (let k = 0; k < 16; k++) { const e2 = s.m[i * 16 + k]; q.instanceMatrix.array[at * 16 + k] = e2; wool.instanceMatrix.array[wa * 16 + k] = e2; }
         for (let k = 0; k < 3; k++) { q.instanceColor!.array[at * 3 + k] = s.c[i * 3 + k]; wool.instanceColor!.array[wa * 3 + k] = s.w[i * 3 + k]; }
         if (s.coat && d2 < FUR_NEAR * FUR_NEAR) { let g = Math.min(f, FURRY); if (f < FURRY) f++; else if (this.close[FURRY - 1].d <= d2) g = -1; else g = FURRY - 1; if (g >= 0) { while (g > 0 && this.close[g - 1].d > d2) { this.close[g].d = this.close[g - 1].d; this.close[g].i = this.close[g - 1].i; g--; } this.close[g].d = d2; this.close[g].i = i; } }
       }
       if (s.coat) for (let g = 0; g < f; g++) { const i = this.close[g].i; for (let j = 0; j < this.layers; j++) { const o = g * this.layers + j; for (let k = 0; k < 16; k++) s.coat.instanceMatrix.array[o * 16 + k] = s.m[i * 16 + k]; for (let k = 0; k < 3; k++) s.coat.instanceColor!.array[o * 3 + k] = s.c[i * 3 + k]; } }
-      s.body.count = a; s.plain.count = b; s.dot.count = c; s.wear.count = a + b; s.knit.count = c; if (s.coat) { s.coat.count = f * this.layers; s.coat.visible = f > 0; if (f) { s.coat.instanceMatrix.needsUpdate = true; s.coat.instanceColor!.needsUpdate = true; } }
+      s.body.count = a; s.plain.count = b; s.dot.count = c; s.wear.count = w; s.knit.count = v; if (s.coat) { s.coat.count = f * this.layers; s.coat.visible = f > 0; if (f) { s.coat.instanceMatrix.needsUpdate = true; s.coat.instanceColor!.needsUpdate = true; } }
       for (const q of [s.body, s.plain, s.dot, s.wear, s.knit]) { q.visible = q.count > 0; q.instanceMatrix.needsUpdate = true; q.instanceColor!.needsUpdate = true; }
     }
   }

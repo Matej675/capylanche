@@ -191,7 +191,7 @@ export class Session {
       this.fx.sled(s.index, v.fx, vdt);
       this.contact.set(s.index, v.pos.x, v.pos.y, v.pos.z, v.yaw, s.grounded ? v.pos.y : this.ground(v.pos.x, v.pos.z, v.pos.y), s.nx, s.ny, s.nz, v.root.visible && cd < 120 && !s.onRail);
     }
-    this.contact.flush(); this.flat = 1 - Math.min(1, 2.5 * me.route.at(me.route.pipe, me.p.s + 8)); if (me.grounded && !me.onRail) this.slope.lerp(_slope.set(me.nx, me.ny, me.nz), Math.min(1, dt * 9)).normalize();
+    this.contact.flush(); { const R = me.route, S = me.p.s + 8, want = R.surf[R.idx(S)] === 'ice' ? 1 - Math.min(1, 2.5 * R.at(R.pipe, S)) : 0; this.flat += (want - this.flat) * (dt > 0 ? 1 - Math.exp(-5 * dt) : 1); }   // a mirror only where the whole road is ice: small patches in the snow just shine if (me.grounded && !me.onRail) this.slope.lerp(_slope.set(me.nx, me.ny, me.nz), Math.min(1, dt * 9)).normalize();
     if (this.phase !== 'intro') {
       const v = this.views[this.watch]; this.focus.copy(v.pos);
       if (this.phase === 'finish') this.finishCam(dt); else this.camera.update(this.stop > 0 ? dt * 0.25 : dt, me, v.pos, v.yaw, (x, z, y) => this.ground(x, z, y), 2.75 + 2 * (1 - this.d.world.inside));

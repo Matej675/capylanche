@@ -117,7 +117,7 @@ export class World {
     const cp = camera.position; for (const b of this.land) if (b.near && b.far) { const dx = Math.max(b.x0 - cp.x, 0, cp.x - b.x1), dz = Math.max(b.z0 - cp.z, 0, cp.z - b.z1), n = dx * dx + dz * dz < 190 * 190; b.near.visible = n; b.far.visible = !n; }
     for (const m of this.roads) { const b = m.geometry.boundingSphere!; m.visible = Math.hypot(b.center.x - cp.x, b.center.z - cp.z) - b.radius < 760; }
     for (const l of [this.paint, this.kicks]) for (const m of l) { const b = m.geometry.boundingSphere!; m.visible = Math.hypot(b.center.x - cp.x, b.center.z - cp.z) - b.radius < 420; }
-    for (const p of this.poles) { const b = p.boundingSphere!; p.visible = Math.hypot(b.center.x - cp.x, b.center.z - cp.z) - b.radius < 330; }
+    for (const p of this.poles) { const b = p.boundingSphere!; p.visible = Math.hypot(b.center.x - cp.x, b.center.z - cp.z) - b.radius < 200; }
     this.structures.update(dt, time, race, camera.position); this.sun.update(focus, forward);
     this.props.updateWind(time, 0.45 + 0.4 * w); this.field.update(camera.position, this.opt.level, camera);
   }
