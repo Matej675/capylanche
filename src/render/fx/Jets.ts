@@ -27,15 +27,17 @@ uniform float uTime; varying vec2 vUv; flat varying vec4 vC; flat varying float 
 ${HASH}
 void main() {
   float y = vUv.y, t = uTime * 9.0 + vS * 17.0;
-  float n = vnoise(vec2(vUv.x * 2.2 + vS * 9.0, y * 3.2 - t)) * 0.62 + vnoise(vec2(vUv.x * 5.0 - vS * 5.0, y * 7.0 - t * 1.7)) * 0.38;
-  float x = vUv.x + (n - 0.5) * 0.55 * y;
-  // body: opens quickly behind the nozzle, then thins out in licking tongues
-  float w = (0.42 + 0.5 * smoothstep(0.0, 0.28, y)) * (1.0 - smoothstep(0.35, 1.05, y + (n - 0.5) * 0.75) * 0.95);
-  float body = 1.0 - smoothstep(0.15, 1.0, abs(x) / max(w, 0.02));
-  body *= smoothstep(0.0, 0.09, y) * (1.0 - smoothstep(0.72, 1.0, y));
-  float core = (1.0 - smoothstep(0.0, 0.42, abs(x) / max(w, 0.02))) * (1.0 - smoothstep(0.12, 0.62 + 0.25 * n, y)) * smoothstep(0.02, 0.1, y);
+  // the gas sways from side to side, more the further it gets, and eddies eat into it
+  float sway = (vnoise(vec2(vS * 7.0, y * 2.1 - t * 0.8)) - 0.5) * 0.9 * y;
+  float x = vUv.x + sway;
+  float n = vnoise(vec2(x * 2.6 + vS * 9.0, y * 3.4 - t)) * 0.5 + vnoise(vec2(x * 5.6 - vS * 5.0, y * 7.5 - t * 1.6)) * 0.32 + vnoise(vec2(x * 12.0 + vS, y * 15.0 - t * 2.3)) * 0.18;
+  // body: opens quickly behind the nozzle, then breaks up into licking tongues
+  float w = 0.40 + 0.42 * smoothstep(0.0, 0.35, y);
+  float hot = (1.0 - abs(x) / w) * (1.0 - 0.35 * y) + (n - 0.5) * (0.5 + 1.9 * y) - 0.62 * y * y;
+  float body = smoothstep(0.0, 0.62, hot) * smoothstep(0.0, 0.09, y) * (1.0 - smoothstep(0.8, 1.0, y));
+  float core = smoothstep(0.55, 1.05, hot) * (1.0 - smoothstep(0.10, 0.52, y)) * smoothstep(0.02, 0.1, y);
   float edge = 1.0 - smoothstep(0.8, 1.0, abs(vUv.x));
-  vec3 col = vC.rgb * (body * body * (0.55 + 0.9 * n)) * 1.25 + mix(vC.rgb, vec3(length(vC.rgb)), 0.72) * core * 1.15;
+  vec3 col = vC.rgb * (body * (0.35 + 0.95 * body * n)) * 1.15 + mix(vC.rgb, vec3(length(vC.rgb)), 0.6) * core;
   if (vC.a > 0.5) { // rocket motor: blue-white root and shock diamonds
     float dia = pow(max(cos(y * 26.0 - 0.6), 0.0), 3.0) * (1.0 - smoothstep(0.0, 0.62, y)) * (1.0 - smoothstep(0.0, 0.34, abs(vUv.x)));
     col += vec3(7.0, 4.6, 2.4) * dia + vec3(0.7, 1.6, 5.0) * (1.0 - smoothstep(0.03, 0.22, y)) * body * 0.8;

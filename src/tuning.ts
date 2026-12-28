@@ -244,7 +244,7 @@ export const AVALANCHE = {
   caughtSlow: 0.45,        // ... at this share of the normal speed. Costs about two seconds
   caughtWhite: 1.45,       // seconds in the thick of it before the wave starts to fall back
   caughtRest: 3.95,        // seconds the wave needs to gather itself again after breaking over the player
-  lookBack: 1.55,          // seconds the camera looks back when it breaks loose (the sled steers itself meanwhile)
+  lookBack: 1.1,           // seconds the camera looks back when it breaks loose (the sled steers itself meanwhile)
   pushSpeed: 24,           // speed of a sled swallowed by the snow (you are carried along, never stopped)
 };
 

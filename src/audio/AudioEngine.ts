@@ -45,6 +45,8 @@ export interface SledState {
   drift: number;
   /** 0..3. The level-up chime plays by itself when this rises. */
   driftLevel: number;
+  /** 0..3 without steps: how far the drift is charged (only known for the player) */
+  driftCharge?: number;
   /** 0..1, feet dug into the snow */
   brake?: number;
   /** 0..1 */
@@ -357,7 +359,9 @@ export class SledSound {
     const lv = s.driftLevel | 0;
     this.skid.set(on * (s.grounded ? Math.min(1, dr * 1.3) * (0.45 + 0.55 * k) : 0), pitch * (0.88 + 0.1 * lv + 0.12 * k), 3000 + 9000 * k);
     this.stopper.set(on * (s.grounded ? clamp(finite(s.brake ?? 0, 0), 0, 1) * Math.min(1, v * 3) * (0.5 + 0.5 * k) : 0), pitch * (0.72 + 0.42 * v1), 1800 + 5200 * k, 0.05);
-    this.charge.set(on * (dr > 0.05 && lv > 0 ? 0.35 + 0.2 * lv : 0), 0.8 + lv * 0.2, HZ_OPEN, 0.06);
+    // the player hears the charge climb from the first moment of a drift, not only when a level is reached
+    const ch = clamp(finite(s.driftCharge ?? lv, lv), 0, 3);
+    this.charge.set(on * (dr > 0.05 && ch > 0.12 ? (ch < 1 ? 0.10 + 0.40 * ch : 0.35 + 0.2 * ch) : 0), 0.78 + ch * 0.21, HZ_OPEN, 0.06);
     if (lv > this.lvl && lv >= 1 && dr > 0.02) {
       const n: SfxName = lv >= 3 ? 'driftLevel3' : lv === 2 ? 'driftLevel2' : 'driftLevel1';
       if (this.isPlayer) this.e.play(n); else if (on && this._dist < 25) this.e._playAtRaw(n, s.x, s.y, s.z, 0.35);
@@ -579,7 +583,7 @@ export class AudioEngine {
   private posCh: Channel[] = [];
   private flatCh: Channel[] = [];
   private lastVar = new Map<string, number>();
-  private lastAt = new Map<string, number>();
+  private lastAt = new Map<string, { t: number; score: number }>();
   private voiceAt = new Map<CapyId, number>();
   private sleds: SledSound[] = [];
   private loops = new Set<LoopVoice>();
@@ -889,22 +893,24 @@ export class AudioEngine {
   // ---------------------------------------------------------------- one-shots
 
   private grab(pool: Channel[], name: string, def: SfxDef, score: number, now: number): Channel | null {
-    let free: Channel | null = null, same = 0, oldest: Channel | null = null, worst: Channel | null = null;
+    let free: Channel | null = null, same = 0, least: Channel | null = null, worst: Channel | null = null;
     for (let i = 0; i < pool.length; i++) {
       const ch = pool[i];
       if (!ch.src || ch.until < now) { if (!free) free = ch; continue; }
-      if (ch.name === name) { same++; if (!oldest || ch.until < oldest.until) oldest = ch; }
+      if (ch.name === name) { same++; if (!least || ch.score < least.score - 0.01 || (ch.score < least.score + 0.01 && ch.until < least.until)) least = ch; }
       if (!worst || ch.score < worst.score) worst = ch;
     }
-    if (same >= def.max) return oldest;
+    // too many copies: the least important one makes room, and a far rival never cuts off a sound of the player
+    if (same >= def.max) return least && least.score <= score + 0.01 ? least : null;
     if (free) return free;
     return worst && worst.score <= score ? worst : null;
   }
 
-  private tooSoon(name: string, gap: number, now: number): boolean {
+  /** The same sound again within a few hundredths of a second is dropped, unless the new one is clearly closer (a rival's landing never swallows the player's). */
+  private tooSoon(name: string, gap: number, now: number, score: number): boolean {
     const last = this.lastAt.get(name);
-    if (last !== undefined && now - last < gap && now >= last) return true;
-    this.lastAt.set(name, now);
+    if (last && now - last.t < gap && now >= last.t && score < last.score + 0.4) return true;
+    if (last) { last.t = now; last.score = score; } else this.lastAt.set(name, { t: now, score });
     return false;
   }
 
@@ -915,10 +921,10 @@ export class AudioEngine {
     const c = this._ctx, def = SFX[name] as SfxDef | undefined;
     if (!c || !def || c.state !== 'running') return;
     const now = c.currentTime;
-    if (this.tooSoon(name, def.gap, now)) return;
+    const vol = clamp(finite(opts?.volume, 1), 0, 4);
+    if (this.tooSoon(name, def.gap, now, def.pri + vol)) return;
     const buf = this.pick(name), dest = this.busOf(def);
     if (!buf || !dest) return;
-    const vol = clamp(finite(opts?.volume, 1), 0, 4);
     const ch = this.grab(this.flatCh, name, def, def.pri + vol, now);
     if (!ch) return;
     ch.route(dest); ch.name = name; ch.score = def.pri + vol;
@@ -953,11 +959,11 @@ export class AudioEngine {
     const dist = this._distance(x, y, z);
     if (dist > def.far) return;
     const now = c.currentTime;
-    if (this.tooSoon(name, def.gap, now)) return;
-    const buf = this.pick(name), dest = this.busOf(def);
-    if (!buf || !dest) return;
     const r = finite(ref, def.ref), near = r / Math.max(r, dist);
     const score = def.pri * (0.35 + 0.65 * near) + vol * near;
+    if (this.tooSoon(name, def.gap, now, score)) return;
+    const buf = this.pick(name), dest = this.busOf(def);
+    if (!buf || !dest) return;
     const ch = this.grab(this.posCh, name, def, score, now);
     if (!ch) return;
     ch.route(dest); ch.name = name; ch.score = score;

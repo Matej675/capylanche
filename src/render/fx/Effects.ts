@@ -25,6 +25,8 @@ export interface SledFx {
   speed01: number; surface: SurfaceId; grounded: boolean;
   /** -1 left, 0 none, 1 right */
   driftDir: number;
+  /** walls of a tunnel: direction to the right across the road, metres to the wall on the right and on the left (99 = open) */
+  wallX: number; wallZ: number; roomR: number; roomL: number;
   /** 0 = charging, 1 blue, 2 orange, 3 purple */
   driftLevel: number;
   /** remaining boost 0..1, rocket boosters 0..1 */
@@ -120,7 +122,9 @@ export class Effects {
     this.particles.plane(a, b, h - a * x - b * z); return h;
   }
   /** Spot of light on the ground, fitted to the slope with five samples. */
-  private pool(x: number, y: number, z: number, half: number, dx: number, dz: number, long: number, r: number, g: number, b: number, seed: number): void {
+  private pool(x: number, y: number, z: number, half: number, dx: number, dz: number, long: number, r: number, g: number, b: number, seed: number, by?: SledFx): void {
+    // next to a wall the spot shrinks to the room there is, otherwise the wall would cut it off in a hard line
+    if (by && by.roomR < 90) { const o = (x - by.x) * by.wallX + (z - by.z) * by.wallZ, reach = Math.hypot(half * (dz * by.wallX - dx * by.wallZ), long * (dx * by.wallX + dz * by.wallZ)), k = Math.min(1, Math.max(0.12, Math.min(by.roomR - o, by.roomL + o) / Math.max(reach, 0.1))); half *= k; long *= k; }
     const at = (u: number, v: number): number => { const h = this.ground(x + dx * u + dz * v, z + dz * u - dx * v, y + 0.5); return Number.isFinite(h) && Math.abs(h - y) < long + 1 ? h : y; };
     const l = long * 0.7, w = half * 0.7, f = at(l, 0), k = at(-l, 0), p = at(0, w), q = at(0, -w), sl = (f - k) / (2 * l), sw = (p - q) / (2 * w);
     this.pools.add(x, (f + k + p + q + at(0, 0) * 2) / 6 + 0.04, z, half, dx, dz, long, dx * sl + dz * sw, dz * sl - dx * sw, r, g, b, seed);
@@ -260,7 +264,7 @@ export class Effects {
     // --- drift charge at the runners
     if (drifting) {
       const lv = Math.max(0, Math.min(3, s.driftLevel)), c = DRIFT[lv], pw = [0.35, 0.8, 1.05, 1.35][lv], fl = m[o + 8] > 0 ? 1.6 : 1;
-      { const g = (lv ? 0.13 + 0.05 * lv : 0.04) * fl; this.pool(s.x - fx * 0.5, s.y, s.z - fz * 0.5, 1.15 + 0.25 * lv, fx, fz, 1.7 + 0.35 * lv, c[0] * g, c[1] * g, c[2] * g, i); }
+      { const g = (lv ? 0.13 + 0.05 * lv : 0.04) * fl; this.pool(s.x - fx * 0.5, s.y, s.z - fz * 0.5, 1.15 + 0.25 * lv, fx, fz, 1.7 + 0.35 * lv, c[0] * g, c[1] * g, c[2] * g, i, s); }
       for (let k = 0; k < 2; k++) {
         const r = k ? s.runnerR : s.runnerL, sd = k ? -1 : 1, x = r.x - fx * 0.15, z = r.z - fz * 0.15;
         let n = this.count(34 * pw, dt);
@@ -276,7 +280,7 @@ export class Effects {
     if (s.boosters01 > 0 || s.boost01 > 0) {
       const rocket = s.boosters01 > 0, k = rocket ? Math.min(1, s.boosters01 * 6) : Math.min(1, s.boost01 * 3.2), c = rocket ? BOOST_COL[0] : BOOST_COL[Math.max(0, Math.min(3, m[o + 7]))];
       const il = 1 / (sp || 1), bx = -s.vx * il * 0.5 - fx * 0.5, by = -s.vy * il * 0.9 + (s.grounded ? 0.13 : 0), bz = -s.vz * il * 0.5 - fz * 0.5, bl = 1 / (Math.hypot(bx, by, bz) || 1);
-      { const gy = s.grounded ? s.y : this.ground(s.x, s.z, s.y), up = s.y - gy; if (up < 3) { const g = (rocket ? 0.17 : 0.15) * k * (1 - up / 3); this.pool(s.x - fx * 1.7, gy, s.z - fz * 1.7, 1.75 + up * 0.5, fx, fz, 2.9 + up * 0.5, c[0] * g, c[1] * g, c[2] * g, i + 0.5); } }
+      { const gy = s.grounded ? s.y : this.ground(s.x, s.z, s.y), up = s.y - gy; if (up < 3) { const g = (rocket ? 0.17 : 0.15) * k * (1 - up / 3); this.pool(s.x - fx * 1.7, gy, s.z - fz * 1.7, 1.75 + up * 0.5, fx, fz, 2.9 + up * 0.5, c[0] * g, c[1] * g, c[2] * g, i + 0.5, s); } }
       for (let q = -1; q <= 1; q += 2) {
         const w = rocket ? 0.52 : 0.30, back = rocket ? 0.95 : 0.85, x = s.x - fx * back + lx * w * q, y = s.y + (rocket ? 0.52 : 0.30), z = s.z - fz * back + lz * w * q, f = rr(0.86, 1.12) * k;
         this.jets.add(x, y, z, bx * bl, by * bl, bz * bl, (rocket ? 3.1 : 2.7) * f, rocket ? 0.40 : 0.36, c[0] * 0.75 * k, c[1] * 0.75 * k, c[2] * 0.75 * k, rocket, i + q * 0.37);
@@ -379,8 +383,10 @@ export class Effects {
     const P = this.particles, c = this.c0; this.carry(x, y, z, 0.9, c); this.planeFrom(x, y, z);
     P.spawn(PRE.muzzle, x + dx * 0.9, y + dy * 0.9, z + dz * 0.9, c.x, c.y, c.z); P.tint(6, 3.4, 1.3, 1, 1.7); P.spawn(PRE.glow, x + dx * 0.6, y, z + dz * 0.6, c.x, c.y, c.z); P.tint();
     // back-blast of the launcher
-    for (let k = this.many(22); k > 0; k--) { const v = rr(3, 24), g = rr(1.5, 1.9), a = k % 2 ? 1 : -1; P.tint(g, g, g, 0.22, rr(0.28, 0.6), 0.5); P.spawn(PRE.smokeTrail, x - dx * 1.6 + dz * a * 0.5, y - 0.5, z - dz * 1.6 - dx * a * 0.5, c.x * 0.25 - dx * v + dz * a * rr(2, 7), c.y * 0.4 - rr(0, 2), c.z * 0.25 - dz * v - dx * a * rr(2, 7)); }
-    for (let k = this.many(4); k > 0; k--) { P.tint(1.4, 1.4, 1.4, 0.45, 0.55, 0.45); P.spawn(PRE.smokeTrail, x + dx * 1.4, y + 0.2, z + dz * 1.4, c.x + dx * rr(4, 12) + rs(1.2), c.y + rr(1, 3), c.z + dz * rr(4, 12) + rs(1.2)); }
+    // one long torn tongue on each side of the rider: thin and quick at its root, wide and slow at its end, the puffs always overlap
+    { const n = this.many(26) + 6; for (let k = 0; k < n; k++) { const u = (k + rnd()) / n, a = k % 2 ? 1 : -1, v = 2 + 15 * u, g = rr(1.45, 1.75); P.tint(g, g, g, 0.30 - 0.14 * u, 0.42 + 0.85 * u, 0.42 + 0.2 * rnd()); P.spawn(PRE.smokeTrail, x - dx * (1.2 + 1.4 * u) + dz * a * (0.45 + 0.3 * u), y - 0.4 - 0.2 * u, z - dz * (1.2 + 1.4 * u) - dx * a * (0.45 + 0.3 * u), c.x * 0.55 - dx * v + dz * a * (1 + 4 * u) + rs(0.7), c.y * 0.6 + rs(0.6), c.z * 0.55 - dz * v - dx * a * (1 + 4 * u) + rs(0.7)); } }
+    // and a thin wisp from the mouth of the tube: many small puffs on one line, never four balls
+    { const n = this.many(14) + 4; for (let k = 0; k < n; k++) { const u = (k + rnd()) / n, g = rr(1.4, 1.6), w = 0.62 + 0.55 * u; P.tint(g * 0.42, g * 0.42, g * 0.43, 1.1, 0.42 + 0.3 * u, 0.42 + 0.2 * rnd()); P.spawn(PRE.mist, x + dx * (0.8 + 1.6 * u), y + 0.15 + 0.15 * u, z + dz * (0.8 + 1.6 * u), c.x * w + dx * 5 * u + rs(0.4), c.y * w + 1.2 * u + rs(0.3), c.z * w + dz * 5 * u + rs(0.4)); } }
     P.tint();
     for (let k = this.many(16); k > 0; k--) P.spawn(PRE.spark, x - dx * 0.7, y, z - dz * 0.7, c.x * 0.8 - dx * rr(2, 12) + rs(3), rs(3), c.z * 0.8 - dz * rr(2, 12) + rs(3)); this.lightUp(x, y + 0.5, z, 1, 0.6, 0.25, 90, 0.16);
   }

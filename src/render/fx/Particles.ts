@@ -51,7 +51,7 @@ uniform vec3 uSunDir, uHero; uniform float uVeil; uniform vec4 uSleds[8];
 ${LANE_VERT}varying vec2 vUv; varying vec4 vCol; varying vec3 vW, vU, vH; varying vec2 vG;
 flat varying vec4 vF;   // layer, mode, grid, frame
 flat varying vec4 vP;   // additive, heat, erode, back light
-varying vec2 vO; flat varying vec4 vS; flat varying float vK;
+varying vec2 vO; flat varying vec4 vS; flat varying float vK, vN;
 #include <fog_pars_vertex>
 void main() {
   vec4 mv = viewMatrix * vec4(a0.xyz, 1.0);
@@ -90,6 +90,8 @@ void main() {
     float lift = min(size * 0.95 + 0.1, dist * 0.35), cz = viewMatrix[0].z * a0.x + viewMatrix[1].z * a0.y + viewMatrix[2].z * a0.z + viewMatrix[3].z;
     for (int i = 0; i < 8; i++) if (uSleds[i].w > 0.5) { vec3 h = (viewMatrix * vec4(uSleds[i].xyz, 1.0)).xyz; float g = h.z - cz; if (h.z < -0.5 && g > 0.15) { float off = length(mv.xy * (h.z / min(mv.z, -0.1)) - h.xy); lift = mix(max(min(lift, g - 1.0), 0.0), lift, smoothstep(1.3 + size, 2.2 + size * 1.5, off)); } }
     vec4 q = projectionMatrix * vec4(mv.xy, mv.z + lift, 1.0); gl_Position.z = q.z / q.w * gl_Position.w; }
+  // wide mist (avalanche, blown powder) close to the camera has no outline, only thicker and thinner parts
+  vN = mode < 0.5 && a4.z > 1.5 ? smoothstep(0.10, 0.36, size / max(dist, 0.3)) : 0.0;
   if (al * thin < 0.003) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
   #include <fog_vertex>
 }`;
@@ -98,7 +100,7 @@ const FRAG = /* glsl */`
 precision highp float; precision highp sampler2DArray;
 uniform sampler2DArray tAtlas, tMotion; uniform vec3 uSun, uAmb;
 ${LANE_FRAG}varying vec2 vUv; varying vec4 vCol; varying vec3 vW, vU, vH; varying vec2 vG;
-flat varying vec4 vF; flat varying vec4 vP; varying vec2 vO; flat varying vec4 vS; flat varying float vK;
+flat varying vec4 vF; flat varying vec4 vP; varying vec2 vO; flat varying vec4 vS; flat varying float vK, vN;
 #include <fog_pars_fragment>
 vec4 cell(vec2 uv, float f) { vec2 q = vec2(mod(f, vF.z), floor(f / vF.z)); vec2 e = vec2(1.5 * vF.z / 1024.0); uv = clamp(uv, e, 1.0 - e);
   return texture(tAtlas, vec3((q.x + uv.x) / vF.z, (q.y + 1.0 - uv.y) / vF.z, vF.x)); }
@@ -114,7 +116,8 @@ void main() {
   }
   // clouds that fill their picture would show its square edge: thin them out in a round, slightly uneven border
   if (vF.y < 1.5 && vF.z < 5.0) { vec2 q = vUv * 2.0 - 1.0; t.a *= 1.0 - smoothstep(0.80, 1.06, length(q) + (t.g - 0.4) * 0.16); }
-  float a = clamp((t.a - vP.z) / max(1.0 - vP.z, 0.05), 0.0, 1.0);
+  if (vN > 0.0) { float r = length(vUv * 2.0 - 1.0) + (t.g - 0.4) * 0.35; t.a *= mix(1.0, 1.0 - smoothstep(0.12, 0.95, r), vN); }
+  float a = clamp((t.a - vP.z * (1.0 - 0.8 * vN)) / max(1.0 - vP.z, 0.05), 0.0, 1.0);
   // a cloud that thins out loses its edges first and its core last, like real mist (Beer's law); plain fading would look like glass
   vec3 col; float cover = vF.y < 0.5 ? vCol.a * (1.0 - pow(1.0 - min(a, 0.994), g * g)) : a * vCol.a * g;
   if (vF.y < 0.5) {

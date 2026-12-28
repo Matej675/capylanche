@@ -50,7 +50,7 @@ export class RacerView {
     this.pose.inside = s.sledId === 'tub'; this.pose.posture = SLEDS.find(q => q.id === s.sledId)!.posture;
     this.shield = makeItem('yuzu'); this.shield.visible = false; this.root.add(this.shield);
     this.mark = new THREE.Sprite(this.markMat); this.mark.visible = false; this.root.add(this.mark);
-    this.fx = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, nx: 0, ny: 1, nz: 0, speed01: 0, surface: 'snow', grounded: true, driftDir: 0, driftLevel: 0, boost01: 0, boosters01: 0, brake01: 0, grind: false, singed: 0, buried: 0, isPlayer: s.isPlayer, sledId: s.sledId, runnerL: new THREE.Vector3(), runnerR: new THREE.Vector3() };
+    this.fx = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, nx: 0, ny: 1, nz: 0, speed01: 0, surface: 'snow', grounded: true, driftDir: 0, wallX: 0, wallZ: 0, roomR: 99, roomL: 99, driftLevel: 0, boost01: 0, boosters01: 0, brake01: 0, grind: false, singed: 0, buried: 0, isPlayer: s.isPlayer, sledId: s.sledId, runnerL: new THREE.Vector3(), runnerR: new THREE.Vector3() };
   }
 
   /** Detail by distance; the player always gets everything. */
@@ -137,6 +137,7 @@ export class RacerView {
     // ---- for the effects
     const f = this.fx; f.x = x; f.y = y; f.z = z; f.vx = s.vx; f.vy = s.vy; f.vz = s.vz; f.yaw = this.yaw; f.nx = this.up.x; f.ny = this.up.y; f.nz = this.up.z; f.speed01 = speed; f.surface = s.surface; f.grounded = s.grounded && !this.flip; f.driftDir = s.driftDir; f.driftLevel = s.driftLevel;
     f.boost01 = s.boostT > 0 ? clamp01(s.boostT / Math.max(0.3, s.boostMax)) : 0; f.boosters01 = clamp01(s.boosterT / 0.4); f.grind = s.onRail; f.brake01 = this.brake; f.singed = s.singed; f.buried = s.buried;
+    if (s.route.side?.edge === 'tunnel') { const r = s.route, w = r.at(r.hw, s.p.s) + 0.7; f.wallX = -r.at(r.fz, s.p.s); f.wallZ = r.at(r.fx, s.p.s); f.roomR = w - s.p.d; f.roomL = w + s.p.d; } else f.roomR = f.roomL = 99;
     this.root.updateWorldMatrix(true, true); this.sled.runners[0].getWorldPosition(f.runnerL); this.sled.runners[1].getWorldPosition(f.runnerR);
   }
 

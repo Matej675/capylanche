@@ -38,15 +38,17 @@ void main() {
   ${FOG_APPLY}
 }`;
 const LINE_V = /* glsl */`
-precision highp float; attribute vec4 s0; uniform float uTime, uAspect; uniform vec4 uP; varying vec2 vUv; varying float vA;
+precision highp float; attribute vec4 s0; uniform float uTime, uAspect, uPx; uniform vec4 uP; varying vec2 vUv; varying float vA;
 void main() {
   // streaks run past the camera on the surface of a wide tunnel, so the middle of the screen stays clear
   float sp = 0.9 + 0.8 * s0.y, t = fract(s0.x + uTime * sp * (0.9 + 0.9 * uP.y)), cyc = floor(s0.x + uTime * sp * (0.9 + 0.9 * uP.y));
   float an = (s0.z + fract(cyc * 0.618)) * 6.28318, r = mix(1.9, 3.4, s0.w); vec2 dir = vec2(cos(an) * uAspect, sin(an) * 0.92 + 0.08);
   float len = mix(1.6, 3.6, s0.y) * (1.0 + uP.y * 0.7), z = mix(-15.0, 1.5, t); vec3 p = vec3(dir * r, min(z - position.y * len, -0.5));   // an end behind the camera would turn the streak into a patch
  
-  vec2 n = normalize(vec2(-dir.y, dir.x)); p.xy += n * position.x * mix(0.0045, 0.009, s0.w) * (1.0 + uP.y * 0.6) * max(1.0, -p.z * 0.30);
-  vUv = vec2(position.x, position.y * 2.0 - 1.0); vA = uP.x * smoothstep(0.0, 0.25, t) * smoothstep(0.4, 2.0, -p.z) * step(s0.w * 0.999, 1.0);
+  vec2 n = normalize(vec2(-dir.y, dir.x)); float wide = mix(0.0045, 0.009, s0.w) * (1.0 + uP.y * 0.6) * max(1.0, -p.z * 0.30), least = 1.7 * -p.z / (uPx * projectionMatrix[1][1]);
+  // thinner than a pixel and a half it would break up into dots: wider and paler instead
+  p.xy += n * position.x * max(wide, least);
+  vUv = vec2(position.x, position.y * 2.0 - 1.0); vA = uP.x * smoothstep(0.0, 0.25, t) * smoothstep(0.4, 2.0, -p.z) * min(1.0, wide / least);
   gl_Position = projectionMatrix * vec4(p, 1.0);
   // only towards the left and right edges: never scratches over the sled or the road in front of it
   vec2 e = gl_Position.xy / max(gl_Position.w, 0.01); vA *= smoothstep(0.42, 1.0, length(vec2(e.x, e.y * 0.45)));
@@ -70,9 +72,10 @@ export class Weather {
   constructor(light: FxLight, private readonly flakes: number, private readonly streaks: number) {
     const o = { transparent: true, premultipliedAlpha: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false } as const;
     this.sm = new THREE.ShaderMaterial({ ...o, fog: true, vertexShader: SNOW_V, fragmentShader: SNOW_F, uniforms: { ...fogUniforms(), ...lightUniforms(light), uBox: { value: this.box }, uDrift: { value: this.drift }, uCamVel: { value: this.vel }, uAmount: { value: 0 }, uBlur: { value: 0 } } });
-    this.lm = new THREE.ShaderMaterial({ ...o, vertexShader: LINE_V, fragmentShader: LINE_F, depthTest: false, uniforms: { uTime: light.time, uAspect: { value: 1.6 }, uP: { value: new THREE.Vector4() }, uTint: { value: new THREE.Vector3(1, 1, 1) } } });
+    this.lm = new THREE.ShaderMaterial({ ...o, vertexShader: LINE_V, fragmentShader: LINE_F, depthTest: false, uniforms: { uTime: light.time, uPx: { value: 800 }, uAspect: { value: 1.6 }, uP: { value: new THREE.Vector4() }, uTint: { value: new THREE.Vector3(1, 1, 1) } } });
     this.sm.name = 'fx-snowfall'; this.lm.name = 'fx-lines'; this.sm.forceSinglePass = this.lm.forceSinglePass = true;
     this.snow = new THREE.Mesh(quads(flakes, 77), this.sm); this.lines = new THREE.Mesh(quads(streaks, 99), this.lm);
+    this.lines.onBeforeRender = r => { this.lm.uniforms.uPx.value = r.getRenderTarget()?.height ?? r.domElement.height; };
     this.snow.renderOrder = 32; this.lines.renderOrder = 40; this.snow.name = 'fx-snowfall'; this.lines.name = 'fx-lines';
     for (const m of [this.snow, this.lines]) { m.frustumCulled = false; m.matrixAutoUpdate = false; m.visible = false; }
   }
