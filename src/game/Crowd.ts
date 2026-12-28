@@ -152,10 +152,10 @@ export class Crowd {
     for (const s of this.sets) {
       let a = 0, b = 0, c = 0, f = 0, w = 0, v = 0; const n = s.m.length / 16;
       for (let i = 0; i < n; i++) {
-        const dx = s.m[i * 16 + 12] - cx, dz = s.m[i * 16 + 14] - cz, z = dx * fx + dz * fz, x = Math.abs(dx * fz - dz * fx); if (z < -1.5 || z > 420 || x > Math.max(0, z) * wide + 3) continue;
-        const d2 = (dx * dx + dz * dz) * z2, tier = d2 < 13 * 13 ? 0 : d2 < r1 ? 1 : 2, q = tier === 0 ? s.body : tier === 1 ? s.plain : s.dot, at = tier === 0 ? a++ : tier === 1 ? b++ : c++, close = d2 < 17 * 17, wool = close ? s.wear : s.knit, wa = close ? w++ : v++;
-        for (let k = 0; k < 16; k++) { const e2 = s.m[i * 16 + k]; q.instanceMatrix.array[at * 16 + k] = e2; wool.instanceMatrix.array[wa * 16 + k] = e2; }
-        for (let k = 0; k < 3; k++) { q.instanceColor!.array[at * 3 + k] = s.c[i * 3 + k]; wool.instanceColor!.array[wa * 3 + k] = s.w[i * 3 + k]; }
+        const dx = s.m[i * 16 + 12] - cx, dz = s.m[i * 16 + 14] - cz, z = dx * fx + dz * fz, x = Math.abs(dx * fz - dz * fx); if (z < -1.5 || z > 215 || x > Math.max(0, z) * wide + 3) continue;
+        const d2 = (dx * dx + dz * dz) * z2, tier = d2 < 13 * 13 ? 0 : d2 < r1 ? 1 : 2, q = tier === 0 ? s.body : tier === 1 ? s.plain : s.dot, at = tier === 0 ? a++ : tier === 1 ? b++ : c++, close = d2 < 17 * 17, wool = close ? s.wear : s.knit, dressed = d2 < 105 * 105, wa = !dressed ? 0 : close ? w++ : v++;   // so far away nobody sees a scarf
+        for (let k = 0; k < 16; k++) { const e2 = s.m[i * 16 + k]; q.instanceMatrix.array[at * 16 + k] = e2; if (dressed) wool.instanceMatrix.array[wa * 16 + k] = e2; }
+        for (let k = 0; k < 3; k++) { q.instanceColor!.array[at * 3 + k] = s.c[i * 3 + k]; if (dressed) wool.instanceColor!.array[wa * 3 + k] = s.w[i * 3 + k]; }
         if (s.coat && d2 < FUR_NEAR * FUR_NEAR) { let g = Math.min(f, FURRY); if (f < FURRY) f++; else if (this.close[FURRY - 1].d <= d2) g = -1; else g = FURRY - 1; if (g >= 0) { while (g > 0 && this.close[g - 1].d > d2) { this.close[g].d = this.close[g - 1].d; this.close[g].i = this.close[g - 1].i; g--; } this.close[g].d = d2; this.close[g].i = i; } }
       }
       if (s.coat) for (let g = 0; g < f; g++) { const i = this.close[g].i; for (let j = 0; j < this.layers; j++) { const o = g * this.layers + j; for (let k = 0; k < 16; k++) s.coat.instanceMatrix.array[o * 16 + k] = s.m[i * 16 + k]; for (let k = 0; k < 3; k++) s.coat.instanceColor!.array[o * 3 + k] = s.c[i * 3 + k]; } }

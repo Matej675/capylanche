@@ -91,7 +91,7 @@ export class Chunks {
   constructor(light: FxLight, private readonly max: number, hero?: THREE.Vector3) {
     this.st = new Float64Array(max * this.SZ); this.buf = new Float32Array(max * ST);
     this.ib = new THREE.InstancedInterleavedBuffer(this.buf, ST, 1); this.ib.setUsage(THREE.DynamicDrawUsage);
-    const g = this.geo = new THREE.InstancedBufferGeometry(), ico = new THREE.IcosahedronGeometry(1, hero ? 7 : 2); g.setAttribute('position', ico.getAttribute('position')); g.instanceCount = 0;
+    const g = this.geo = new THREE.InstancedBufferGeometry(), ico = new THREE.IcosahedronGeometry(1, hero ? 5 : 2); g.setAttribute('position', ico.getAttribute('position')); g.instanceCount = 0;
     ['c0', 'c1', 'c2', 'c3'].forEach((k, i) => g.setAttribute(k, new THREE.InterleavedBufferAttribute(this.ib, 4, i * 4)));
     this.mat = new THREE.ShaderMaterial({ vertexShader: hero ? BIG_VERT : VERT, fragmentShader: hero ? BIG_FRAG : FRAG, fog: true, toneMapped: false, uniforms: { ...fogUniforms(), ...lightUniforms(light), uHero: { value: hero ?? new THREE.Vector3() } } }); this.mat.name = hero ? 'fx-boulders' : 'fx-chunks';
     const m = this.mesh = new THREE.Mesh(g, this.mat); m.frustumCulled = false; m.matrixAutoUpdate = false; m.visible = false; m.name = this.mat.name;
