@@ -101,9 +101,7 @@ export class Rival {
     const wantRate = clamp(2 * Math.sin(clamp(err, -1.3, 1.3)) * v / l, -2, 2);
     let steer: number;
     if (me.onRail) {
-      const cable = r.side!.entry === 'cable';
-      const want = cable ? Math.sin(s * 0.045) * 0.55 : clamp(r.at(r.k, s + 6) * 34, -1, 1);
-      steer = want + this.noise * 0.4;
+      steer = -me.tilt * 1.5 + this.noise * 0.9;   // steers against the tilt, as well as its hands allow
       const jump = r.gaps.find(g => g.open && g.s0 > s && g.s0 - s < v * AIR.lipWindow); if (jump && this.trickS !== jump.s0 && this.rng.chance(cfg.boostSkill)) { c.driftPress = true; } if (jump) this.trickS = jump.s0;
       c.drift = false; c.steer = clamp(steer, -1, 1); this.useItem(dt); return;
     }

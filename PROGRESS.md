@@ -45,6 +45,7 @@ The account's 5-hour limit was hit at about 02:35 UTC with seven workers running
 | 22 (08:05) | 8.0 | 8.5 | 8.6 | 8.0 | 7.9 | 8.7 | 8.6 | 7.5 (unheard) | 8.1 | every light touch of a wall sounds and shakes like a crash; extras on the race screen the brief does not want; crowd and buried driver look crude in close-up |
 | 23 (09:15) | 8.0 | 8.0 | 7.4 | 7.6 | 7.8 | 8.3 | 8.4 | 8.0 (unheard) | 7.8 | the avalanche looks like weather and not like a threat; ice walls smeared and as blue as the road; whoever leads rides alone |
 | 24 (11:35) | 8.5 | 8.1 | 8.4 | 8.5 | 8.0 | 9.0 | 9.1 | 8.3 (unheard) | 8.5 | the wave in the look back breaks into flat cut-outs with hard edges; two stretches of 13 to 15 s without a bend worth a drift; the route line does not show who is just ahead |
+| 25 (12:20) | 8.2 | 8.1 | 7.9 | 8.3 | 8.5 | 8.8 | 8.6 | 8.5 (unheard) | 8.4 | the two rail routes need no balance at all; rivals catch a clearly faster leader too easily; the glacier ice looks like open water |
 
 *Loop 1: five effect pictures were taken with a stuck camera (fault of the picture tool), so effects were scored provisionally.
 

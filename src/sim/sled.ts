@@ -71,6 +71,8 @@ export class Sled {
   wobbleSide = 1;
   rescueT = 0;
   stallT = 0;             // failed start
+  /** The steering help is on (easy). */
+  helped = false;
   slowT = 0; slowMul = 1; // harpooned
   singed = 0;
   bumpCd = 0;
@@ -78,7 +80,8 @@ export class Sled {
   wallT = 0;              // time since last wall contact, for sounds
   // --- rail
   onRail = false;
-  railLean = 0;           // -1..1 how far out of balance
+  /** How far the sled has tipped over on a rail, -1 left .. 1 right. */
+  tilt = 0; private tipT = 0; private railOff = 0;
   // --- items
   item: ItemId | null = null;
   itemRoulette = 0;       // >0 while the roulette spins
@@ -236,6 +239,7 @@ export class Sled {
     const canSteer = !this.hit;
     const steer = canSteer ? this.steer * (this.wobbleT > 0 ? 0.55 : 1) : 0;
 
+    if (this.railOff > 0) this.railOff -= dt;
     if (this.onRail) this.stepRail(dt);
     else {
       this.driftInput(dt, canSteer);
@@ -251,7 +255,7 @@ export class Sled {
     this.updateNormal(1 - Math.exp(-14 * dt));
     this.speed = Math.hypot(this.vx, this.vz);
     this.progress = this.route.at(this.route.mainS, this.p.s);
-    this.surface = this.track.surface(this.route, this.p.s, this.p.d);
+    this.surface = this.track.surface(this.route, this.p.s, this.p.d); if (this.surface === 'rail' && !this.onRail) this.surface = this.route.side?.surf ?? 'rock';   // beside the rail there are sleepers and gravel
     if (this.speed < 4 && !this.busy && !this.finished) { this.stuckT += dt; if (this.stuckT > 1.8) { this.stuckT = 0; this.startRescue('stuck'); } } else this.stuckT = 0;
     if (this.stuckT > this.maxStuck) this.maxStuck = this.stuckT;
     if (this.finished || this.progress > this.bestS + 3 || this.progress < this.bestS - 400) { this.bestS = this.progress; this.idleT = 0; }
@@ -554,7 +558,7 @@ export class Sled {
     const t = this.track, r = this.route, p = this.p;
     if (r !== t.main) {
       const g = r.side!.rail;
-      if (g && r.side!.entry === 'fork' && p.s > g[0] && p.s < g[1] - 4 && this.y < r.at(r.y, p.s) + 0.6) this.enterRail();
+      if (g && r.side!.entry === 'fork' && p.s > g[0] && p.s < g[1] - 4 && this.railOff <= 0 && this.y < r.at(r.y, p.s) + 0.6) this.enterRail();
       return;
     }
     for (let i = 1; i < t.routes.length; i++) {
@@ -587,7 +591,7 @@ export class Sled {
 
   private enterRail(): void {
     this.endDrift(false); if (this.trick >= 0) { this.trick = -1; }
-    this.onRail = true; this.grounded = true; this.hop = false; this.railY = this.y - this.route.at(this.route.y, this.p.s);
+    this.onRail = true; this.tilt = this.tipT = 0; this.grounded = true; this.hop = false; this.railY = this.y - this.route.at(this.route.y, this.p.s);
     this.emit({ type: 'railStart', id: this.index, x: this.x, y: this.y, z: this.z });
   }
   private railY = 0;
@@ -596,10 +600,16 @@ export class Sled {
     const r = this.route, p = this.p, cable = r.side!.entry === 'cable';
     const st = this.stats;
     let sp = Math.hypot(this.vx, this.vz);
-    // balance: lean into the bend (or against the sway of the cable)
-    const want = cable ? Math.sin(p.s * 0.045) * 0.55 : clamp(r.at(r.k, p.s) * 34, -1, 1);
-    const err = clamp01(Math.abs(this.steer - want) - 0.3);
-    this.railLean = damp(this.railLean, clamp((want - this.steer) * 0.8, -1, 1), 5, dt);
+    // balance: the sway of the cable and the bends of the rail tip the sled over, a tilt grows by itself, steering against it holds it up.
+    // With the steering help on it only sways: it gets slow, but it does not fall off by itself.
+    if (this.grounded) {
+      const push = cable ? Math.sin(p.s / RAIL.swayLen * 6.283) * RAIL.sway : -clamp(r.at(r.k, p.s) * 34, -1, 1) * RAIL.bend, was = Math.abs(this.tilt);
+      this.tilt = clamp(this.tilt + ((this.helped ? -0.55 : RAIL.fall) * this.tilt + push + this.steer * RAIL.steer) * dt, -1.05, 1.05);
+      if (was < 0.6 && Math.abs(this.tilt) >= 0.6) this.emit({ type: 'wobble', id: this.index });
+      this.tipT = Math.abs(this.tilt) >= 1 ? this.tipT + dt : 0;
+      if (this.tipT > RAIL.tip && !r.gaps.some(g => p.s > g.s0 - 34 && p.s < g.s1 + 4)) { this.slipOff(cable); return; }
+    } else { this.tilt = damp(this.tilt, 0, 3, dt); this.tipT = 0; }
+    const err = clamp01((Math.abs(this.tilt) - 0.2) / 0.8);
     const mul = lerp(RAIL.leanGood, RAIL.leanBad, err);
     let target = SPEED.base * st.top * SURFACE.rail.speed * mul * this.pace * (r.side!.flow ?? 1);
     if (this.boostT > 0) target *= this.boostPower;
@@ -631,6 +641,15 @@ export class Sled {
       this.onRail = false; this.emit({ type: 'railEnd', id: this.index });
       if (cable) { this.grounded = false; this.airTime = 0; this.hop = false; this.vy = Math.max(this.groundVy, 1); this.toMain(); }
     }
+  }
+
+  /** Tipped over on the rail: from the cable down to the road below, in the mine down beside the rails. */
+  private slipOff(cable: boolean): void {
+    const side = Math.sign(this.tilt); this.onRail = false; this.tipT = 0; this.railOff = RAIL.again; this.emit({ type: 'railEnd', id: this.index }); this.emit({ type: 'wobble', id: this.index });
+    const keep = cable ? RAIL.keep : RAIL.keepMine; this.vx *= keep; this.vz *= keep; this.wobbleT = Math.max(this.wobbleT, 0.5);
+    let push = side * 2.6, r = this.route;
+    if (cable) { this.grounded = false; this.airTime = 0; this.hop = false; this.vy = 1.5; this.toMain(); r = this.route; push = clamp(-this.p.d * 0.9, -5, 5); }   // it always comes down on the road
+    this.vx += -r.at(r.fz, this.p.s) * push; this.vz += r.at(r.fx, this.p.s) * push; this.tilt = 0;
   }
 
   // ------------------------------------------------------------------------------------------- rescue

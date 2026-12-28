@@ -129,7 +129,7 @@ export class Race {
 
   /** Gentle steering help: nudges towards the road when the player is about to leave it. */
   private help(s: Sled): void {
-    if (s.onRail || s.busy || !s.grounded) return;
+    s.helped = true; if (s.onRail || s.busy || !s.grounded) return;
     const r = s.route, a = s.p.s + s.speed * ASSIST.lookahead, hw = r.at(r.hw, a);
     const vy = Math.atan2(s.vx, s.vz), ry = r.at(r.yaw, a);
     const e = wrapPi(vy - ry);                      // + = road turns right of us

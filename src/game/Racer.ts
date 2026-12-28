@@ -84,7 +84,7 @@ export class RacerView {
     this.up.lerp(_n, k(s.grounded ? 16 : 5)).normalize();
     this.drift += (s.driftDir * (0.62 + 0.38 * clamp01(s.driftCharge / 2)) - this.drift) * k(11);
     this.airK += ((s.grounded ? 0 : 1) - this.airK) * k(s.grounded ? 14 : 8);
-    this.roll += ((s.busy ? 0 : -s.steer * 0.07 * Math.min(1, speed) - this.drift * 0.13 + s.railLean * 0.35 * (s.onRail ? 1 : 0)) - this.roll) * k(10);
+    this.roll += ((s.busy ? 0 : -s.steer * 0.07 * Math.min(1, speed) - this.drift * 0.13 - (s.onRail ? s.tilt * 0.55 + Math.sin(time * 17) * 0.05 * clamp01((Math.abs(s.tilt) - 0.45) * 2) : 0)) - this.roll) * k(10);
     if (s.wobbleT > 0) this.roll += Math.sin(time * 26) * s.wobbleT * 0.12 * s.wobbleSide;
     _f.set(Math.sin(this.yaw), 0, Math.cos(this.yaw)); _f.addScaledVector(this.up, -_f.dot(this.up)).normalize(); _r.crossVectors(this.up, _f);
     this.root.quaternion.setFromRotationMatrix(_m.makeBasis(_r, this.up, _f)); this.root.position.copy(this.pos);

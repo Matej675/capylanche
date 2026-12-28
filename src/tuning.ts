@@ -212,7 +212,7 @@ export const CATCH_UP_DISTANCE = 50;
 
 /** The two best rivals while the player leads: extra speed share (at most), over how many metres it builds up, and the place they fight for.
  *  That place swings: they come up beside the player, sometimes slip past, and drop back behind again. */
-export const CHASE = { help: 0.085, over: 7, place: 4, swing: 8, period: 26, second: 8, reach: 15 };
+export const CHASE = { help: 0.05, over: 16, place: 4, swing: 8, period: 26, second: 8, reach: 15 };
 
 /** Personal driving styles (pace evens out what the habits cost, so every character can win), multiplied with the difficulty values. */
 export const AI_STYLES: Record<string, { aggression: number; drift: number; routes: number; mistakes: number; line: number; items: number; pace: number }> = {
@@ -257,7 +257,18 @@ export const GROOMER = {
   wave: 11,                // metres travelled per radian of its zigzag. Bigger = lazier
 };
 
-export const RAIL = { centre: 9, leanGood: 1.07, leanBad: 0.84, jumpKeep: 1 };
+/** Riding a cable or a mine rail: the sled slowly tips over, steering against it holds it up. */
+export const RAIL = {
+  centre: 9,
+  leanGood: 1.08, leanBad: 0.70,  // speed upright, and speed just before it tips over
+  fall: 0.62,              // how fast a tilt grows by itself, per second
+  sway: 0.50, swayLen: 150, // push of the swaying cable, and metres per sway
+  bend: 0.62,              // push outwards in the tightest bends of the rail
+  steer: 1.75,             // what full steering does against it
+  tip: 0.32,               // seconds fully tilted before it slides off
+  keep: 0.62, keepMine: 0.4, // share of the speed that is left then: down on the snow, between the sleepers in the mine
+  again: 2.6,              // seconds before the runners can catch the rail again
+};
 
 export const CAMERA = {
   bend: 0.34, bendMax: 0.24, // share of the coming bend the camera already looks into, and its limit (rad)
