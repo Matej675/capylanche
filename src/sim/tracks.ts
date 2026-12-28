@@ -168,7 +168,7 @@ export const PEAK: TrackDef = {
       crates: [{ s: 100, ds: [-1.6, 1.6] }],
     },
     {
-      id: 'cable', name: 'Ski lift cable', entry: 'cable', look: 'cable', edge: 'none', surf: 'rail', hw: 1.2, difficulty: 0.55, flow: 1.056,
+      id: 'cable', name: 'Ski lift cable', entry: 'cable', look: 'cable', edge: 'none', surf: 'rail', hw: 1.2, difficulty: 0.55, flow: 1.066,
       points: [{ main: 1416, d: -6.9, dy: 4.4 }, { main: 1432, d: -7, dy: 5.4 }, { u: 0.5, off: 0, y: 3.5 }, { main: 1686, d: 0, dy: 6.2 }, { main: 1702, d: 0, dy: 5.4 }],
     },
     {
