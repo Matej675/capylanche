@@ -25,6 +25,8 @@ export class ChaseCamera {
 
   snap(): void { this.fresh = true; }
   shake(a: number): void { if (this.shakeOn) this.trauma = Math.min(1, Math.max(this.trauma, a)); }
+  /** 0..1: a rival sits right in front of the driver and would be hidden behind them: look over the driver's head. */
+  peek = 0; private lift = 0;
   /** Landing: the camera sinks for a moment. */
   thump(v: number): void { this.dipV -= v; }
   boost(level: number): void { this.kick = Math.max(this.kick, 0.4 + level * 0.25); }
@@ -57,7 +59,8 @@ export class ChaseCamera {
     if (this.fresh) { this.y = pos.y; this.vy = 0; } else { const w = 17; this.vy += (w * w * (pos.y - this.y) - 2 * w * (this.vy - s.vy * 0.86)) * dt; this.y += this.vy * dt; if (Math.abs(this.y - pos.y) > 2.2) this.y = pos.y + Math.sign(this.y - pos.y) * 2.2; }
     this.dipV += (-90 * this.dip - 13 * this.dipV) * dt; this.dip += this.dipV * dt; this.dip = clamp(this.dip, -0.55, 0.3);
     const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw), rx = -fz, rz = fx;
-    const up = Math.min(CAMERA.height + wide * 0.2 + this.pull * 0.32, ceiling), d = this.dist;
+    this.lift += (this.peek * CAMERA.peek - this.lift) * k(this.peek > 0 ? 2.4 : 1.2);
+    const up = Math.min(CAMERA.height + wide * 0.2 + this.pull * 0.32 + this.lift, ceiling), d = this.dist;
     let cx = pos.x - fx * d + rx * this.slide, cz = pos.z - fz * d + rz * this.slide, cy = this.y + up - this.slope * d * 0.86 + this.dip;
     if (this.cage) { const q = this.spot; q.x = cx; q.z = cz; this.cage(q); cx = q.x; cz = q.z; }
     const g = ground(cx, cz, cy); if (cy < g + 0.95) cy = Math.min(g + 0.95, Math.max(cy, this.y + ceiling + 0.4));

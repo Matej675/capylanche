@@ -277,7 +277,7 @@ export class Effects {
     }
 
     // --- boost flames
-    if (s.boosters01 > 0 || s.boost01 > 0) {
+    if ((s.boosters01 > 0 || s.boost01 > 0) && s.buried < 0.3) {
       const rocket = s.boosters01 > 0, k = rocket ? Math.min(1, s.boosters01 * 6) : Math.min(1, s.boost01 * 3.2), c = rocket ? BOOST_COL[0] : BOOST_COL[Math.max(0, Math.min(3, m[o + 7]))];
       const il = 1 / (sp || 1), bx = -s.vx * il * 0.5 - fx * 0.5, by = -s.vy * il * 0.9 + (s.grounded ? 0.13 : 0), bz = -s.vz * il * 0.5 - fz * 0.5, bl = 1 / (Math.hypot(bx, by, bz) || 1);
       { const gy = s.grounded ? s.y : this.ground(s.x, s.z, s.y), up = s.y - gy; if (up < 3) { const g = (rocket ? 0.17 : 0.15) * k * (1 - up / 3); this.pool(s.x - fx * 1.7, gy, s.z - fz * 1.7, 1.75 + up * 0.5, fx, fz, 2.9 + up * 0.5, c[0] * g, c[1] * g, c[2] * g, i + 0.5, s); } }

@@ -69,7 +69,7 @@ export const PEAK: TrackDef = {
     { len: 130, turn: -52, grade: -0.2 },
     // 7. Village
     { len: 100, turn: -46, grade: -0.11, hw: 8, left: 'street', right: 'street', section: 'village' },
-    { len: 100, turn: 52, grade: -0.08 },
+    { len: 40, turn: 1, grade: -0.09 }, { len: 52, turn: 52, grade: -0.09 }, { len: 8, turn: -1, grade: -0.08 },   // one last real drift between the houses
     { len: 150, turn: -6, grade: -0.06, hw: 8.6 },
     { len: 150, grade: -0.02, hw: 11.5 },
   ],
@@ -109,7 +109,7 @@ export const PEAK: TrackDef = {
     { s0: 3992, s1: 4028, height: 8.2, kind: 'ice' },                      // frozen waterfall giant ramp
     { s0: 4366, s1: 4386, height: 3.6, kind: 'snow', d0: -10, d1: 1 },    // the big one, with the avalanche right behind
     { s0: 4654, s1: 4666, height: 1.1, kind: 'snow', d0: -9.4, d1: -1.6 }, { s0: 4648, s1: 4666, height: 2.7, kind: 'snow', d0: 1.6, d1: 9.4 },   // side by side: a small one and a big one
-    { s0: 4858, s1: 4870, height: 1.4, kind: 'wood', d0: -8, d1: -2 },
+    { s0: 4834, s1: 4846, height: 1.4, kind: 'wood', d0: -8, d1: -2 },
     { s0: 4950, s1: 4968, height: 2.7, kind: 'wood', d0: -4.4, d1: 4.4 },   // show jump in front of the crowd
   ],
   gaps: [
@@ -149,8 +149,8 @@ export const PEAK: TrackDef = {
     { s: 4524, d: -6.0, r: 1.7, kind: 'rock' }, { s: 4552, d: -0.5, r: 1.6, kind: 'rock' }, { s: 4580, d: 6.0, r: 1.8, kind: 'rock' },
     { s: 4632, d: -4.0, r: 1.6, kind: 'rock' },
     // straw bales in the village street: soft, but in the way
-    { s: 4776, d: -3.4, r: 1.15, kind: 'hay', h: 1.7 }, { s: 4798, d: 3.6, r: 1.15, kind: 'hay', h: 1.7 }, { s: 4846, d: 4.2, r: 1.15, kind: 'hay', h: 1.7 },
-    { s: 4902, d: 2.4, r: 1.15, kind: 'hay', h: 1.7 }, { s: 4926, d: -4.0, r: 1.15, kind: 'hay', h: 1.7 }, { s: 5000, d: -6.0, r: 1.15, kind: 'hay', h: 1.7 }, { s: 5000, d: 6.0, r: 1.15, kind: 'hay', h: 1.7 },
+    { s: 4776, d: -3.4, r: 1.15, kind: 'hay', h: 1.7 }, { s: 4798, d: 3.6, r: 1.15, kind: 'hay', h: 1.7 }, { s: 4850, d: 5.4, r: 1.15, kind: 'hay', h: 1.7 },
+    { s: 4904, d: -6.4, r: 1.15, kind: 'hay', h: 1.7 }, { s: 4918, d: -6.6, r: 1.15, kind: 'hay', h: 1.7 }, { s: 5000, d: -6.0, r: 1.15, kind: 'hay', h: 1.7 }, { s: 5000, d: 6.0, r: 1.15, kind: 'hay', h: 1.7 },
   ],
   crates: [
     { s: 330, ds: [-6, -2, 2, 6] }, { s: 690, ds: [-5, -1.7, 1.7, 5] }, { s: 910, ds: [-5, -1.7, 1.7, 5] },

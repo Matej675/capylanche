@@ -220,6 +220,8 @@ const FOLIAGE_NORMAL = /* glsl */`
 }`;
 const IMPOSTOR_MAP = /* glsl */`
 vec2 iDx = dFdx(vPUv), iDy = dFdy(vPUv); vec2 iUv = ign(gl_FragCoord.yx + 17.) < vPMix ? vPUv1 : vPUv;
+{ // stay inside this tree's own row of pictures: from far away the foot of the row above showed as a thin line over the top
+  float rows = uImpDim[0].w, m = clamp(max(abs(iDx.y), abs(iDy.y)) * rows, .004, .2); iUv.y = (vPYaw.z + clamp(iUv.y * rows - vPYaw.z, m, 1. - m)) / rows; }
 vec4 pA = textureGrad(uImpD, iUv, iDx, iDy), pM = textureGrad(uImpN, iUv, iDx, iDy);
 { vec2 dx = iDx * uImpSize, dy = iDy * uImpSize; float lod = max(0., .5 * log2(max(dot(dx, dx), dot(dy, dy)))); pA.a *= 1. + lod * .18; }
 float pCov = propCut(pA.a, vPI.w);
@@ -284,7 +286,7 @@ function patchVertex(src: string, o: PatchOpts, depth: boolean): string {
     vec4 dim = uImpDim[int(iB.y + .5)];
     vec3 toC = (inverse(modelMatrix) * vec4(cameraPosition, 1.)).xyz - iA.xyz; float az = atan(toC.x, toC.z); vec3 rt = vec3(cos(az), 0., -sin(az));
     float k = mod((az - iB.x) / 6.2831853 * 8. + 16., 8.); float k0 = floor(k); vPMix = smoothstep(.2, .8, k - k0);
-    vPYaw = vec3(sin(iB.x), cos(iB.x), 0.);
+    vPYaw = vec3(sin(iB.x), cos(iB.x), dim.z);
     vec2 q = vec2(position.x + .5, 1. - position.y); vPUv = (vec2(k0, dim.z) + q) / vec2(8., dim.w); vPUv1 = (vec2(mod(k0 + 1., 8.), dim.z) + q) / vec2(8., dim.w);
     float hh = max(position.y, 0.) * dim.y * .1; float sw = (sin(uTime * 1.15 + iA.x * .37 + iA.z * .23) * .55 + .45) * uWind * hh * hh * .3;
     vec3 transformed = iA.xyz + (rt * position.x * dim.x + vec3(0., (position.y - .02) * dim.y, 0.)) * iA.w; transformed.xz += uWindDir * sw;
@@ -324,7 +326,7 @@ const FRAG: Partial<Record<MatKey, { pars: string; map: string; normal: string; 
   },
   foliage: { pars: 'uniform sampler2D uFoliageD, uFoliageN; uniform sampler2DArray uSolidD, uSolidN;', map: FOLIAGE_MAP, normal: FOLIAGE_NORMAL, rough: 'float roughnessFactor = mix(.78, .84, pSnow);' },
   water: { pars: 'uniform sampler2DArray uSolidD, uSolidN;', map: WATER_MAP, normal: WATER_NORMAL, rough: 'float roughnessFactor = .06;', emissive: 'totalEmissiveRadiance += wC * mix(.04, .35, uNight);' },
-  impostor: { pars: 'uniform sampler2D uImpD, uImpN; uniform vec2 uImpSize; varying vec2 vPUv1; flat varying vec3 vPYaw; varying float vPMix;', map: IMPOSTOR_MAP, normal: IMPOSTOR_NORMAL, rough: 'float roughnessFactor = .85;' },
+  impostor: { pars: 'uniform vec4 uImpDim[8]; uniform sampler2D uImpD, uImpN; uniform vec2 uImpSize; varying vec2 vPUv1; flat varying vec3 vPYaw; varying float vPMix;', map: IMPOSTOR_MAP, normal: IMPOSTOR_NORMAL, rough: 'float roughnessFactor = .85;' },
   ice: {
     pars: 'uniform sampler2DArray uSolidD, uSolidN; varying float vPH; varying vec3 vPObj; varying vec3 vPObjN; flat varying vec2 vPYw;' + DRIFT, map: ICE_MAP, normal: ICE_NORMAL, rough: 'float roughnessFactor = mix(.10 + .25 * c0.a, .82, pSnow);',
     emissive: 'totalEmissiveRadiance += iGlow * vPI.rgb * (.16 + iD * mix(1.6, 5., uNight));',

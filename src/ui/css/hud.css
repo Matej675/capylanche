@@ -14,7 +14,7 @@
 .trial .place, .tutorial .place { display: none; }
 
 .item { left: 4.4rem; top: 3.8rem; width: 16.4rem; height: 16.4rem; }
-.item { transition: transform .25s, opacity .25s; transform-origin: 0 0; } .item.none { transform: scale(.5); opacity: .4; }
+.item { transition: transform .25s, opacity .25s; transform-origin: 0 0; } .item.none { transform: scale(.5); opacity: .55; } .item.none .win { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cg fill='%233a2012'%3E%3Cpath d='M50 48c14 0 27 15 27 27 0 9-7 13-14 12-5-1-9-2-13-2s-8 1-13 2c-7 1-14-3-14-12 0-12 13-27 27-27z'/%3E%3Cellipse cx='20' cy='46' rx='9' ry='12' transform='rotate(-24 20 46)'/%3E%3Cellipse cx='39' cy='26' rx='9.5' ry='13' transform='rotate(-8 39 26)'/%3E%3Cellipse cx='61' cy='26' rx='9.5' ry='13' transform='rotate(8 61 26)'/%3E%3Cellipse cx='80' cy='46' rx='9' ry='12' transform='rotate(24 80 46)'/%3E%3C/g%3E%3C/svg%3E") center / 74% no-repeat; }   /* a paw carved into the wood: an empty box, not a missing picture */
 .item .frame { position: absolute; inset: -.8rem; background: url('/ui/slot.webp') center / 100% 100% no-repeat; filter: drop-shadow(0 .5rem .6rem rgba(8, 18, 36, .5)); }
 .item .win { position: absolute; inset: 1.7rem; overflow: hidden; border-radius: 1.8rem; }
 .reel { position: absolute; inset: 0; } .pick { position: absolute; left: 0; top: 0; width: 100%; height: 100%; opacity: 0; } .pick img { width: 100%; height: 100%; object-fit: contain; } .pick.on { opacity: 1; background: radial-gradient(circle, rgba(226, 242, 255, .95) 0 30%, rgba(190, 220, 250, .55) 52%, transparent 72%); } .pick img { filter: drop-shadow(0 .2rem .25rem rgba(8, 18, 36, .55)); }
@@ -26,7 +26,7 @@
 .item .armed { position: absolute; inset: -.6rem; border-radius: 3.4rem; box-shadow: 0 0 0 .6rem #ffd257, 0 0 2.4rem .4rem rgba(255, 200, 70, .8); opacity: 0; } .item.shield .armed { animation: armed .7s ease-in-out infinite alternate; } @keyframes armed { from { opacity: .45; } to { opacity: 1; } }
 
 .clock { right: 4.4rem; top: 3.8rem; display: flex; flex-direction: column; align-items: flex-end; } .delta { font: 400 3.8rem/1.2 Capy; color: #ffb08a; } .delta.good { color: #8fe6b3; }
-.speed { right: 4.4rem; bottom: 3.6rem; display: flex; align-items: baseline; gap: 1rem; } .speed .digits { font-size: 7.6rem; justify-content: flex-end; } .speed small { font: 400 2.6rem/1 Capy; -webkit-text-stroke-width: .22em; } .speed.boost { color: #ffd257; }
+.hud .clock, .hud .speed { -webkit-text-stroke-width: .2em; } .speed { right: 4.4rem; bottom: 3.6rem; display: flex; align-items: baseline; gap: 1rem; } .speed .digits { font-size: 7.6rem; justify-content: flex-end; } .speed small { font: 400 2.6rem/1 Capy; -webkit-text-stroke-width: .22em; } .speed.boost { color: #ffd257; }
 
 .map { right: 13.4rem; top: 14rem; bottom: 17rem; width: 6rem; } .map .ico { position: absolute; left: 50%; width: 5.4rem; height: 5.4rem; margin-left: -2.7rem; color: #a9cbe0; } .map .top { top: 0; } .map .low { bottom: 0; color: #8a552e; }
 .cable { position: absolute; left: 50%; top: 5.6rem; bottom: 5.8rem; width: 1.4rem; margin-left: -.7rem; border-radius: 1rem; background: linear-gradient(#ffffff, #cfe6f2); box-shadow: 0 0 0 .4rem #14243f; }

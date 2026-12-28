@@ -223,7 +223,7 @@ export class Session {
     if (me.grounded && !me.onRail) this.slope.lerp(_slope.set(me.nx, me.ny, me.nz), Math.min(1, dt * 9)).normalize();
     if (this.phase !== 'intro') {
       const v = this.views[this.watch]; this.focus.copy(v.pos);
-      if (this.phase === 'finish') this.finishCam(dt); else this.camera.update(this.stop > 0 ? dt * 0.25 : dt, me, v.pos, v.yaw, (x, z, y) => this.ground(x, z, y), 2.75 + 2 * (1 - this.d.world.inside));
+      if (this.phase === 'finish') this.finishCam(dt); else { this.camera.peek = this.ahead(me); this.camera.update(this.stop > 0 ? dt * 0.25 : dt, me, v.pos, v.yaw, (x, z, y) => this.ground(x, z, y), 2.75 + 2 * (1 - this.d.world.inside)); }
     }
     this.items.update(vdt, this.time, this.alpha, this.views, this.camera.cam.position);
     this.drawYeti(vdt); if (this.ghost && race.time > 0) this.hud.ghostDelta = this.ghost.update(vdt, this.time, race.time, me.progress);
@@ -248,13 +248,19 @@ export class Session {
     const me = this.race.sleds[this.watch], r = me.route, tunnel = r.side?.edge === 'tunnel'; if (me.rescueT > 0) return;
     const T = this.race.track, p = this.cagePlace; p.s = me.p.s - 6; T.project(r, q.x, q.z, p, 12);
     if (!tunnel) {
-      const right = p.d > 0, i = r.idx(p.s), e = (right ? r.right : r.left)[i], room = r.hw[i] + (e === 'rock' || e === 'ice' ? 1.3 : e === 'bank' ? 3.2 : 99), x = Math.abs(p.d) - room + 1.2; if (x <= 0) return;
+      const right = p.d > 0, i = r.idx(p.s), e = (right ? r.right : r.left)[i], room = r.hw[i] + (e === 'rock' || e === 'ice' ? 0.7 : e === 'bank' ? 3.2 : 99), x = Math.abs(p.d) - room + 1.2; if (x <= 0) return;
       const fx = r.at(r.fx, p.s), fz = r.at(r.fz, p.s), k = (x - 1.2 * (1 - Math.exp(-x / 1.2))) / (Math.hypot(fx, fz) || 1) * (right ? 1 : -1); q.x += fz * k; q.z -= fx * k; return;
     }
     const right = p.d > 0, over = Math.abs(p.d) - ((right ? r.at(r.wallR, p.s) : r.at(r.wallL, p.s)) - 1.0); if (over <= 0) return;
     const fx = r.at(r.fx, p.s), fz = r.at(r.fz, p.s), k = over / (Math.hypot(fx, fz) || 1) * (right ? 1 : -1); q.x += fz * k; q.z -= fx * k;
   }
   private readonly cagePlace = { s: 0, d: 0 };
+  /** Is a rival hidden behind the player's own back? 0..1 */
+  private ahead(me: Sled): number {
+    if (me.busy || !me.grounded) return 0; const n = 1 / Math.max(4, me.speed), fx = me.vx * n, fz = me.vz * n; let v = 0;
+    for (const q of this.race.sleds) { if (q === me) continue; const x = q.x - me.x, z = q.z - me.z, a = x * fx + z * fz; if (a < 2.2 || a > 13) continue; v = Math.max(v, clamp01((1.7 - Math.abs(x * fz - z * fx)) / 0.7) * clamp01((13 - a) / 4)); }
+    return v;
+  }
   /** Groups of spectators along the way: they cheer when the player comes past. */
   private groups: { s: number; x: number; y: number; z: number; n: number; done: boolean }[] | null = null;
   private cheers(me: { p: { s: number }; route: unknown }): void {
@@ -266,7 +272,7 @@ export class Session {
   /** The body of the avalanche: across the valley behind the player, and along both sides past the player. */
   private snowWall(front: number, grow: number, near: number, gap: number): void {
     const home = this.race.track.sections.find(q => q.id === 'village')?.s0 ?? 1e9;   // the wave runs out in front of the first houses
-    const T = this.race.track, m = T.main, W = this.fx.wall.points, land = this.d.world.terrain, here = front + gap, from = Math.max(front - 8, here - 44), to = Math.max(here, front) + 36 + 46 * near, half = m.at(m.hw, front) + 26, tall = this.camera.rear > 0 ? 0.78 : 1;
+    const T = this.race.track, m = T.main, W = this.fx.wall.points, land = this.d.world.terrain, here = front + gap, from = Math.max(front - 8, here - 44), to = Math.max(here, front) + 48 + 60 * near, half = m.at(m.hw, front) + 26, tall = this.camera.rear > 0 ? 0.78 : 1;
     const put = (i: number, s: number, d: number, h: number, fwd: number, inn: number): void => {
       const q = W[i], S = clamp(s, 2, m.length - 4), p = T.pointOn(m, S, d, 0), fx = m.at(m.fx, S), fz = m.at(m.fz, S), side = d < 0 ? -1 : 1;
       const at = (s1: number, d1: number): number => { const a = T.pointOn(m, clamp(s1, 2, m.length - 4), d1, 0); return Math.abs(d1) < m.at(m.hw, clamp(s1, 2, m.length - 4)) ? a.y : Math.min(p.y + 9, land.height(a.x, a.z)); };
@@ -277,7 +283,7 @@ export class Session {
     };
     for (let i = 0; i < WALL_PART; i++) {
       const t = i / (WALL_PART - 1), c = t * 2 - 1; put(WALL_PART + i, front + 5 * c * c, c * half, lerp(20, 13, c * c) * tall, 1, 0);
-      const s = Math.min(lerp(from, to, t), home + 8), h = Math.max(0.5, lerp(17, 8, smooth(clamp01((t - 0.55) / 0.45))) * (0.72 + 0.28 * near) * (1 - smoothstep(home - 75, home - 5, lerp(from, to, t)))), d = m.at(m.hw, clamp(s, 2, m.length - 4)) + 11 + 3 * t; put(i, s, -d, h, 0.25, 1); put(2 * WALL_PART + i, s, d, h, 0.25, 1);
+      const s = Math.min(lerp(from, to, t), home + 8), h = Math.max(0.5, lerp(17, 3.5, clamp01((t - 0.34) / 0.66) ** 1.15) * (0.72 + 0.28 * near) * (1 - smoothstep(home - 75, home - 5, lerp(from, to, t)))), d = m.at(m.hw, clamp(s, 2, m.length - 4)) + 11 + 3 * t; put(i, s, -d, h, 0.25, 1); put(2 * WALL_PART + i, s, d, h, 0.25, 1);
     }
     this.fx.wall.show(grow);
   }

@@ -276,6 +276,7 @@ export const RAIL = {
 };
 
 export const CAMERA = {
+  peek: 0.55,              // metres higher while a rival is hidden right behind the driver
   bend: 0.34, bendMax: 0.24, // share of the coming bend the camera already looks into, and its limit (rad)
   dist: 4.75,              // metres behind the sled when slow
   distSpeed: 0.7,          // extra metres at full speed
