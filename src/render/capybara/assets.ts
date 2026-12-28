@@ -45,7 +45,11 @@ export class CapybaraAssets {
   part(name: string, id: CapyId): THREE.BufferGeometry | null {
     const src = this.outfit.get(name); if (!src) return null;
     const key = name + id; let g = this.parts.get(key);
-    if (!g) this.parts.set(key, g = bend(src, id, false));
+    if (!g) {
+      this.parts.set(key, g = bend(src, id, false));
+      // the thickest neck: a narrow scarf would slide a centimetre too low at the throat
+      if (id === 'bruno' && /^scarf_(short|long)/.test(name)) { const p = g.getAttribute('position'); for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + .012 * Math.max(0, Math.min(1, (p.getZ(i) + .02) / .12))); p.needsUpdate = true; }
+    }
     return g;
   }
 

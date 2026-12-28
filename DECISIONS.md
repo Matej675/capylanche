@@ -66,10 +66,13 @@ Choices made without asking, because the brief says to choose what makes the gam
 - **The third drift level comes after 2.5 s.** It was so late that many good drivers never saw it.
 - **Mine boards are built in the game, not in the model.** Ready-made straight wall pieces left gaps in every bend.
 - **Ice blocks beside the jumps are only for the eye.** They stand hardly above the snow and never stop a sled.
+- **The last bend is a drift.** The village has one bend of 39 m radius between the houses, right before the show jump. Straw bales lie on its outside. The last boost of the race is earned there.
+- **The camera rises half a metre while a rival is hidden behind the driver.** Otherwise the one you want to hit is the one you cannot see.
+- **Rivals keep waiting for slow players in the first half.** One critic wanted less of it. Measured with less, a slower player had nobody near for a third to half of the race.
 
 ## Sources
 - **Kenney.nl refuses automated downloads**, so it is not used. See `BLOCKED.md`.
-- **Drift radius follows the road.** Most bends have a radius of 50 to 125 m, the hairpins about 25 m. A drift with the stick in the middle now runs at about 45 to 50 m, steered out at more than 100 m, steered in as tight as before. So the stick is free in both directions.
+- **Drift radius follows the road.** Most bends have a radius of 50 to 125 m, the hairpins about 25 m. A drift with the stick in the middle now runs at about 40 to 50 m, steered out at more than 100 m, steered in as tight as before. So the stick is free in both directions.
 - **Shadows come from stand-ins.** Road, land and poles throw their shadow through coarse copies that only the shadow map sees. The wide shadow map only holds land; trees and sleds cast within the sharp one (128 m).
 - **Clouds fade against the real slope, nets fade next to the camera, the driver stays visible inside the avalanche.** Being caught must read as "I am in it", not as a white screen.
 - **Avalanche run with bends.** It was almost straight. Four sweeping bends keep it fast, but now you drift with the avalanche behind you. The heading at the end is unchanged, so the village did not move.

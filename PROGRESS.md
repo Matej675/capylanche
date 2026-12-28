@@ -2,12 +2,37 @@
 
 **Start time: 2026-12-27 01:55 UTC** (earliest end 08:55 UTC. The owner lifted the 10-hour limit at 12:44 UTC: "ignore the previous time limit, keep working until the game is fully finished, take your time to really polish it")
 
-Current phase: second polishing stretch without a time limit. Loops 24 and 25 are worked in (see "What each loop changed"); a fresh critic judges next, then all tests run again on the final build.
+Current phase: finished. 31 critique loops are worked in, the last one gave every area 8 or more. The final checks below ran on the finished build.
 
-## State (28 Dec, 02:05 UTC)
+## State (28 Dec, evening)
 - The whole game is playable from the title to the podium with only the phone (`tests/e2e.cjs`, built version under a subpath).
-- Track 1 complete: 7 sections, 6 side routes, avalanche and mountain events. Tracks 2 and 3 are only started if track 1 is excellent and time is left.
-- All background workers are finished. The main session does the rest; an independent critic is started for each loop.
+- Thunder Peak is complete: 7 sections, 6 side routes, avalanche and mountain events. Tracks 2 and 3 were left out on purpose (see `DECISIONS.md`): the time went into one course instead of an unfinished second one.
+
+## Final checks (28 Dec, 18:20 to 19:35 UTC, on the finished code)
+Everything here ran on a computer without a graphics card. Nothing here says anything about frame rate on the tablet.
+
+| Definition of done | Evidence |
+|---|---|
+| Build and type check, built version under a subpath | `npm run build` (type check included) passes. `tests/e2e.cjs` serves `dist/` under `/some/project/` and plays it: 14 of 14 |
+| Full race with only the phone | Same test: phone page and tablet page as two separate browser pages, paired by room code; menus, 157.4 s race, podium, results and "Race again" by touch on the phone only |
+| Handling, drift, jump, trick, slipstream, boost | All occur in every simulated race; steering help gives the same result at 1, 2 or 4 steps per picture. Handling scored 8.4 from the code. How it feels on the devices is untested |
+| All 8 items, fiery RPG and grenade | `tests/soak.cjs` fires all eight, plus RPG, grenade, hot spring and yuzu backwards: all work, no errors. RPG and grenade explode with flash, fireball, shock wave, smoke and soot |
+| At least 4 side routes | Six. Gain on Hard: bridge with mate +2.8 s (without mate you fall: -3.3 s), cable +1.7, lake +2.1, cave +1.7, mine +2.1, ice wall +1.7. The mine with hands off loses 1.8 s |
+| Avalanche, 2 more events, always a way through | Avalanche, snow slabs, breaking lake ice, yeti, piste machine. `tools/open.ts`: always open, passed |
+| 7 rivals, 3 difficulties, never stuck | 300 races per difficulty: average 155.3 / 142.1 / 136.9 s, 2400 of 2400 sleds finished each, longest standstill 1.1 s |
+| Fixed joystick, no controls on the tablet | `tests/controller.cjs`: 38 of 38, among them dead zone 8 %, full steering at 90 % of the travel, base never moves, follows the thumb outside. The tablet check is in `e2e` |
+| 8 animated capybaras | Different fur, build, face and pace; critic score 8.2 |
+| 6 balanced sleds | Wins out of 300: easy 35 to 65, normal 44 to 55, hard 42 to 68 |
+| Hats, scarves, colours | `tests/cosmetics.cjs`: 80 combinations, 64 fit checks, passed. Worst overlap 3.7 mm. A scarf that sat too low on Bruno was found and fixed |
+| Music and sound with volumes | `tools/audio/check_audio.py`: OK. 18 MB, no clipping in the finished mix, seamless loops, busy race -14.0 LUFS. **Nobody has heard it** |
+| Every menu finished | `tests/menus.cjs` chooses every single thing in every menu: see below. Menus scored 8.8 |
+| Disconnect and reconnect | `tests/pairing.cjs`: 33 of 33; `e2e` cuts the phone off in the middle of a race and goes on |
+| No console errors, placeholders, dead buttons | No errors in any test on low, medium or high; no placeholder words in the source; `tests/menus.cjs`: 76 of 76, every choice does something |
+| Five critique loops, final scores 8 or more | 31 loops. Last one: lowest 8.0 (effects), highest 8.8 (menus). Sound judged from its structure only |
+| Within budget | 41 places on High: at most 174 draw calls (250) and 670,000 triangles (700,000) in the main picture. The shadow pass comes on top: up to 103 calls and 299,000 triangles, together never more than 242 calls, but up to 940,000 triangles. Textures 348.9 MB on High, 337.6 on Medium, 326.6 on Low (350); the smoothing buffers on High take another 81 MB |
+| Documents | README, CREDITS, PROGRESS, DECISIONS and FINISH are up to date |
+
+Also: ten races in a row without growing memory (textures 115 to 115; the check now starts at race 3 with tighter limits, because some things are only made when first used), ghost test passed, `tools/onroad.cjs`: 8968 things, every road is clear.
 
 ## Usage limit
 The account's 5-hour limit was hit at about 02:35 UTC with seven workers running, everything stood still until 06:27 UTC. Next reset 11:00 UTC, so: at most one or two helpers at a time, short prompts, small pictures.
@@ -16,7 +41,7 @@ The account's 5-hour limit was hit at about 02:35 UTC with seven workers running
 - `node tools/onroad.cjs`: lists every object that reaches into a road without being an obstacle (must say "every road is clear")
 - `node tools/play.cjs`, `tools/gallery.cjs`, `tools/screens.cjs`: pictures of the race, a walk through all sections, the menus (need `npm run dev`)
 - `npx tsx tools/simulate.ts 60 peak normal`: fast races without graphics, `tools/routes.ts peak hard`: gain per side route
-- Tests: `tests/{pairing,controller,cosmetics,e2e,soak}.cjs`, run with `NODE_PATH=$(npm root -g) node tests/<name>.cjs`
+- Tests: `tests/{pairing,controller,cosmetics,menus,ghost,e2e,soak}.cjs`, run with `NODE_PATH=$(npm root -g) node tests/<name>.cjs`
 
 ## Critique loops
 | Loop | Handling | Track | Snow+ice | Capybaras | Effects | Menus | Controller | Sound | Overall | Three worst problems |
@@ -56,7 +81,16 @@ The account's 5-hour limit was hit at about 02:35 UTC with seven workers running
 *Loop 1: five effect pictures were taken with a stuck camera (fault of the picture tool), so effects were scored provisionally.
 
 ## Known problems
-- none noted
+- **Never run on the real tablet or a real phone.** Frame rate, delay, vibration and the feel of the joystick are untested on the devices. All timing here comes from a computer without a graphics card.
+- **Nobody has heard the sound.** Levels, peaks and loop joins are measured, the mix has not been judged by an ear.
+- **Only one course.** Tracks 2 and 3 from the brief do not exist, and the game does not mention them.
+- **The internet is needed for pairing.** The first contact runs through the free public PeerJS server. If it is down, no phone can connect. In networks that forbid devices to talk to each other (guest or hotel Wi-Fi) the connection may fail or lag.
+- **A clearly slower player on Normal rides alone about a fifth of the time** (88 % of normal pace). Easy keeps the field closer together.
+- **The avalanche is the hardest picture in the game.** At moments single clouds can still be told apart, mostly in the short look back.
+- Falling into the canyon shows stretched ice on its walls for about a second.
+- In the wardrobe the long scarf shows only its neck band from the front, its ends hang down the back.
+- The heads on the route line overlap when the whole field is close together.
+- The fixes after the last critique (loop 31) were checked with pictures and tests but not scored again.
 
 ## What each loop changed
 - **Loop 1:** camera looks back at the avalanche, more powder, rivals stay closer, filled stands, lanterns, spectators and bathers, capybara backs with shoulders and arms, snow sprays repainted, exact hats on all portraits.

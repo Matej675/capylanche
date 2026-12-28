@@ -21,6 +21,8 @@ A 3D arcade race for the tablet: capybaras on sleds, from the summit of Thunder 
 | Small button | Brake | |
 | Top corner | Pause | |
 
+On the ski lift cable and on the mine rails the sled tips to one side by itself: steer gently against it to stay on. Pressing the big button right at the edge of a jump does a trick, and every trick gives a push on landing.
+
 ## For developers
 Node 22 or newer.
 
@@ -55,7 +57,7 @@ npx tsx tools/company.ts 12 normal 0.96      # how many rivals are around the pl
 npx tsx tools/bends.ts                       # length and radius of every bend
 NODE_PATH=$(npm root -g) node tools/cost.cjs 5000 high     # draw calls and triangles at a place on the course
 NODE_PATH=$(npm root -g) node tools/memory.cjs high        # graphics memory
-NODE_PATH=$(npm root -g) node tests/pairing.cjs     # also: controller, cosmetics, ghost, e2e, soak
+NODE_PATH=$(npm root -g) node tests/pairing.cjs     # also: controller, cosmetics, menus, ghost, e2e, soak
 ```
 The browser checks need Playwright. `e2e` starts its own server and plays the built game from a subfolder, so run `npm run build` first. All others, and the picture tools, need `npm run dev` running.
 

@@ -64,9 +64,11 @@ All gameplay numbers are in one file: <https://github.com/Matej675/capylanche/bl
 | Sled answers softer | `STEER.response` | 22 | 10 to 22 |
 | More sliding | `STEER.grip` | 6.2 | 5 to 8 |
 | Tighter drifts | `DRIFT.rateIn` | 1.52 | 1.4 to 1.7 |
+| Drift without steering turns more | `DRIFT.rateMid` | 0.78 | 0.65 to 0.9 |
 | Quicker drift boost | `DRIFT.chargeTimes` | 0.72, 1.55, 2.5 | 0.6, 1.4, 2.3 |
 | Easier or harder rivals | `RIVALS`, value `pace` | 0.95 / 1.0 / 1.01 | steps of 0.01 |
 | Rivals closer around you | `RIVALS`, value `company` (metres ahead or behind you) | see file | smaller numbers |
+| Rivals wait less near the end | `RIVALS`, value `fade` | 0.3 / 0.5 / 0.5 | 0.3 to 1 |
 | Rivals helped or slowed less | `RIVALS`, values `catchUp` and `holdBack` | 0.05 / 0.09 to 0.12 | 0.03 to 0.14 |
 | All help for rivals together | `CHASE.max` | 0.12 | 0.06 to 0.15 |
 | Easier balance on the cable and mine rails | `RAIL.tip` | 0.32 | 0.2 to 0.4 |
