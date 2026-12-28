@@ -85,7 +85,15 @@ def groomer(lod):
     if hi:
         for i in range(10):
             u0, u1 = -.72 + 1.44 * i / 10, -.72 + 1.44 * (i + .5) / 10; q = [(j, 0) for j in (h - 2, h - 1, h)]; S_ = np.array([[(np.interp(u + .05 * (j - h + 2), np.linspace(-1, 1, m + 1), np.array(PG[j])[:, 0]), PG[j][m // 2][1], PG[j][m // 2][2] + .012) for u in (u0, u1)] for j in (h - 2, h - 1, h)]); g.add(grid(S_, 'paint', BLACK, snow=0, angle=50))
-    g.add(snow_pillow(3.6, .8, .55, 9, 12 if hi else 6, 6 if hi else 4).move(0, -.02, 3.95))
+    # the snow it pushes: a crumbling heap of lumps, higher in the middle, spilling over at both ends of the blade
+    q = np.random.default_rng(9); nx, nz_ = (84, 26) if hi else (26, 9); xs, zs = np.linspace(-2.65, 2.65, nx), np.linspace(3.50, 5.05, nz_); XX, ZZ = np.meshgrid(xs, zs)
+    crest = 3.88 + .10 * np.sin(XX * 2.1) + .10 * np.abs(XX) ** 1.4 * .5; base = lambda x, z, c: (.74 - .05 * x * x) * np.exp(-((z - c) / np.where(z > c, .46, .30)) ** 2)
+    H = base(XX, ZZ, crest)
+    for _ in range(210 if hi else 60):
+        x, z = q.uniform(-2.6, 2.6), 3.62 + abs(q.normal(0, .48)); r0 = q.uniform(.07, .24) * (1 if z < 4.5 else .7) * (1 if hi else 1.5); c = 3.88 + .10 * np.sin(x * 2.1) + .05 * abs(x) ** 1.4; y = float(base(x, z, c)) * .92 + r0 * q.uniform(-.25, .35)
+        d2 = r0 * r0 - ((XX - x) ** 2 * q.uniform(.7, 1.5) + (ZZ - z) ** 2 * q.uniform(.7, 1.5)); H = np.where(d2 > 0, np.maximum(H, y + np.sqrt(np.maximum(d2, 0)) * .85), H)
+    edge = np.minimum(1, np.minimum((2.65 - np.abs(XX)) / .30, (5.05 - ZZ) / .35)); H = H * np.clip(edge, 0, 1) - .03
+    g.add(grid(np.stack([XX, H, ZZ], 2), 'snow', (1.10, 1.08, 1.04), angle=70, flip=True))
     for s in (-1, 1): g.add(beam((s * .62, .62, 2.3), (s * .85, .55, 3.42), .17, .20, b, 'metal', STEEL, flags=M, snow=.3)); g.add(tube([(s * .3, 1.05, 2.4), (s * .7, .95, 3.4)], .055, 7 if hi else 4, 'metal', (.8, .84, .9), flags=M, snow=0))
     # --- tiller behind: cutter drum under a hood and the comb that leaves the corduroy
     for s in (-1, 1): g.add(beam((s * .55, .95, -2.4), (s * .7, .72, -3.35), .15, .16, b, 'metal', STEEL, flags=M, snow=.3))
@@ -93,7 +101,7 @@ def groomer(lod):
     comb = np.array([[(x, .36 - .32 * j / 2, -3.98 - .34 * j / 2) for x in np.linspace(-2.25, 2.25, 9)] for j in range(3)]); g.add(grid(comb, 'cloth', (.12, .12, .13), double=True, snow=.2)); g.add(snow_pillow(4.1, .55, .13, 12, 10 if hi else 6, 5).move(0, .78, -3.6))
     # sit in the snow a little: a low bow wave at the blade, crumbs at the tracks
     if hi:
-        for i in range(16): k_ = r.uniform(.10, .24); g.add(mound(k_ * 2, k_ * 2, k_ * .9, 20 + i, 6, 2).move(r.uniform(-2.2, 2.2), 0, r.uniform(4.0, 4.6)))
+        for i in range(16): k_ = r.uniform(.06, .15); g.add(mound(k_ * 2, k_ * 2, k_ * 1.3, 20 + i, 6, 2).move(r.uniform(-2.9, 2.9), 0, r.uniform(4.6, 5.5)))
     # worn paint (flag 32): the shader wants the height above the ground, in 1/50 m
     old = (g.D[:, 0] == LI['paint']) & (g.D[:, 1] == 0); g.D[old, 3] = 32; g.D[old, 2] = np.clip(g.P[old, 1] * 50, 0, 255)
     return finish(g, dist=1.3, floor=.3)

@@ -190,14 +190,15 @@ def paint_limb(p, n, f):
 def fur_texture(S=2, W_=1024, H_=512, n=4):
     im = Image.new('L', (W_ * S, H_ * S), 0); lum = Image.new('L', (W_ * S, H_ * S), 118); da, dl = ImageDraw.Draw(im), ImageDraw.Draw(lum); cw = W_ * S / n; r = np.random.default_rng(5)
     for i in range(n):
-        x0 = (i + .5) * cw; tips = [(r.uniform(-.24, .24), r.uniform(.80, .985)) for _ in range(4 + i % 2)]
-        for j in range(520):
-            u = r.uniform(-.46, .46); tx, tl = tips[int(np.argmin([abs(t[0] * 1.6 - u) + r.uniform(0, .22) for t in tips]))]; L = tl * (1 - .55 * r.random() ** 2.2) * (1 - .5 * abs(u)); sh = int(np.clip(r.normal(182, 46), 60, 255)); w0 = r.uniform(6, 11) * S; wav = r.uniform(-.03, .03); ph = r.uniform(0, 6)
-            pts = [];
-            for s in np.linspace(0, 1, 26): y = s * L; k = ss(.25, 1.0, y); pts.append((x0 + cw * np.clip(u + (tx - u) * k * .9 + wav * np.sin(6 * s + ph), -.485, .485), y * H_ * S))
-            for a, b, s in zip(pts[:-1], pts[1:], np.linspace(0, 1, 25)):
-                w = max(1, int(w0 * (1 - s) ** .8 + .6 * S)); da.line([a, b], fill=255, width=w); dl.line([a, b], fill=int(sh * (.62 + .38 * s)), width=w)
-    im = im.resize((W_, H_), Image.LANCZOS); lum = lum.resize((W_, H_), Image.LANCZOS).filter(ImageFilter.UnsharpMask(1.2, 60, 0)); a = np.asarray(im).astype(float); l = np.asarray(lum).astype(float)
+        # shaggy, not feathery: three or four thin tufts that part early, sway a little and end in long points, with loose hairs in between
+        x0 = (i + .5) * cw; m = 3 + i % 2; tips = [(-.34 + .68 * (q + .5) / m + r.uniform(-.05, .05), r.uniform(.62, .985), r.uniform(-.055, .055), r.uniform(0, 6)) for q in range(m)]
+        for j in range(900):
+            q = tips[r.integers(m)]; u = np.clip(q[0] + r.normal(0, .13), -.47, .47); free = r.random() < .10; L = q[1] * (1 - .6 * r.random() ** 2.6) * (1 - .9 * abs(u - q[0])); sh = int(np.clip(r.normal(196, 30), 110, 255)); w0 = r.uniform(3, 6.5) * S; wav = r.uniform(-.02, .02); ph = r.uniform(0, 6)
+            pts = []
+            for s in np.linspace(0, 1, 30): y = s * L; k = ss(.08, .85, y) * (.35 if free else 1); pts.append((x0 + cw * np.clip(u + (q[0] - u) * k * .97 + q[2] * np.sin(5 * y + q[3]) * y + wav * np.sin(6 * s + ph), -.485, .485), y * H_ * S))
+            for a, b, s in zip(pts[:-1], pts[1:], np.linspace(0, 1, 29)):
+                w = max(1, int(w0 * (1 - s) ** .7 + .7 * S)); da.line([a, b], fill=255, width=w); dl.line([a, b], fill=int(sh * (.74 + .26 * s)), width=w)
+    im = im.resize((W_, H_), Image.LANCZOS); lum = lum.resize((W_, H_), Image.LANCZOS).filter(ImageFilter.UnsharpMask(1.0, 35, 0)); a = np.asarray(im).astype(float); l = np.asarray(lum).astype(float)
     l = l / l[a > 128].mean() * 212; Image.fromarray(np.dstack([np.clip(l, 0, 255)] * 3 + [a]).astype(np.uint8), 'RGBA').save(os.path.join(OUT, 'fur.webp'), quality=88, method=6, exact=True)
 
 # ---------------------------------------------------------------- fur locks
@@ -243,15 +244,15 @@ def flow_len(p, n, part):
 def locks(so, part, sdf, p, bone_w, width, segs, r, lmul=1.0, dirs=None):
     n = grad(sdf, p, .012); f, L, lift = flow_len(p, n, part) if dirs is None else dirs(p, n); occ = ao(ALL, p, n, (.06, .16, .34), (.3, .35, .35))
     for i in range(len(p)):
-        nn, d, l = n[i], f[i], L[i] * lmul * r.uniform(.78, 1.25); a = r.normal(0, .20); s = np.cross(nn, d); d = d * np.cos(a) + s * np.sin(a); s = np.cross(nn, d); lf = lift[i] * r.uniform(.6, 1.5); wd = width * r.uniform(.8, 1.25) * (.7 + .6 * l)
+        nn, d, l = n[i], f[i], L[i] * lmul * r.uniform(.85, 1.55); a = r.normal(0, .26); s = np.cross(nn, d); d = d * np.cos(a) + s * np.sin(a); s = np.cross(nn, d); lf = lift[i] * r.uniform(.6, 1.5); wd = width * r.uniform(.8, 1.25) * (.7 + .6 * l)
         tw = r.normal(0, .42); s0 = s * np.cos(tw) + nn * np.sin(tw); pt, dr = p[i] - nn * .035 - d * .05, d * np.cos(lf * 1.6) + nn * np.sin(lf * 1.6); P, Q, U, C = [], [], [], []; cell = r.integers(4); flip = r.random() < .5; curl = r.normal(0, .18)
         tint = SHADE + (TIP - SHADE) * np.clip(.62 + .55 * noise(p[i:i + 1], 2.3, 8)[0] + r.normal(0, .20), 0, 1); tint = tint + (WARM - tint) * np.clip(.38 * noise(p[i:i + 1], 1.7, 9)[0] + .12 + r.normal(0, .12), 0, .55)
         if part == 'body':                                                  # silver back, darker forearms and shins: reads against snow
             y_, x_ = p[i][1], abs(p[i][0]); g_ = max(ss(.25, -.45, nn[2]) * ss(1.5, 2.3, y_) * (1 - ss(1.0, 1.4, x_)) * .62, ss(2.5, 1.7, y_) * ss(1.15, 1.45, x_) * .45, ss(1.2, .6, y_) * .45); tint = tint + (lin('8296b2') - tint) * g_
         for k in range(segs + 1):
-            t = k / segs; ww = wd * (.86 + .30 * t - .32 * t * t); c = ROOTC + (tint - ROOTC) * ss(-.12, .62, t); c = c * (.45 + .55 * occ[i] ** .8 + (1 - occ[i]) * .25 * t) * (.86 + .14 * t)
-            nr = nn * (.92 - .25 * t) + dr * .16 + s * (.30 * np.sin(tw)); 
-            for sg in (-1, 1): P.append(pt + s0 * ww * .5 * sg); m = nr + s * sg * .38; Q.append(m / np.linalg.norm(m)); U.append(((cell + .5 + .485 * sg * (-1 if flip else 1)) / 4, t * .985 + .004)); C.append(c)
+            t = k / segs; ww = wd * (.86 + .30 * t - .32 * t * t); c = ROOTC + (tint - ROOTC) * ss(-.35, .50, t); c = c * (.45 + .55 * occ[i] ** .8 + (1 - occ[i]) * .25 * t) * (.86 + .14 * t)
+            nr = nn * (.98 - .12 * t) + dr * .10 + s * (.12 * np.sin(tw)); 
+            for sg in (-1, 1): P.append(pt + s0 * ww * .5 * sg); m = nr + s * sg * .14; Q.append(m / np.linalg.norm(m)); U.append(((cell + .5 + .485 * sg * (-1 if flip else 1)) / 4, t * .985 + .004)); C.append(c)
             dr = dr - nn * (lf * 1.9 / segs) + A(0, -.55, 0) / segs * (1 - .4 * lf) + s * curl / segs; dr /= np.linalg.norm(dr); pt = pt + dr * l / segs
             h = sdf(pt[None])[0]                                        # keep the lock outside the body
             if h < .02 + .03 * t: g = grad(sdf, pt[None], .012)[0]; pt = pt + g * (.02 + .03 * t - h)
@@ -294,7 +295,7 @@ raw['hand'] = nets(hand, J['handL'] - A(.40, 1.05, .45), J['handL'] + A(.75, .45
 print({k: len(v[1]) for k, v in raw.items()}, flush=True)
 fur_texture()
 glb = Glb(); glb.skeleton([(n, PAR[n], J[n]) for n in ORDER])
-SPEC = [dict(body=1500, head=4300, jaw=1300, hand=1650, foot=700, fb=1880, fh=500, fj=130, segs=3, wb=.255, wh=.150, sides=8, eye=14), dict(body=560, head=1150, jaw=330, hand=430, foot=170, fb=690, fh=215, fj=50, segs=2, wb=.50, wh=.26, sides=5, eye=8)]
+SPEC = [dict(body=1500, head=4300, jaw=1300, hand=1650, foot=700, fb=2500, fh=640, fj=170, segs=3, wb=.250, wh=.140, sides=8, eye=14), dict(body=560, head=1150, jaw=330, hand=430, foot=170, fb=800, fh=240, fj=56, segs=2, wb=.50, wh=.26, sides=5, eye=8)]
 for lod, S in enumerate(SPEC):
     if lod: UNDER = UNDER + (SHADE * .8 - UNDER) * .75                       # fewer locks: the coat below must look like fur too
     sk = Soup()
