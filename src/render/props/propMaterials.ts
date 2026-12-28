@@ -145,6 +145,9 @@ if ((pFlags & 32) != 0) {   // worn paint: grime low down and in patches, faded 
   pSnow = max(pSnow, smoothstep(.60, .86, g2 * .55 + low * .62) * .72);
 }
 diffuseColor.rgb = pIsSnow ? uSnowTint * (pA.rgb / .80) * mix(pTint, sqrt(max(pTint, 0.)), .35) : mix(pBase, uSnowTint * mix(vec3(1.), pTint, .3), pSnow);
+if ((pFlags & 64) != 0) {   // a heap of blown snow: it thins out in a ragged edge and has no border
+  float rim = smoothstep(.0, 1., vPC.a * 1.5 - .5 + (pA.a - .5) * .5 + (pNoise(vPW.xz * 3.1) - .5) * .55); if (uCover < .5 ? ign(gl_FragCoord.xy) >= rim : rim < .06) discard; if (uCover > .5) diffuseColor.a = rim;
+}
 `;
 const SOLID_NORMAL = /* glsl */`
 {
@@ -334,7 +337,7 @@ export function propMaterial(o: PatchOpts): THREE.MeshStandardMaterial {
   const f = FRAG[o.key] ?? FRAG.solid!;
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0, side: o.key === 'foliage' || o.key === 'impostor' ? THREE.DoubleSide : THREE.FrontSide });
   m.name = `prop_${id}`; m.envMapIntensity = 1;
-  if ((o.key === 'foliage' || o.key === 'impostor' || (o.key === 'solid' && o.inst)) && !o.bake) {
+  if ((o.key === 'foliage' || o.key === 'impostor' || o.key === 'solid') && !o.bake) {
     // needles: smooth edges through the samples. The alpha channel also marks mirrors (see Pipeline), so it always ends up at 1 here
     m.alphaToCoverage = true; m.blending = THREE.CustomBlending; m.blendSrc = THREE.OneFactor; m.blendDst = THREE.ZeroFactor; m.blendSrcAlpha = THREE.OneFactor; m.blendDstAlpha = THREE.OneMinusSrcAlphaFactor;
   }
