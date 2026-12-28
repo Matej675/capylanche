@@ -121,3 +121,6 @@ Choices made without asking, because the brief says to choose what makes the gam
 - **Rivals may fall behind a clearly faster player.** Help for the pursuers went from 8.5 % to 5 % and now builds up over 16 m instead of 7. A faster player should win by a gap you can feel; the race still stays close for equal riders.
 - **The avalanche shows the road again before it gives the speed back.** The white-out is the fun part, driving blind at 90 km/h is not.
 - **The look back steers itself.** For a little over a second the camera faces the avalanche, and the sled follows the road alone meanwhile.
+- **Second wind for the pursuers.** If the player leads with nobody within 10 m for 6 seconds, the two best rivals make fewer mistakes and ride up to 10 % faster while they are more than 10 to 22 m back, and keep their rockets for the player. It stops as soon as they are close. In 24 simulated races a clearly faster player still wins as often as before, but rides alone much less.
+- **Steering answers faster (45 ms).** The drift, the grip and the 8 % dead zone did not change.
+- **Landmarks are made from the capybara itself.** The snow figure, the ice figure and the totem heads use the same sculpted shape as the racers, so they fit the style, are our own work and need no new textures.
