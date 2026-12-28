@@ -3,7 +3,7 @@ usage: python prop_track.py <display font .ttf> [only,these]"""
 import sys
 import prop_village as V
 from prop_village import *
-FT = sys.argv[1] if __name__ == "__main__" else None
+FT = sys.argv[1] if len(sys.argv) > 1 else None
 TIM = (.95, .76, .56); DARK = (.55, .42, .30)
 
 def cloth(PG, uvs, color, w, double=True, layer='cloth'):

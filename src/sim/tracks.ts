@@ -74,6 +74,7 @@ export const PEAK: TrackDef = {
     { len: 150, grade: -0.02, hw: 11.5 },
   ],
   sheds: [{ s0: 4456, s1: 4500, hw: 8.8 }],
+  marks: [{ prop: 'plane_wreck', s: 3264, d: -17.5, turn: -0.95, scale: 1.4, pad: [8, 7.5] }, { prop: 'cabin_b', s: 3394, d: 21, turn: -1.9, scale: 1.0, pad: [8, 5], fans: 6 }, { prop: 'ice_arch', s: 3652, d: 0, scale: 1.12 }],
   narrows: [{ s0: 1040, s1: 1086, hw: 5.8 }, { s0: 2972, s1: 3014, hw: 6.2 }, { s0: 3250, s1: 3300, hw: 6 }],
   rolls: [
     { s0: 236, s1: 344, amp: 0.09 }, { s0: 350, s1: 470, amp: 0.13 },

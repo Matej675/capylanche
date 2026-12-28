@@ -1,5 +1,5 @@
 // Decides where trees, rocks, signs, houses and everything else stand. Pure placement, same result every time.
-import { Rng, clamp, fbm, noise2, smoothstep } from '../../sim/math';
+import { Rng, clamp, fbm, lerp, noise2, smoothstep } from '../../sim/math';
 import { STEP, type Route, type Track } from '../../sim/track';
 import type { PropItem, PropLibrary } from '../props/PropLibrary';
 import type { Terrain } from './terrain';
@@ -27,7 +27,7 @@ const ZONES: Record<string, Zone> = {
 };
 function choose(m: Mix, q: number): string { let t = 0; for (const [, w] of m) t += w; q *= t; for (const [n, w] of m) { q -= w; if (q <= 0) return n; } return m[0][0]; }
 
-export interface Dressing { items: PropItem[]; poles: { x: number; y: number; z: number; right: boolean }[]; lanterns: { x: number; y: number; z: number }[] }
+export interface Dressing { fans: { s: number; x: number; y: number; z: number; yaw: number }[]; items: PropItem[]; poles: { x: number; y: number; z: number; right: boolean }[]; lanterns: { x: number; y: number; z: number }[] }
 
 /** The steaming pool with the cheering bathers, right behind the finish line. */
 export function springAt(track: Track): { x: number; y: number; z: number; yaw: number } { const m = track.main, s = track.finish + 13, p = track.pointOn(m, s, m.at(m.hw, s) + 5.6, 0); return { x: p.x, y: m.at(m.y, s) - 0.1, z: p.z, yaw: m.at(m.yaw, s) }; }
@@ -44,6 +44,14 @@ export function dress(track: Track, terrain: Terrain, lib: PropLibrary, density:
     const look = r.side?.look; if (!look || terrain.open(r)) continue;
     // tunnels: clear the mouths; bridge and cable: clear the whole corridor
     for (let s = 0; s < r.length; s += 6) { const mouth = s < r.sepS + 34 || s > r.joinS - 34, all = look === 'bridge' || look === 'cable'; if (mouth || all) { const i = r.idx(s); keep.push({ x: r.x[i], z: r.z[i], r: r.hw[i] + (all ? 5 : 6) }); } }
+  }
+  // places to remember in the middle of the run: a plane that did not make it over the pass, a hut with fans, an arch of ice before the frozen waterfall
+  const fans: Dressing['fans'] = [];
+  for (const q of track.def.marks ?? []) {
+    const p = P(m, q.s, q.d), yaw = m.at(m.yaw, q.s) + (q.turn ?? 0), r = lib.has(q.prop) ? lib.bounds(q.prop).radius * (q.scale ?? 1) : 0; if (!r) { missing.add(q.prop); continue; }
+    if (q.prop === 'ice_arch') { put(q.prop, p.x, m.at(m.y, q.s) + (q.dy ?? 0), p.z, yaw, q.scale); continue; }
+    let lo = Infinity; for (let k = 0; k < 8; k++) lo = Math.min(lo, terrain.height(p.x + Math.cos(k * 0.785) * r * 0.45, p.z + Math.sin(k * 0.785) * r * 0.45)); put(q.prop, p.x, lerp(lo, terrain.height(p.x, p.z), 0.5) + (q.dy ?? 0), p.z, yaw, q.scale); keep.push({ x: p.x, z: p.z, r: r * 0.9 + 2 });
+    for (let k = 0; k < (q.fans ?? 0); k++) { const side = Math.sign(q.d), s = q.s - 9 + k * 2.1 + rng.range(-0.5, 0.5), a = P(m, s, side * (m.at(m.hw, s) + (q.pad ? rng.range(5.2, 6.4) : rng.range(1.7, 3.2)))); fans.push({ s, x: a.x, y: terrain.height(a.x, a.z), z: a.z, yaw: m.at(m.yaw, s) + side * Math.PI / 2 + side * 0.6 + rng.range(-0.3, 0.3) }); keep.push({ x: a.x, z: a.z, r: 2.2 }); }
   }
   // the avalanche gallery: one bay behind the other along the bend
   for (const q of track.def.sheds ?? []) for (let s = q.s0 + 2.75; s < q.s1; s += 5.5) { const p = P(m, s, 0); put('shed_bay', p.x, m.at(m.y, s) - 0.05, p.z, m.at(m.yaw, s), 1, -Math.atan(m.at(m.grade, s))); keep.push({ x: p.x, z: p.z, r: 17 }); }
@@ -193,7 +201,7 @@ export function dress(track: Track, terrain: Terrain, lib: PropLibrary, density:
     }
   }
   if (missing.size) console.info('dressing: not available yet:', [...missing].join(', '));
-  void noise2; return { items, poles, lanterns };
+  void noise2; return { fans, items, poles, lanterns };
 }
 /** Walls push the trees further out. */
 function edgeStart(m: Route, s: number, d: number, e: number): number { const i = m.idx(s), k = d > 0 ? m.right[i] : m.left[i]; return k === 'rock' || k === 'ice' ? Math.max(e, 7) : k === 'bank' ? Math.max(e, 3.6) : e; }

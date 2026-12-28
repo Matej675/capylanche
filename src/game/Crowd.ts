@@ -48,6 +48,8 @@ function bake(assets: Assets, pose: Partial<DriverPose>, CELL: number, fine = 0.
 }
 
 export class Crowd {
+  /** the metres of track along which spectators can be in sight */
+  readonly spans: [number, number][] = [];
   private readonly group = new THREE.Group(); private readonly time = { value: 0 }; private readonly look = { value: new THREE.Vector3() }; private readonly meshes: THREE.InstancedMesh[] = []; private readonly mats: THREE.Material[] = []; private readonly own: THREE.BufferGeometry[] = [];
   private readonly sets: { body: THREE.InstancedMesh; plain: THREE.InstancedMesh; dot: THREE.InstancedMesh; wear: THREE.InstancedMesh; knit: THREE.InstancedMesh; coat: THREE.InstancedMesh | null; m: Float32Array; c: Float32Array; w: Float32Array }[] = [];
   /** Layers of short fur on the few spectators closest to the camera, and how many of them get it. */
@@ -60,6 +62,9 @@ export class Crowd {
       if (rng.next() > 0.92 * share) continue; const x = (k - 2.5) * 1.04 + rng.range(-0.12, 0.12), s = Math.sin(it.yaw), c = Math.cos(it.yaw);
       at.push({ x: it.x + x * c + z * s, y: it.y + y + 0.03, z: it.z - x * s + z * c, yaw: it.yaw + rng.range(-0.35, 0.35) });
     }
+    // small groups further up the mountain
+    for (const q of world.dressing.fans) if (rng.next() < share) { at.push(q); this.spans.push([q.s - 200, q.s + 12]); }
+    this.spans.push([t.finish - 420, Infinity]);
     // two loose rows along the fence on both sides of the last metres
     for (let s = t.finish - 64; s < t.finish + 4; s += 1.55) for (const side of [-1, 1]) {
       if (rng.next() > (0.35 + 0.5 * Math.max(0, 1 - (t.finish - s) / 60)) * share) continue;
@@ -132,13 +137,15 @@ export class Crowd {
   }
   get count(): number { return this.sets.reduce((n, s) => n + s.m.length / 16, 0); }
   set visible(v: boolean) { this.group.visible = v; }
+  /** Is anyone to be seen from this metre of the track? */
+  near(s: number): boolean { return this.spans.some(q => s > q[0] && s < q[1]); }
   /** Only those in front of the camera are drawn, and only the nearest ones in full detail. */
   update(dt: number, cam: THREE.PerspectiveCamera): void {
     this.time.value += dt; if (!this.group.visible) return; const e = cam.matrixWorld.elements, cx = e[12], cz = e[14], l = Math.hypot(e[8], e[10]) || 1, fx = -e[8] / l, fz = -e[10] / l; this.look.value.set(cx + fx * 6, e[13] - 1, cz + fz * 6); const wide = Math.tan(cam.fov * Math.PI / 360) * cam.aspect * 1.12;
     for (const s of this.sets) {
       let a = 0, b = 0, c = 0, f = 0, w = 0, v = 0; const n = s.m.length / 16;
       for (let i = 0; i < n; i++) {
-        const dx = s.m[i * 16 + 12] - cx, dz = s.m[i * 16 + 14] - cz, z = dx * fx + dz * fz, x = Math.abs(dx * fz - dz * fx); if (z < -1.5 || x > Math.max(0, z) * wide + 3) continue;
+        const dx = s.m[i * 16 + 12] - cx, dz = s.m[i * 16 + 14] - cz, z = dx * fx + dz * fz, x = Math.abs(dx * fz - dz * fx); if (z < -1.5 || z > 420 || x > Math.max(0, z) * wide + 3) continue;
         const d2 = dx * dx + dz * dz, tier = d2 < 13 * 13 ? 0 : d2 < 26 * 26 ? 1 : 2, q = tier === 0 ? s.body : tier === 1 ? s.plain : s.dot, at = tier === 0 ? a++ : tier === 1 ? b++ : c++, close = d2 < 17 * 17, wool = close ? s.wear : s.knit, wa = close ? w++ : v++;
         for (let k = 0; k < 16; k++) { const e2 = s.m[i * 16 + k]; q.instanceMatrix.array[at * 16 + k] = e2; wool.instanceMatrix.array[wa * 16 + k] = e2; }
         for (let k = 0; k < 3; k++) { q.instanceColor!.array[at * 3 + k] = s.c[i * 3 + k]; wool.instanceColor!.array[wa * 3 + k] = s.w[i * 3 + k]; }

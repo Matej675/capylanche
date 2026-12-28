@@ -42,7 +42,11 @@ export class Terrain {
   roofed = 0;
   readonly near: Near = { route: null as unknown as Route, s: 0, d: 0, out: 1e9 };
 
+  /** shelves in the hillside for the things that stand there */
+  private readonly pads: { x: number; z: number; y: number; r: number; o: number }[] = [];
+
   constructor(readonly track: Track, readonly seed: number) {
+    for (const q of track.def.marks ?? []) if (q.pad) { const m = track.main, p = track.pointOn(m, q.s, q.d, 0); this.pads.push({ x: p.x, z: p.z, y: m.at(m.y, q.s) + q.pad[1], r: q.pad[0], o: Math.abs(q.d) - m.at(m.hw, q.s) }); }
     let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
     for (const r of track.routes) {
       const c = covered(r), parts: [number, number, 0 | 1 | 2][] = [];
@@ -142,6 +146,7 @@ export class Terrain {
     if (!this.whole && near.route === this.track.main) for (const g of this.track.main.gaps) if (g.kind === 'canyon' && near.s > g.s0 - 1 && near.s < g.s1 + 1) h -= 46 * smoothstep(g.s0 - 1, g.s0 + 6, near.s) * (1 - smoothstep(g.s1 - 6, g.s1 + 1, near.s)) * (1 - smoothstep(46, 84, Math.abs(near.d)));
     if (o > 14) h += (ridged(x * 0.019, z * 0.019, 4, this.seed + 71) - 0.42) * 17 * smoothstep(14, 75, o) * (1 - roofK);
     if (o > 40) { const t = smoothstep(40, REACH - 12, o); h = lerp(h, this.wild(x, z), t); }
+    for (const q of this.pads) { const d2 = (x - q.x) ** 2 + (z - q.z) ** 2; if (d2 < (q.r * 2.1) ** 2) h = lerp(h, q.y + 0.10 * (o - q.o) + noise2(x * 0.16, z * 0.16, 12) * 0.5, (1 - smoothstep(q.r, q.r * 2.1, Math.sqrt(d2))) * smoothstep(3.5, 7.5, o)); }
     return h;
   }
 
