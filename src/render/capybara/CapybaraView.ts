@@ -284,7 +284,7 @@ export class CapybaraView {
     q0.copy(pl.quaternion); v0.copy(pl.position); v1.copy(B.spine.position).applyQuaternion(q0).add(v0); q0.multiply(B.spine.quaternion); v1.add(v2.copy(B.chest.position).applyQuaternion(q0)); q0.multiply(B.chest.quaternion);
     const chestP = CP.copy(v1), chestQ = CQ.copy(q0);
     // head: aims in root space and stays level, the neck only follows as far as it must
-    const look = 1 - c[C.HF], ly = clamp(p.lookYaw * .9 + this.gazeYaw, -1.25, 1.25), lp = clamp(p.lookPitch * .8 + this.gazePitch, -.6, .6);
+    const look = 1 - c[C.HF], ly = clamp(p.lookYaw * .9 + this.gazeYaw, -1.25 + 1.0 * Math.min(1, p.aim), 1.25), lp = clamp(p.lookPitch * .8 + this.gazePitch, -.6, .6);
     e.set(c[9] - lp - pitch * .8 + .010 * br, c[10] + ly * .72, c[11] + roll * .9 + ly * .03); q1.setFromEuler(e); q2.copy(chestQ).multiply(B.neck.quaternion);
     q2.invert().multiply(q1); if (look < 1) { e.set(c[9], ly * .5, c[11]); q0.setFromEuler(e); q2.slerp(q0, 1 - look); }
     const hw = Math.min(1, Math.abs(q2.w)), ha = 2 * Math.acos(hw); if (ha > 1.35) q2.slerp(Q_ID, 1 - 1.35 / ha); B.head.quaternion.copy(q2);

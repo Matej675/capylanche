@@ -150,7 +150,7 @@ export class Sled {
 
   /** Slapstick only: spin on the spot or fly through the air. */
   takeHit(kind: HitKind, fromX: number, fromZ: number, by: number): boolean {
-    if (this.protectT > 0 || this.rescueT > 0 || this.finished) return false;
+    if (this.protectT > 0 || this.rescueT > 0 || this.finished || this.buried > 0.05) return false;   // deep in the avalanche nothing else can happen to you
     if (this.shieldT > 0) { this.shieldT = 0; this.protectT = 0.6; this.emit({ type: 'shieldBlock', id: this.index, by, x: this.x, y: this.y, z: this.z }); return false; }
     this.endDrift(false); this.trick = -1; this.boostT = 0; this.restT = 0; this.boosterT = 0; this.onRail = false; this.slipT = 0;
     this.hit = kind; this.hitT = 0;
@@ -556,6 +556,10 @@ export class Sled {
   private catchRail(dt: number): void {
     if (this.hit || this.rescueT > 0) return;
     const t = this.track, r = this.route, p = this.p;
+    // the row of snow blocks beside a ramp: nobody rides along on top of it, the sled slips down to the nearer side
+    if (this.grounded) for (const q of r.ramps) if (p.s > q.s0 + 1 && p.s < q.s1) for (const e of [q.d0, q.d1]) if (e !== undefined && Math.abs(p.d - e) < 0.8) {
+      const a = 16 * Math.sign(p.d - e || 1) * (1 - Math.abs(p.d - e) / 1.1) * dt; this.vx -= r.at(r.fz, p.s) * a; this.vz += r.at(r.fx, p.s) * a;
+    }
     if (r !== t.main) {
       const g = r.side!.rail;
       if (g && r.side!.entry === 'fork' && p.s > g[0] && p.s < g[1] - 4 && this.railOff <= 0 && this.y < r.at(r.y, p.s) + 0.6) this.enterRail();

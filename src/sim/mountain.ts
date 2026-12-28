@@ -171,7 +171,8 @@ export class Mountain {
         if (q.buried <= 0 && q.protectT <= 0) {
           race.emit({ type: 'avalancheHit', id: q.index }); q.swallow(AVALANCHE.caughtTime * (q === me ? 1 : 0.6), AVALANCHE.caughtSlow);
         }
-        q.buried = Math.min(1, q.buried + dt * 3);
+        // whoever has just been hit is left alone: the snow rushes past, one misfortune at a time
+        if (q.buried > 0 || q.protectT <= 0) q.buried = Math.min(1, q.buried + dt * 3);
         // carried along: never stopped, but no faster than the snow
         const r = q.route, fx = r.at(r.fx, q.p.s), fz = r.at(r.fz, q.p.s), f = q.vx * fx + q.vz * fz, want = Math.max(AVALANCHE.pushSpeed, a.speed);
         if (q.boostT <= 0 && q.slowT <= 0) { const k = Math.min(1, 2.5 * dt); q.vx += fx * (want - f) * k; q.vz += fz * (want - f) * k; }

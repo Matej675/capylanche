@@ -230,8 +230,8 @@ export class Rival {
     const k = Math.abs(me.route.at(me.route.k, me.p.s + 12)), straight = k < 0.007;
     const enemy = race.rivalryOf(me.index);
     const late = this.itemT < -7;
-    // while the player is alone in front, the pursuers keep their weapons for the player
-    const truce = race.alone > CHASE.after, foe = (a: Sled | null): Sled | null => truce && a && !a.isPlayer ? null : a;
+    // while the player is alone in front, the pursuers keep their weapons for the player, unless he can see the fight
+    const truce = race.alone > CHASE.after, foe = (a: Sled | null): Sled | null => truce && a && !a.isPlayer && a.progress < (race.player?.progress ?? 0) - 4 ? null : a;
     switch (me.item) {
       case 'mate': case 'boosters': {
         if (this.plan === 'bridge' || me.route.id === 'bridge') { const g = me.route.gaps[0]; if (me.route.id === 'bridge' && g && g.s0 - me.p.s < me.speed * 0.9 && g.s0 > me.p.s) go(1); return; }
@@ -277,7 +277,7 @@ export class Rival {
   private hunt = 0;
   /** Subtle help when far behind the player, subtle patience when far ahead. */
   pace(player: Sled | null): number {
-    let p = this.cfg.pace * this.style.pace;
+    const base = this.cfg.pace * this.style.pace; let p = base;
     if (player && !player.finished && this.race.time > 3) {
       // every rival likes its own place around the player, so there is always somebody to chase and somebody behind.
       // The places drift slowly, otherwise the order would never change
@@ -295,7 +295,7 @@ export class Rival {
       if (k < 2 && lead < duel && lead < 0) p *= 1 + CHASE.help * clamp01((duel - lead) / CHASE.over);
       // nobody is left alone in front for long: after a while the best pursuer finds his second wind, until his bells can be heard
       this.hunt = k < 2 ? clamp01((this.race.alone - CHASE.after) / 5) : 0; p *= 1 + CHASE.late * this.hunt * clamp01((-lead - CHASE.near) / 12);
-      p *= gap > 0 ? 1 + this.cfg.catchUp * gap : 1 + this.cfg.holdBack * gap;
+      p = Math.min(p * (gap > 0 ? 1 + this.cfg.catchUp * gap : 1 + this.cfg.holdBack * gap), base * (1 + CHASE.max));
     }
     return p;
   }

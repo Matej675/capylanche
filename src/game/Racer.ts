@@ -101,7 +101,7 @@ export class RacerView {
     this.heap.update(dt, bury, speed);
     this.sled.root.quaternion.setFromEuler(_e.set(tx, ty, tz, 'YXZ'));
     // somersaults turn around the middle, not around the runners
-    const c = 0.55 * (1 - Math.cos(tx)) + 0.5 * (1 - Math.cos(tz)); this.sled.root.position.set(bury * Math.sin(time * 6) * 0.12, c * 0.9 - bury * (0.46 - 0.12 * Math.sin(time * 4.3)) * (1 - Math.abs(Math.sin(tx / 2))), 0);   // still head over heels: not sunk in, or only the runners would look out
+    const c = 0.55 * (1 - Math.cos(tx)) + 0.5 * (1 - Math.cos(tz)); this.sled.root.position.set(bury * Math.sin(time * 6) * 0.12, c * 0.9 - bury * (0.24 - 0.12 * Math.sin(time * 4.3)) * (1 - Math.abs(Math.sin(tx / 2))), 0);   // still head over heels: not sunk in, or only the runners would look out
     // ---- sled
     this.bounce *= Math.exp(-7 * dt);
     this.boosters += ((s.boosterT > 0 ? 1 : 0) - this.boosters) * k(9);

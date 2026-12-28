@@ -1,7 +1,7 @@
 // How much company does the player have? Autopilot as the player, all rivals active. usage: npx tsx tools/company.ts [races=12] [difficulty=normal] [pace of the player=1]
-import { Race } from '../src/sim/race'; import { trackDef } from '../src/sim/tracks'; import { CAPYS, SLEDS } from '../src/shared/roster'; import { CHASE, type Difficulty } from '../src/tuning';
+import { Race } from '../src/sim/race'; import { trackDef } from '../src/sim/tracks'; import { CAPYS, SLEDS } from '../src/shared/roster'; import { CHASE, RIVALS, type Difficulty } from '../src/tuning';
 // CHASE='{"help":0.05}' tries other numbers without changing the game
-Object.assign(CHASE, JSON.parse(process.env.CHASE ?? '{}'));
+Object.assign(CHASE, JSON.parse(process.env.CHASE ?? '{}')); for (const d of ['easy', 'normal', 'hard'] as const) Object.assign(RIVALS[d], JSON.parse(process.env.RIVAL ?? '{}'));
 const n = Number(process.argv[2] ?? 12), diff = (process.argv[3] ?? 'normal') as Difficulty, skill = Number(process.argv[4] ?? 1);
 let t = 0, seen = 0, pack = 0, ahead = 0, near = 0, alone = 0, longest = 0; const gaps: number[] = []; let first = 0, duel = 0, solo = 0, soloMax = 0, swaps = 0; const margin: number[] = [], places: number[] = [], wins: number[] = [];
 for (let i = 0; i < n; i++) {

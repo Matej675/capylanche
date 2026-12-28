@@ -3,7 +3,7 @@ usage: python prop_track.py <display font .ttf> [only,these]"""
 import sys
 import prop_village as V
 from prop_village import *
-FT = sys.argv[1] if len(sys.argv) > 1 else None
+FT = sys.argv[1] if len(sys.argv) > 1 else sys.exit('needs the display font (Rammetto One, .ttf): without it the gates get plain letters')
 TIM = (.95, .76, .56); DARK = (.55, .42, .30)
 
 def cloth(PG, uvs, color, w, double=True, layer='cloth'):
@@ -97,10 +97,10 @@ def arch(lod, finish_):
         n = 30 if lod == 0 else 15; W = 2 * X - 3.4; cols = [(.95, .08, .05), (1.2, 1.15, 1.0), (.08, .30, .75), (1.1, .68, .10)]
         for i in range(n): x = -W / 2 + W * (i + .5) / n; w = W / n * .92; g.add(cloth([[[x - w / 2, by - .16, 0], [x + w / 2, by - .16, 0]], [[x - .02, by - .95, 0], [x + .02, by - .95, 0]]], [[[0, 0], [1, 0]], [[.5, 1], [.5, 1]]], cols[i % 4], [[0, 0], [.5, .5]]))
     ice.add(*[icicles((-X + 1.7, by - .10, dz * .64), (X - 1.7, by - .10, dz * .64), 26 if lod == 0 else 12, .1, .55, .03, 5 if lod == 0 else 3, 9 + dz) for dz in (-1, 1)])
-    for dz in (-1, 1) if lod == 0 else (): [g.add(string_seg((x0, 6.35, dz * 1.32), (x1, 6.35, dz * 1.32), .8, 11)) for x0, x1 in ((-10.4, 0), (0, 10.4))]
+    for dz in (-1, 1) if lod == 0 else (): [g.add(string_seg((x0, by - .16, dz * .80), (x1, by - .16, dz * .80), .95, 11)) for x0, x1 in ((-X + .45, 0), (0, X - .45))]   # tied to the lower beam at both ends and in the middle
     return finish(g, ice, rays=18, dist=2.6)
 def string_seg(p0, p1, sag, n):
-    p0, p1 = np.array(p0), np.array(p1); g = Geo(); f = lambda t: p0 + (p1 - p0) * t - np.array([0, sag * 4 * t * (1 - t), 0]); g.add(tube([f(t) for t in np.linspace(0, 1, 9)], .016, 3, 'cloth', (.06, .07, .06)))
+    p0, p1 = np.array(p0), np.array(p1); g = Geo(); f = lambda t: p0 + (p1 - p0) * t - np.array([0, sag * 4 * t * (1 - t), 0]); g.add(tube([f(t) for t in np.linspace(0, 1, 15)], .016, 3, 'cloth', (.06, .07, .06)))
     for i in range(n): b = lathe([(0, -.25), (.05, -.19), (.045, -.12), (.02, -.05)], 5, 'glow', [(1.5, .85, .35), (1.7, .5, .22), (1.4, 1., .55)][i % 3], snow=0, emit=255); b.UV[:] = [.25, .16]; g.add(b.move(*f((i + .5) / n)))
     return g
 def fence(lod):

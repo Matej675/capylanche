@@ -179,11 +179,11 @@ export const ITEM_ODDS: Record<string, [number, number, number, number]> = {
 /** Small differences, so every sled can win. charge = how fast a drift charges: what a sled lacks in top speed it earns in the bends. */
 export const SLED_STATS: Record<string, { top: number; accel: number; handling: number; weight: number; driftWide: number; charge: number }> = {
   classic:  { top: 1.010, accel: 1.00, handling: 1.00, weight: 1.00, driftWide: 1.0,  charge: 1.00 },
-  bob:      { top: 1.021, accel: 0.84, handling: 0.95, weight: 1.10, driftWide: 1.0,  charge: 0.86 },
-  ring:     { top: 1.000, accel: 1.30, handling: 1.02, weight: 0.74, driftWide: 1.06, charge: 1.16 },
+  bob:      { top: 1.025, accel: 0.84, handling: 0.95, weight: 1.10, driftWide: 1.0,  charge: 0.86 },
+  ring:     { top: 0.997, accel: 1.30, handling: 1.02, weight: 0.74, driftWide: 1.06, charge: 1.16 },
   skeleton: { top: 1.004, accel: 1.05, handling: 1.09, weight: 0.80, driftWide: 0.93, charge: 1.08 },
-  log:      { top: 1.010, accel: 0.96, handling: 0.93, weight: 1.36, driftWide: 1.02, charge: 0.98 },
-  tub:      { top: 1.016, accel: 0.90, handling: 0.96, weight: 1.20, driftWide: 1.12, charge: 0.92 },
+  log:      { top: 1.012, accel: 0.96, handling: 0.93, weight: 1.36, driftWide: 1.02, charge: 0.98 },
+  tub:      { top: 1.018, accel: 0.90, handling: 0.96, weight: 1.20, driftWide: 1.12, charge: 0.92 },
 };
 
 export type Difficulty = 'easy' | 'normal' | 'hard';
@@ -203,17 +203,18 @@ export const RIVALS: Record<Difficulty, {
   free: number;            // the free ones are only helped or slowed when further than this (m) from the player
   settle: number;          // metres by which these places move back over the last third, so good driving is rewarded (0 on hard: nothing is given away)
 }> = {
-  easy:   { pace: 0.925, steerNoise: 1.0, driftSkill: 0.45, boostSkill: 0.3, itemDelay: [2.5, 7], aggression: 0.25, mistakes: 2.2, routeSkill: 0.25, catchUp: 0.05, holdBack: 0.07, wait: 0.9, company: [32, 20, 10, -4, -20], settle: 22, free: 55 },
-  normal: { pace: 0.965, steerNoise: 0.6, driftSkill: 0.75, boostSkill: 0.6, itemDelay: [1.5, 5], aggression: 0.55, mistakes: 1.1, routeSkill: 0.5, catchUp: 0.05, holdBack: 0.06, wait: 0.9, company: [36, 22, 11, 2], settle: 18, free: 55 },
-  hard:   { pace: 1.0, steerNoise: 0.3, driftSkill: 0.97, boostSkill: 0.9, itemDelay: [0.7, 3], aggression: 0.85, mistakes: 0.4, routeSkill: 0.8, catchUp: 0.05, holdBack: 0.05, wait: 0.25, company: [58, 36, 16], settle: 0, free: 55 },
+  easy:   { pace: 0.95, steerNoise: 1.0, driftSkill: 0.45, boostSkill: 0.3, itemDelay: [2.5, 7], aggression: 0.25, mistakes: 2.2, routeSkill: 0.25, catchUp: 0.05, holdBack: 0.12, wait: 0.9, company: [24, 16, 10, 5, 0, -6, -12], settle: 40, free: 55 },
+  normal: { pace: 1.0, steerNoise: 0.6, driftSkill: 0.75, boostSkill: 0.6, itemDelay: [1.5, 5], aggression: 0.55, mistakes: 1.1, routeSkill: 0.5, catchUp: 0.05, holdBack: 0.12, wait: 0.9, company: [28, 20, 13, 8, 3, -3, -9], settle: 46, free: 55 },
+  hard:   { pace: 1.01, steerNoise: 0.3, driftSkill: 0.97, boostSkill: 0.9, itemDelay: [0.7, 3], aggression: 0.85, mistakes: 0.4, routeSkill: 0.8, catchUp: 0.05, holdBack: 0.09, wait: 0.25, company: [36, 26, 18, 11, 5, 0, -6], settle: 10, free: 55 },
 };
 /** Distance (m) from the wanted place at which this help is at its maximum. */
 export const CATCH_UP_DISTANCE = 50;
 
 /** The two best rivals while the player leads: extra speed share (at most), over how many metres it builds up, and the place they fight for.
  *  That place swings: they come up beside the player, sometimes slip past, and drop back behind again.
- *  late: when the player has been alone in front for `after` seconds, the best pursuer gets this much more, only beyond `near` metres, where it cannot be seen. */
-export const CHASE = { help: 0.05, over: 16, place: 4, swing: 8, period: 26, second: 8, reach: 15, late: 0.10, after: 6, near: 10 };
+ *  late: when the player has been alone in front for `after` seconds, the best pursuer gets this much more, only beyond `near` metres, where it cannot be seen.
+ *  max: all help for a rival together never goes above this share of his own speed. */
+export const CHASE = { help: 0.05, over: 16, place: 4, swing: 8, period: 26, second: 8, reach: 15, late: 0.10, after: 6, near: 10, max: 0.12 };
 
 /** Personal driving styles (pace evens out what the habits cost, so every character can win), multiplied with the difficulty values. */
 export const AI_STYLES: Record<string, { aggression: number; drift: number; routes: number; mistakes: number; line: number; items: number; pace: number }> = {

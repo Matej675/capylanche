@@ -130,7 +130,6 @@ interface Chunk { x: number; y: number; z: number; r: number; groups: Int32Array
 
 const LOD_Q = [0.62, 0.82, 1.0] as const;
 const SHADOW_Q = [26, 42, 60] as const;
-const VEIL = [0.3, 0.5, 0.25] as const; // what is left of a tree right in front of the camera: steps the samples can show
 const smooth = (t: number): number => { const u = Math.min(1, Math.max(0, t)); return u * u * (3 - 2 * u); };
 const NEAR_TREE = 21; // metres: closer than this, snow lies on the boughs as solid pillows
 const BAND = 0.14; // width of the dithered cross-fade, as a fraction of the switch distance
@@ -200,8 +199,8 @@ export class PropField {
           if (!vis) continue; if (camera && K.size > 3) { sp.center.set(x, y + K.def.height * .5 * s, z); sp.radius = K.size * s; if (!this.frustum.intersectsSphere(sp)) continue; }   // big things one by one, the rest as a whole group
           const cull = K.cull * sc; if (D > cull) continue;
           const t0 = K.d0 * Q * sc, t1 = K.d1 * Q * sc, edge = cull * (1 - BAND); const fe = D > edge ? (cull - D) / (cull - edge) : 1;
-          // a tree right in front of the camera turns see-through as a whole, so that it never hides the road
-          if (K.tree && D < 16) { const R = K.def.radius * s, h = Math.sqrt(ex * ex + ez * ez), v = smooth((h - R - 1.2) / 3), w = VEIL[quality]; if (v < 0.99) { const c = v > 0 ? w + (0.999 - w) * v : w * smooth((h - R * 0.7) / (R * 0.3 + 1)); if (c > 0.03) push(K.near && quality > 0 ? K.near : L0, src, o, 2 + c, -1); continue; } }
+          // a tree right in front of the camera fades away as a whole, so that it never hides the road. A lasting ghost of it only looked broken
+          if (K.tree && D < 16) { const R = K.def.radius * s, h = Math.sqrt(ex * ex + ez * ez), v = smooth((h - R - 0.6) / 4.2); if (v < 0.99) { const c = v * 0.999; if (c > 0.12) push(K.near && quality > 0 ? K.near : L0, src, o, 2 + c, -1); continue; } }
           // flags and signs beside the road too: nothing on a pole may stand in front of the picture
           if (K.thin && D < 11) { const h = Math.sqrt(ex * ex + ez * ez), v = smooth((h - 3.4) / 3.2); if (v < 0.99) { if (v > 0.03) push(L0, src, o, 2 + v * 0.999, -1); continue; } }
           const tn = K.near && quality > 0 ? NEAR_TREE * Q * sc : 0;

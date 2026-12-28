@@ -199,6 +199,9 @@ export class Session {
   private clearness(v: RacerView, cd: number): number {
     if (v.s.index === this.watch || this.podium) return 1;
     const c = this.camera.cam, x = v.s.x - c.position.x, y = v.s.y + 0.8 - c.position.y, z = v.s.z - c.position.z, e = c.matrixWorld.elements, ahead = -(x * e[8] + y * e[9] + z * e[10]), side = Math.abs(x * e[0] + y * e[1] + z * e[2]);
+    // whoever sits exactly between the lens and the player goes as well, however long his sled is: in the mine nobody can move aside
+    const me = this.views[this.watch].pos, X = me.x - c.position.x, Y = me.y + 0.8 - c.position.y, Z = me.z - c.position.z, A = -(X * e[8] + Y * e[9] + Z * e[10]), t = ahead / Math.max(0.5, A), slack = v.clear < 0.5 ? 0.25 : 0;
+    if (A - ahead > 1.1 - slack && ahead > 0 && Math.abs(x * e[0] + y * e[1] + z * e[2] - t * (X * e[0] + Y * e[1] + Z * e[2])) < 0.55 + slack && Math.abs(x * e[4] + y * e[5] + z * e[6] - t * (X * e[4] + Y * e[5] + Z * e[6])) < 0.75 + slack) return 0;
     const reach = 2.7 + 1.6 * (1 - smoothstep(0.3, 0.85, side / Math.max(0.3, ahead)));
     // no lasting half-way state: one racer seen through another only looks broken. The margin keeps it from flickering at the limit.
     return ahead < 2.2 || cd < reach + (v.clear < 0.5 ? 0.25 : 0) ? 0 : 1;
@@ -345,7 +348,7 @@ export class Session {
     let warn = 0, side = 0; h.warnKind = 'rocket';
     for (const r of race.items.rockets) if (r.target === me.index && r.owner !== me.index) { const dx = r.x - me.x, dz = r.z - me.z, l = Math.hypot(dx, dz), v = clamp01(1.15 - l / 75); if (v > warn) { warn = v; side = -Math.sin(wrapPi(Math.atan2(dx, dz) - this.views[me.index].yaw + Math.PI)); } }
     const y = race.items.yeti; if (y && y.target === me.index && (y.phase === 'horn' || y.phase === 'chase')) { warn = Math.max(warn, y.phase === 'horn' ? 0.45 : clamp01(1.1 - y.gap / 34)); h.warnKind = 'yeti'; side = y.side * 0.4; }
-    { const a = race.mountain.avalanche, gap = me.progress - a.front; if (warn < 0.01 && a.active && !a.stopped && !me.finished && gap > 0 && this.camera.rear <= 0) { warn = clamp01((25 - gap) / 17); h.warnKind = 'powder'; } }
+    { const a = race.mountain.avalanche, gap = me.progress - a.front; if (warn < 0.01 && a.active && !a.stopped && a.rest <= 0 && !me.finished && gap > 0 && this.camera.rear <= 0) { warn = clamp01((25 - gap) / 17); h.warnKind = 'powder'; } }
     h.warn = warn; h.warnSide = side; for (const v of this.views) v.warned = race.items.rockets.some(r => r.target === v.s.index && (r.x - v.s.x) ** 2 + (r.z - v.s.z) ** 2 < 1600);
     // every danger has its own sound: a nervous horn for the rocket, heavy steps for the yeti, the surge of the snow for the avalanche
     if (warn > 0 && !this.paused) {
