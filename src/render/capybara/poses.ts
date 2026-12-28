@@ -74,11 +74,11 @@ export function elbows(c: Chan, side: number, up: number): void { const o = side
 export function relaxedHands(c: Chan): void { for (const s of [1, -1]) hand(c, s, .255, .335, .315, 1, -.3, -.25, -.12, -.55, .80, .12, .85, .48, .35); }
 
 export function stand(c: Chan): void {
-  c.fill(0); face(c); set3(c, C.P, 0, .395, -.03); set3(c, C.PR, .02, 0, 0); set3(c, C.S, -.06, 0, 0); set3(c, C.H, .04, 0, 0);
+  c.fill(0); face(c); set3(c, C.P, 0, .505, -.03); set3(c, C.PR, .02, 0, 0); set3(c, C.S, -.06, 0, 0); set3(c, C.H, .04, 0, 0);
   for (const s of [1, -1]) {
     // paws folded on the belly, like a head waiter
-    hand(c, s, .085, .885, .385, 1, -.55, -.20, -.93, -.22, .28, .10, .35, .93, .45);
-    foot(c, s, .185, .085, -.03, .30, .05, 1, .16, -.10, 1, 0);
+    hand(c, s, .085, .995, .385, 1, -.55, -.20, -.93, -.22, .28, .10, .35, .93, .45);
+    foot(c, s, .195, .085, .03, .35, .05, 1, .30, -.10, 1, 0);
   }
 }
 
@@ -94,7 +94,7 @@ export function crowd(c: Chan, t: number, ph: number): void {
   c[C.P + 1] += .07 * hop - .02; c[C.PR + 2] = .05 * Math.sin(k * .5); c[C.H] = -.08;
   for (const s of [1, -1]) {
     const o = s > 0 ? C.HL : C.HR; c[o + 1] += .07 * hop - .02;
-    T.set(c); hand(T, s, .52, 1.42 + .10 * Math.sin(k + s) + .05 * hop, .10, 1, -.4, -.2, .15, 1, .05, 0, .05, -1, .1); lerpInto(c, T, up, o, o + HAND);
+    T.set(c); hand(T, s, .52, 1.52 + .10 * Math.sin(k + s) + .05 * hop, .10, 1, -.4, -.2, .15, 1, .05, 0, .05, -1, .1); lerpInto(c, T, up, o, o + HAND);
     c[(s > 0 ? C.FL : C.FR) + 1] += .05 * hop;
   }
   c[C.SMILE] = .5;
