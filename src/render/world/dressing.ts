@@ -175,6 +175,34 @@ export function dress(track: Track, terrain: Terrain, lib: PropLibrary, density:
     const ya = terrain.height(a.x, a.z), yb = terrain.height(b.x, b.z), yaw = m.at(m.yaw, s), y = Math.max((ya + yb) / 2 + 7.0, m.at(m.y, s) + 7.4);
     put('flag_a', a.x, ya, a.z, yaw, 1.25); put('flag_a', b.x, yb, b.z, yaw + Math.PI, 1.25); put('prayer_flags', (a.x + b.x) / 2, y + 0.4, (a.z + b.z) / 2, yaw, hw / 3);
   }
+  // --- life beside the track: wherever its edge stays empty for a while there is a small scene. Spectators behind a fence, a marshal's corner with bales and a flag, or stacked supplies
+  { const g = new Rng(track.def.seed * 131 + 9), CRATES = ['crate_dry', 'crate_wood'], near = (x: number, z: number, r: number): boolean => { for (const q of items) if ((q.x - x) ** 2 + (q.z - z) ** 2 < r * r) return true; return false; };
+    // the first level ledge beside the road: right at the edge, or up on the rim of the bank or of the ice wall, from where one looks down on the race
+    const ledge = (s: number, side: number): number => {
+      for (let out = 1.6; out < 15; out += 0.8) {
+        const h = (ds: number, o: number): number => { const q = P(m, s + ds, side * (m.at(m.hw, s + ds) + o)); return terrain.height(q.x, q.z); }, y = h(0, out);
+        if (Math.abs(h(0, out + 2.6) - y) < 1.05 && Math.abs(h(0, out + 1.3) - y) < 0.6 && Math.abs(h(-5, out + 0.6) - y) < 1.5 && Math.abs(h(5, out + 0.6) - y) < 1.5) return out;
+      } return -1; };
+    let kind = 0; for (const side of [-1, 1] as const) for (let s = 120 + (side > 0 ? 18 : 0), bare = 0; s < (v0 > 0 ? v0 - 30 : m.length - 90); s += 4) {
+      const i = m.idx(s), e = (side < 0 ? m.left : m.right)[i], edge = P(m, s, side * (m.hw[i] + 2.6)); bare = near(edge.x, edge.z, 4.6) ? 0 : bare + 4;
+      if (bare < (e === 'ice' ? 52 : 36) || e === 'shed' || e === 'rock' || e === 'fence' || e === 'street' || [-8, 0, 8].some(o => netted(s + o, side) || track.gapAt(m, s + o, side * m.hw[i]))) continue;
+      if (m.ramps.some(q => s > q.s0 - 12 && s < q.s1 + 14) || track.routes.some(r => r !== m && r.side?.entry === 'fork' && (Math.abs(s - r.forkS0) < 40 || Math.abs(s - r.forkS1) < 30))) continue;
+      const out = ledge(s, side); if (out < 0) continue; const spot = P(m, s, side * (m.at(m.hw, s) + out + 1.2)); if (!free(spot.x, spot.z) || near(spot.x, spot.z, 4)) continue;
+      // clear of every road, also of a side route that runs close by
+      if ([-8, -4, 0, 4, 8].some(o => { const q = P(m, s + o, side * (m.at(m.hw, s + o) + out + 1.4)); terrain.height(q.x, q.z); return terrain.near.out < 2.2; })) continue;
+      const id = track.sectionAt(s).id, wild = id === 'avalanche' || id === 'summit', what = wild ? 1 + kind % 2 : e === 'ice' ? (kind % 2 ? 1 : 0) : kind % 3; kind++; bare = 0; keep.push({ x: spot.x, z: spot.z, r: 7.5 });
+      const on = (name: string, ds: number, o: number, face: number, scale = 1, sink = 0.05): void => { beside(name, s + ds, side * (m.at(m.hw, s + ds) + out + o), face, scale, sink); };
+      const fan = (ds: number, o: number, turn: number): void => { const q = s + ds, a = P(m, q, side * (m.at(m.hw, q) + out + o)); fans.push({ s: q, x: a.x, y: terrain.height(a.x, a.z), z: a.z, yaw: m.at(m.yaw, q) + side * Math.PI / 2 + side * turn }); };
+      if (what === 0) {
+        for (let k = -1; k <= 1; k++) on('fence', k * 3, 0, Math.PI / 2); on('hay_bale', -5.6, 0.6, g.range(-0.3, 0.3)); on('flag_a', 5.2, 0.3, g.range(-0.4, 0.4), 0.95);
+        const n = 3 + g.int(3); for (let k = 0; k < n; k++) fan(-3.6 + k * 1.75 + g.range(-0.25, 0.25), g.range(0.9, 1.8), 0.55 + g.range(-0.3, 0.3));
+      } else if (what === 1) {
+        on('hay_bale', -1.6, 0.1, g.range(-0.2, 0.2)); on('hay_bale', 0.4, 0.2, g.range(-0.2, 0.2)); on('hay_bale', 2.5, 0.1, 1.4 + g.range(-0.2, 0.2)); on('flag_a', -3.4, 0.5, g.range(-0.4, 0.4), 1.1); on('barrel', 4.3, 0.5, g.range(0, 6));
+        if (!wild) { fan(-0.4, 1.7, 0.7); if (g.next() < 0.6) fan(1.4, 1.6, 0.5); }
+      } else {
+        on(CRATES[g.int(2)], -1.0, 0.5, g.range(0, 1.5)); on(CRATES[g.int(2)], 0.7, 0.8, g.range(0, 1.5), 0.9); on('barrel', 2.2, 0.4, g.range(0, 6)); on('barrel', 3.3, 1.0, g.range(0, 6)); on('fence', -4, 0, Math.PI / 2); on('fence', -7, 0, Math.PI / 2);
+      }
+    } }
   // --- the end of the valley: a big lodge closes the view behind the finish
   if (v0 >= 0) for (const [n, back, d, k] of [['chalet', 16, 0, 1.5], ['cabin_a', 4, -21, 1.15], ['cabin_b', 6, 21, 1.15]] as const) if (lib.has(n)) {
     const e = m.length - 2, p = P(m, e, d), x = p.x + m.at(m.fx, e) * back, z = p.z + m.at(m.fz, e) * back, r = lib.bounds(n).radius * k; let lo = 1e9; for (const [ax, az] of [[0, 0], [5, 0], [-5, 0], [0, 5], [0, -5]]) lo = Math.min(lo, terrain.height(x + ax, z + az));
