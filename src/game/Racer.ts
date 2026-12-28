@@ -89,9 +89,11 @@ export class RacerView {
     let tx = -this.pitch + this.brake * 0.035, ty = spin, tz = this.roll;
     if (s.trick >= 0) { const t = s.trick % 6; if (t === 0 || t === 3) ty += turn * (s.index % 2 ? 1 : -1); else if (t === 1) tz += turn * (s.index % 2 ? 1 : -1); else if (t === 4) tx -= turn; }
     tx += this.flip; if (this.flip) tz += Math.sin(this.flip * 0.5) * 0.5;
+    // in the avalanche: up to the chest in snow and thrown about like a cork
+    const bury = s.buried; if (bury > 0) { tz += bury * (Math.sin(time * 5.1) * 0.27 + Math.sin(time * 8.3 + 1) * 0.08); tx += bury * (Math.sin(time * 3.9 + 0.7) * 0.20 - 0.06); ty += bury * Math.sin(time * 2.9) * 0.22; }
     this.sled.root.quaternion.setFromEuler(_e.set(tx, ty, tz, 'YXZ'));
     // somersaults turn around the middle, not around the runners
-    const c = 0.55 * (1 - Math.cos(tx)) + 0.5 * (1 - Math.cos(tz)); this.sled.root.position.set(s.buried * Math.sin(time * 9) * 0.05, c * 0.9 + (s.buried > 0 ? -0.25 * s.buried : 0), 0);
+    const c = 0.55 * (1 - Math.cos(tx)) + 0.5 * (1 - Math.cos(tz)); this.sled.root.position.set(bury * Math.sin(time * 6) * 0.12, c * 0.9 - bury * (0.52 - 0.14 * Math.sin(time * 4.3)), 0);
     // ---- sled
     this.bounce *= Math.exp(-7 * dt);
     this.boosters += ((s.boosterT > 0 ? 1 : 0) - this.boosters) * k(9);

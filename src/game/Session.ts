@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { AVALANCHE, GROOMER, HIT, SIM, SPEED } from '../tuning';
 import { CAPYS, SLEDS, color, type ItemId, type SledId } from '../shared/roster';
 import { Race, type Entrant } from '../sim/race';
-import { Rng, clamp, clamp01, lerp, smooth, wrapPi } from '../sim/math';
+import { Rng, clamp, clamp01, lerp, smooth, smoothstep, wrapPi } from '../sim/math';
 import { CapybaraView } from '../render/capybara/CapybaraView';
 import type { Sled } from '../sim/sled';
 import type { SimEvent } from '../sim/events';
@@ -54,7 +54,7 @@ export class Session {
   private readonly items: Projectiles; private readonly yeti: YetiView; private yetiKind = '';
   private readonly sounds: SledSound[] = []; private readonly loops = new Map<LoopName, LoopHandle>();
   private readonly mark = markMaterial();
-  private acc = 0; private alpha = 0; private phaseT = 0; private slow = 1; private stop = 0; private flash = 0; private chroma = 0; private fade = 0; private goT = 9; private banner = ''; private bannerT = 0; private radial = 0;
+  private acc = 0; private alpha = 0; private phaseT = 0; private slow = 1; private stop = 0; private flash = 0; private under = 0; private chroma = 0; private fade = 0; private goT = 9; private banner = ''; private bannerT = 0; private radial = 0;
   private summary: RaceSummary | null = null; private podium: Podium | null = null;
   private readonly stats = { tricks: 0, driftBoosts: 0, hitsGiven: 0, hitsTaken: 0, routes: new Set<string>(), topKmh: 0 };
   private near = 0; private readonly rec: GhostRecorder | null = null; private readonly ghost: GhostPlayer | null = null; private readonly lesson: Lesson | null = null;
@@ -267,7 +267,10 @@ export class Session {
     // ---- picture mood
     this.flash *= Math.exp(-5 * dt); this.chroma *= Math.exp(-3 * dt); if (this.phase !== 'intro') this.fade = Math.max(0, this.fade - dt * 2.4);
     this.radial += ((racing ? clamp01((sp - 1.25) * 1.3) * 0.34 + boost * 0.2 : 0) - this.radial) * (1 - Math.exp(-6 * dt));
-    const L = this.look, base = w.theme.look; L.radial = this.radial; L.flash = this.flash + (me.buried > 0 ? me.buried * 0.10 : 0); L.chroma = this.chroma; L.fade = this.fade; L.exposure = (base.exposure ?? 1) * (1 + w.inside * 0.12) * (1 - 0.17 * this.gloom); L.saturation = (base.saturation ?? 1.1) * (1 - race.mountain.weather * 0.08);
+    // swallowed by the avalanche: first it is dark and blue under the snow, then light breaks through
+    const was = this.under; this.under = me.buried > 0.05 ? this.under + dt : 0; if (was < 0.62 && this.under >= 0.62) this.flash = Math.max(this.flash, 0.42);
+    const dark = this.under > 0 ? smoothstep(0, 0.14, this.under) * (1 - smoothstep(0.56, 0.86, this.under)) : 0;
+    const L = this.look, base = w.theme.look; L.radial = this.radial; L.flash = this.flash + (me.buried > 0 ? me.buried * 0.10 : 0); L.chroma = this.chroma; L.fade = this.fade; L.exposure = (base.exposure ?? 1) * (1 + w.inside * 0.12) * (1 - 0.17 * this.gloom) * (1 - 0.56 * dark); L.warmth = (base.warmth ?? 0) - 3.4 * dark; L.saturation = (base.saturation ?? 1.1) * (1 - race.mountain.weather * 0.08);
   }
 
   // ------------------------------------------------------------------ sound

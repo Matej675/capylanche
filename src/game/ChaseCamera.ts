@@ -48,6 +48,7 @@ export class ChaseCamera {
     this.fov += (CAMERA.fov + wide * CAMERA.fovSpeed + boost * CAMERA.fovBoost + this.kick * 6 - this.fov) * k(6);
     this.slide += (s.driftDir * -0.75 - this.slide) * k(3.5);
     this.roll += ((s.busy ? 0 : s.steer * 0.022 + s.driftDir * 0.035) - this.roll) * k(5);
+    if (s.buried > 0.05 && this.shakeOn) { this.roll += s.buried * Math.sin(this.t * 3.1) * 0.55 * dt; this.trauma = Math.max(this.trauma, 0.34 * s.buried); }
     const slope = s.grounded ? clamp(s.vy / Math.max(10, s.speed), -0.65, 0.35) : clamp(s.vy / Math.max(14, s.speed), -0.55, 0.25);
     this.slope += (slope - this.slope) * k(s.grounded ? 5 : 2.6);
     // height follows on a critically damped spring so bumps are felt, not seen
