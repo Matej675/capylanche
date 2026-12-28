@@ -289,7 +289,7 @@ export class CapybaraView {
     q2.invert().multiply(q1); if (look < 1) { e.set(c[9], ly * .5, c[11]); q0.setFromEuler(e); q2.slerp(q0, 1 - look); }
     const hw = Math.min(1, Math.abs(q2.w)), ha = 2 * Math.acos(hw); if (ha > 1.35) q2.slerp(Q_ID, 1 - 1.35 / ha); B.head.quaternion.copy(q2);
     // the launcher lies on the right shoulder; the paw goes to its grip wherever the barrel points
-    const sm = this.shoulderMount; v1.set(-.352, .172, .0); v1.applyQuaternion(chestQ).add(chestP); sm.position.copy(v1); e.set(clamp(-p.lookPitch * .5, -.3, .3), 0, 0); sm.quaternion.setFromEuler(e); sm.quaternion.slerp(chestQ, 1 - Math.max(.75, p.aim));
+    const sm = this.shoulderMount; v1.set(-.405, .118, .0); v1.applyQuaternion(chestQ).add(chestP); sm.position.copy(v1); e.set(clamp(-p.lookPitch * .5, -.3, .3), 0, 0); sm.quaternion.setFromEuler(e); sm.quaternion.slerp(chestQ, 1 - Math.max(.75, p.aim));
     if (p.aim > .002) { const w = p.aim * (1 - ss(.95, 1.4, Math.abs(p.aimYaw))); v2.set(Math.sin(p.aimYaw) * p.aimZ, p.aimY - .035, Math.cos(p.aimYaw) * p.aimZ).applyQuaternion(sm.quaternion).add(sm.position); c[C.HR] += (v2.x - c[C.HR]) * w; c[C.HR + 1] += (v2.y - c[C.HR + 1]) * w; c[C.HR + 2] += (v2.z - c[C.HR + 2]) * w; }
     // a rein falls when its paw is elsewhere
     this.free[0] = this.hasL ? ss(.07, .20, Math.hypot(c[C.HL] - this.gL.x, c[C.HL + 1] - this.gL.y, c[C.HL + 2] - this.gL.z)) : 0; this.free[1] = this.hasR ? ss(.07, .20, Math.hypot(c[C.HR] - this.gR.x, c[C.HR + 1] - this.gR.y, c[C.HR + 2] - this.gR.z)) : 0;

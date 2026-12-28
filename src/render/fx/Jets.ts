@@ -32,12 +32,12 @@ void main() {
   float x = vUv.x + sway;
   float n = vnoise(vec2(x * 2.6 + vS * 9.0, y * 3.4 - t)) * 0.5 + vnoise(vec2(x * 5.6 - vS * 5.0, y * 7.5 - t * 1.6)) * 0.32 + vnoise(vec2(x * 12.0 + vS, y * 15.0 - t * 2.3)) * 0.18;
   // body: opens quickly behind the nozzle, then breaks up into licking tongues
-  float w = 0.40 + 0.42 * smoothstep(0.0, 0.35, y);
+  float w = 0.46 + 0.36 * smoothstep(0.0, 0.35, y);
   float hot = (1.0 - abs(x) / w) * (1.0 - 0.35 * y) + (n - 0.5) * (0.5 + 1.9 * y) - 0.62 * y * y;
-  float body = smoothstep(0.0, 0.62, hot) * smoothstep(0.0, 0.09, y) * (1.0 - smoothstep(0.8, 1.0, y));
-  float core = smoothstep(0.55, 1.05, hot) * (1.0 - smoothstep(0.10, 0.52, y)) * smoothstep(0.02, 0.1, y);
+  float body = smoothstep(0.0, 0.62, hot) * smoothstep(0.0, 0.035, y) * (1.0 - smoothstep(0.8, 1.0, y));
+  float core = smoothstep(0.55, 1.05, hot) * (1.0 - smoothstep(0.16, 0.66, y)) * smoothstep(0.0, 0.05, y);
   float edge = 1.0 - smoothstep(0.8, 1.0, abs(vUv.x));
-  vec3 col = vC.rgb * (body * (0.35 + 0.95 * body * n)) * 1.15 + mix(vC.rgb, vec3(length(vC.rgb)), 0.6) * core;
+  vec3 col = vC.rgb * (body * (0.35 + 0.95 * body * n)) * 1.15 + mix(vC.rgb, vec3(length(vC.rgb)), 0.72) * core;
   if (vC.a > 0.5) { // rocket motor: blue-white root and shock diamonds
     float dia = pow(max(cos(y * 26.0 - 0.6), 0.0), 3.0) * (1.0 - smoothstep(0.0, 0.62, y)) * (1.0 - smoothstep(0.0, 0.34, abs(vUv.x)));
     col += vec3(7.0, 4.6, 2.4) * dia + vec3(0.7, 1.6, 5.0) * (1.0 - smoothstep(0.03, 0.22, y)) * body * 0.8;

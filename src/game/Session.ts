@@ -299,7 +299,7 @@ export class Session {
     if (this.podium) { const l = w.lamp, f = this.podium.focus; l.color.set(0xffc58a); l.intensity = 46; l.position.set(f.x + (cam.position.x - f.x) * 0.62, f.y + 3.0, f.z + (cam.position.z - f.z) * 0.62); }
     // ---- picture mood
     this.flash *= Math.exp(-5 * dt); this.chroma *= Math.exp(-3 * dt); if (this.phase !== 'intro') this.fade = Math.max(0, this.fade - dt * 2.4);
-    this.radial += ((racing ? clamp01((sp - 1.25) * 1.3) * 0.34 + boost * 0.2 : 0) - this.radial) * (1 - Math.exp(-6 * dt));
+    this.radial += ((racing ? clamp01((sp - 1.25) * 1.3) * 0.25 + boost * 0.17 : 0) - this.radial) * (1 - Math.exp(-6 * dt));
     // one look back when the avalanche breaks loose; if the player is tumbling or in the air just then, it waits a moment
     if (this.lookT > 0) { this.lookT -= dt; const g = me.progress - race.mountain.avalanche.front; if (this.phase !== 'race' || me.finished) this.lookT = 0; else if (!me.busy && me.grounded && g > 15 && g < 160) { this.lookT = 0; this.camera.rear = AVALANCHE.lookBack; race.handsOff = AVALANCHE.lookBack + 0.12; } }
     // swallowed by the avalanche: first it is dark and blue under the snow, then light breaks through

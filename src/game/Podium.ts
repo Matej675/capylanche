@@ -7,6 +7,7 @@ import type { World } from '../render/world/World';
 import { CapybaraView } from '../render/capybara/CapybaraView';
 import { defaultPose, type DriverPose } from '../render/capybara/types';
 import { SledView } from '../render/sled/SledView';
+import { makeItem } from '../render/items/ItemModels';
 import type { Assets } from './assets';
 import type { ChaseCamera } from './ChaseCamera';
 import type { RaceSummary } from './types';
@@ -38,6 +39,8 @@ export class Podium {
     const stands = (props.extra('podium').stands as number[][] | undefined) ?? [[0, 1.05, 0], [-1.75, 0.75, 0], [1.75, 0.5, 0]];
     sum.results.forEach((r, i) => {
       const o = new THREE.Group(), top = i < 3, v = new CapybaraView(assets.capys, r.capy, r.outfit, { lod: top ? 0 : 1, shells: top ? [4, 8, 11][level] : 0 }), pose = defaultPose(); pose.mode = 'stand'; pose.cheer = [3, 1, 2, 2, 0, 1, 2, 0][i]; o.add(v.root); this.root.add(o);
+      // everybody has something of their own to do: the fourth drinks mate, the fifth waves to the crowd, the sixth blows the horn, the seventh claps, the last hangs its head
+      if (i === 3) v.rightPaw.add(makeItem('mate', 1)); if (i === 5) v.rightPaw.add(makeItem('horn', 1));
       if (top) { o.position.set(stands[i][0], stands[i][1] + 0.1, stands[i][2]); o.scale.setScalar([1.14, 0.96, 0.92][i]); }
       else { const k = i - 3, side = k % 2 ? 1 : -1, row = Math.floor(k / 2); o.position.set(side * (3.5 + row * 1.2), 0, -0.9 - row * 0.8); o.rotation.y = -side * (0.5 + row * 0.12); }
       const sh = new THREE.Mesh(this.spot, this.spotMat); sh.position.set(o.position.x, o.position.y + (top ? 0.01 : 0.07), o.position.z + 0.06); sh.scale.setScalar(o.scale.x); sh.renderOrder = 2; this.root.add(sh);
@@ -50,9 +53,15 @@ export class Podium {
     this.t += dt; const T = this.t, r = this.root, yaw = r.rotation.y;
     for (const q of this.people) {
       q.t += dt; const hop = q.place === 1 ? Math.abs(Math.sin(q.t * 4.2)) ** 1.5 * 0.05 * clamp01(T - 0.5) : 0; q.o.position.y = q.y + hop; q.p.bounce = q.place === 1 ? Math.max(0, 0.6 - hop * 18) * 0.6 : 0;
-      q.p.celebrate = q.place <= 3 ? 1 : 0.35 + 0.35 * Math.sin(q.t * 1.5); q.p.wave = q.place > 3 ? Math.max(0, Math.sin(q.t * 0.9 + q.place * 1.9)) : q.place === 3 ? clamp01(1.6 * Math.sin(q.t * 0.8 + 1.4)) : 0;
+      q.p.celebrate = q.place <= 3 ? 1 : 0.35 + 0.35 * Math.sin(q.t * 1.5); q.p.wave = q.place > 3 ? Math.max(0, Math.sin(q.t * 0.9 + q.place * 1.9)) : q.place === 3 ? clamp01(0.5 + 1.6 * Math.sin(q.t * 0.8 - 1.2)) : 0;
       // heads half turned: the eyes of a capybara sit on the sides, straight from the front they are hardly seen
-      q.p.lookYaw = q.place > 3 ? 0.34 * Math.sin(q.t * 0.6 + q.place * 2.3) : [0.42 * Math.max(-1, Math.min(1, 1.8 * Math.sin(q.t * 0.55 + 0.9))), -0.46, 0.46][q.place - 1] + Math.sin(q.t * 0.5) * 0.1; q.p.lookPitch = q.place > 3 ? 0.2 : 0.1; q.p.sad = q.place === 8 ? 0.8 : 0; if (q.place === 8) { q.p.celebrate = 0; q.p.wave = 0; }
+      q.p.lookYaw = q.place > 3 ? 0.34 * Math.sin(q.t * 0.6 + q.place * 2.3) : [0.42 * Math.max(-1, Math.min(1, 1.8 * Math.sin(q.t * 0.55 + 0.9))), -0.46, 0.46][q.place - 1] + Math.sin(q.t * 0.5) * 0.1; q.p.lookPitch = q.place > 3 ? 0.2 : 0.1;
+      if (q.place === 4) { const k = (q.t + 1.2) % 5; q.p.sipT = k < 3.4 ? k / 3.4 : -1; q.p.celebrate = 0; q.p.wave *= q.p.sipT < 0 ? 1 : 0; }
+      if (q.place === 3) q.p.celebrate = 1 - q.p.wave;   // cheering takes both paws
+      if (q.place === 5) { q.p.celebrate = 0; q.p.wave = clamp01(0.75 + 1.6 * Math.sin(q.t * 0.7 + 1)); }
+      if (q.place === 6) { const k = (q.t + 0.5) % 3.6; q.p.hornT = k < 2.6 ? k / 2.6 : -1; q.p.celebrate = 0; q.p.wave = 0; }
+      if (q.place === 7) { q.p.celebrate = 0.85; q.p.wave = 0; }
+      q.p.sad = q.place === 8 ? 0.8 : 0; if (q.place === 8) { q.p.celebrate = 0; q.p.wave = 0; }
       // the winner holds the cup from below with both paws and lifts it a little. It sits where the paws really are, whatever build the winner has
       if (q.place === 1) { const up = 0.5 + 0.5 * Math.sin(q.t * 3.6), w = 0.05 * Math.sin(q.t * 1.8), y = 0.60 + 0.08 * up; this.hl.set(w + 0.120, y, 0.52); this.hr.set(w - 0.120, y, 0.52); q.v.setHands(this.hl, this.hr); }
       q.v.update(dt, q.p);
