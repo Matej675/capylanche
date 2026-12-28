@@ -35,7 +35,7 @@ export class SettingsScreen extends Screen {
     choice('120 Hz', 'hz', 'fps120', [[false, 'Off'], [true, 'On']]);
     choice('Camera shake', 'shake', 'shake', [[true, 'On'], [false, 'Off']]);
     choice('Steering help', 'assist', 'assist', [['auto', 'On Easy'], ['on', 'Always'], ['off', 'Never']]);
-    if (ui.vibrates) choice('Vibration', 'vibrate', 'vibration', [[true, 'On'], [false, 'Off']]);
+    choice(ui.vibrates ? 'Vibration' : 'Phone clicks', 'vibrate', 'vibration', [[true, 'On'], [false, 'Off']]);   // iPhones cannot vibrate from a web page, they knock softly instead
     slider('Joystick size', 'stick', 'stick', 0.8, 1.25, 0.05, () => ui.sfx('uiTick'));
     slider('Button size', 'buttons', 'buttons', 0.8, 1.25, 0.05, () => ui.sfx('uiTick'));
     const n = L.length, half = Math.ceil(n / 2);

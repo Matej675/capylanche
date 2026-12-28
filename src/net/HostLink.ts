@@ -15,7 +15,7 @@
 //               connected: phone linked and sending                    lost: had a phone, it went quiet; keep showing the QR code
 //               offline: pairing service unreachable, retrying by itself (never reported while a phone is connected)
 //   error       '' or one friendly sentence for the pairing screen
-//   phone       { vibrate, ua } of the connected phone, or null. Hide the vibration setting if vibrate is false.
+//   phone       { vibrate, ua } of the connected phone, or null. Without vibration the phone knocks softly instead.
 //   rtt         smoothed round trip in ms;  inputHz  packets per second from the phone
 //
 // Input

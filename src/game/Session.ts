@@ -227,6 +227,13 @@ export class Session {
     const fx = r.at(r.fx, p.s), fz = r.at(r.fz, p.s), k = over / (Math.hypot(fx, fz) || 1) * (right ? 1 : -1); q.x += fz * k; q.z -= fx * k;
   }
   private readonly cagePlace = { s: 0, d: 0 };
+  /** Groups of spectators along the way: they cheer when the player comes past. */
+  private groups: { s: number; x: number; y: number; z: number; n: number; done: boolean }[] | null = null;
+  private cheers(me: { p: { s: number }; route: unknown }): void {
+    if (!this.groups) { this.groups = []; for (const f of [...this.d.world.dressing.fans].sort((a, b) => a.s - b.s)) { const g = this.groups.at(-1); if (g && f.s - g.s < 9 && Math.hypot(f.x - g.x, f.z - g.z) < 14) g.n++; else this.groups.push({ s: f.s, x: f.x, y: f.y + 1, z: f.z, n: 1, done: false }); } }
+    if (me.route !== this.race.track.main) return;
+    for (const g of this.groups) { const d = g.s - me.p.s; if (d > 40) g.done = false; else if (!g.done && d < 22) { g.done = true; if (d > -6) this.d.audio.playAt('crowdBurst', g.x, g.y, g.z, { volume: 0.22 + 0.07 * Math.min(6, g.n), rate: 1.12 - 0.02 * g.n, refDistance: 9 }); } }
+  }
 
   /** The body of the avalanche: across the valley behind the player, and along both sides past the player. */
   private snowWall(front: number, grow: number, near: number, gap: number): void {
@@ -286,7 +293,7 @@ export class Session {
     const amb = (n: LoopName, v: number, at?: { x: number; y: number; z: number }): void => { let l = this.loops.get(n); if (!l) { if (v < 0.02) return; l = A.loop(n); this.loops.set(n, l); l.volume = 0; } l.volume += (v - l.volume) * Math.min(1, dt * 3); if (at) l.set(at.x, at.y, at.z); if (v < 0.02 && l.volume < 0.02) { l.stop(0.2); this.loops.delete(n); } };
     const p = me.progress, t = race.track, end = clamp01(1 - (t.finish - p) / 260); if (this.paused) return;
     amb('startWind', race.time < 14 ? 0.8 * clamp01(1 - race.time / 14) : 0); amb('forest', space === 'forest' ? 0.7 : 0); amb('cave', inside && w.insideKind === 'cave' ? 0.9 : 0); amb('mine', inside && w.insideKind === 'mine' ? 0.9 : 0); amb('village', end * 0.7);
-    const fp = t.pointOn(t.main, t.finish + 4, 0, 2); amb('crowd', clamp01(end * 1.6) * (me.finished ? 1 : 0.7), fp);
+    this.cheers(me); const fp = t.pointOn(t.main, t.finish + 4, 0, 2); amb('crowd', clamp01(end * 1.6) * (me.finished ? 1 : 0.7), fp);
     if (!this.hud.finalText && p > t.finish - 345 && this.phase === 'race') { this.hud.finalText = true; A.play('finalCue'); }
     { const g = race.mountain.groomers[0]; if (g) { const d = Math.hypot(g.x - me.x, g.z - me.z); amb('groomer', d < 190 ? 0.55 + 0.45 * g.speed / GROOMER.speed : 0, g); } }
     const a = race.mountain.avalanche; if (a.active) { const q = t.pointOn(t.main, Math.min(a.front, t.main.length - 1), 0, 2); amb('avalanche', a.stopped ? 0 : clamp01(a.t), q); }

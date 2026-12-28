@@ -11,9 +11,27 @@ let wake: WakeSentinel | null = null;
 let wantAwake = false;
 let guarded = false;
 
+// iPhones cannot vibrate from a web page. They answer with a short soft knock instead: the longer the buzz would be, the deeper it sounds.
+let sound: AudioContext | null = null, last = 0;
+function knock(pattern: number | number[]): void {
+  if (!sound || sound.state !== 'running' || performance.now() - last < 45) return;
+  last = performance.now();
+  const list = typeof pattern === 'number' ? [pattern] : pattern; let at = sound.currentTime;
+  list.slice(0, 5).forEach((ms, i) => {
+    if (i % 2 === 0) {
+      const k = Math.min(1, ms / 90), o = sound!.createOscillator(), g = sound!.createGain(), end = at + 0.022 + 0.05 * k;
+      o.frequency.setValueAtTime(420 - 230 * k, at); o.frequency.exponentialRampToValueAtTime(150 - 70 * k, end);
+      g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.05 + 0.13 * k, at + 0.003); g.gain.exponentialRampToValueAtTime(0.0001, end);
+      o.connect(g).connect(sound!.destination); o.start(at); o.stop(end + 0.01);
+    }
+    at += ms / 1000;
+  });
+}
+
 export function vibrate(pattern: number | number[]): void {
+  if (!canVibrate) { knock(pattern); return; }
   // Chrome logs an error for every try before the first tap (for example right after a reload).
-  if (!canVibrate || navigator.userActivation?.hasBeenActive === false) return;
+  if (navigator.userActivation?.hasBeenActive === false) return;
   try { navigator.vibrate(pattern); } catch { /* blocked until the first tap */ }
 }
 
@@ -27,6 +45,7 @@ async function keepAwake(): Promise<void> {
 export function onGesture(allowFullscreen: boolean): void {
   wantAwake = true;
   void keepAwake();
+  if (!canVibrate && navigator.maxTouchPoints > 0) { try { sound ??= new AudioContext(); if (sound.state !== 'running') quiet(sound.resume()); } catch { /* no sound on this phone */ } }
   if (!guarded) {
     // An accidental back swipe then lands on this same page.
     guarded = true;
