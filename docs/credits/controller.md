@@ -8,5 +8,6 @@
 Everything else (ice, snow, wool, icons, shapes, stand-in item pictures) was made for this game: modelled and rendered with
 Blender by `tools/blender/controller_kit.py`, `controller_parts.py` and `controller_ui.py`.
 
-Pairing uses the free public PeerJS signalling server (0.peerjs.com) to introduce the two devices, and public STUN servers
+Pairing uses free public servers to introduce the two devices: five Nostr relays (nos.lol, relay.primal.net, nostr.mom,
+relay.snort.social, offchain.pub; the messages are encrypted) and the PeerJS server (0.peerjs.com), plus public STUN servers
 from Google and Cloudflare. After that, phone and tablet talk directly to each other.

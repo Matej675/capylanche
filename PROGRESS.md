@@ -26,7 +26,7 @@ Everything here ran on a computer without a graphics card. Nothing here says any
 | Hats, scarves, colours | `tests/cosmetics.cjs`: 80 combinations, 64 fit checks, passed. Worst overlap 3.7 mm. A scarf that sat too low on Bruno was found and fixed |
 | Music and sound with volumes | `tools/audio/check_audio.py`: OK. 18 MB, no clipping in the finished mix, seamless loops, busy race -14.0 LUFS. **Nobody has heard it** |
 | Every menu finished | `tests/menus.cjs` chooses every single thing in every menu: see below. Menus scored 8.8 |
-| Disconnect and reconnect | `tests/pairing.cjs`: 33 of 33; `e2e` cuts the phone off in the middle of a race and goes on |
+| Disconnect and reconnect | `tests/pairing.cjs`: 33 of 33 (local server); `tests/live-pairing.cjs`: pairs through the real servers, also with each of the five relays alone; `e2e` cuts the phone off in the middle of a race and goes on |
 | No console errors, placeholders, dead buttons | No errors in any test on low, medium or high; no placeholder words in the source; `tests/menus.cjs`: 76 of 76, every choice does something |
 | Five critique loops, final scores 8 or more | 31 loops. Last one: lowest 8.0 (effects), highest 8.8 (menus). Sound judged from its structure only |
 | Within budget | 41 places on High: at most 174 draw calls (250) and 670,000 triangles (700,000) in the main picture. The shadow pass comes on top: up to 103 calls and 299,000 triangles, together never more than 242 calls, but up to 940,000 triangles. Textures 348.9 MB on High, 337.6 on Medium, 326.6 on Low (350); the smoothing buffers on High take another 81 MB |
@@ -84,7 +84,7 @@ The account's 5-hour limit was hit at about 02:35 UTC with seven workers running
 - **Never run on the real tablet or a real phone.** Frame rate, delay, vibration and the feel of the joystick are untested on the devices. All timing here comes from a computer without a graphics card.
 - **Nobody has heard the sound.** Levels, peaks and loop joins are measured, the mix has not been judged by an ear.
 - **Only one course.** Tracks 2 and 3 from the brief do not exist, and the game does not mention them.
-- **The internet is needed for pairing.** The first contact runs through the free public PeerJS server. If it is down, no phone can connect. In networks that forbid devices to talk to each other (guest or hotel Wi-Fi) the connection may fail or lag.
+- **The internet is needed for pairing.** The first contact runs through six free public servers, and one of them is enough. The PeerJS server, once the only one, passed no messages on when the game went online (28 December); `tests/live-pairing.cjs` checks pairing through the real servers. In networks that forbid devices to talk to each other (guest or hotel Wi-Fi) the connection may fail or lag.
 - **A clearly slower player on Normal rides alone about a fifth of the time** (88 % of normal pace). Easy keeps the field closer together.
 - **The avalanche is the hardest picture in the game.** At moments single clouds can still be told apart, mostly in the short look back.
 - Falling into the canyon shows stretched ice on its walls for about a second.

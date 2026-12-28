@@ -9,7 +9,7 @@ Choices made without asking, because the brief says to choose what makes the gam
 
 ## Technology
 - **Shared simulation core.** All race logic (`src/sim`) has no Three.js or browser dependency, so the same code runs in the game and in fast races without graphics. Fixed 120 steps per second, drawn with interpolation.
-- **PeerJS for pairing**, the same approach as the owner's Mario project (ideas reused, that repo was not touched). Its free public server only introduces the two devices to each other. The game itself runs directly between tablet and phone.
+- **Six public servers for pairing, used at the same time.** They only introduce the two devices to each other, then the game runs directly between tablet and phone. At first this was the PeerJS server alone. On the first day online that server accepted connections but passed no messages on, so no phone could pair. Now every message also goes through five independent Nostr relays, and any single one is enough. Relays are readable by anyone, so the messages are encrypted with a key made from the room code. A four-character code keeps out curious readers, not a determined attacker, and there is nothing private in them beyond network addresses.
 - **WebGL2, not WebGPU**, as the brief prefers reliability.
 - **Images are WebP, not GPU-compressed (KTX2).** The transcoder would add a download, a worker and a new way to fail, and texture memory stays under the budget without it (figures in `PROGRESS.md`).
 - **Reflections come from the finished picture itself.** Ice and hot water mark their pixels, and the last pass follows the mirrored line of sight through the depth buffer. No extra draw calls, and only pixels with ice cost anything. What is outside the screen cannot be mirrored. On Low quality it is off.

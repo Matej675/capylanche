@@ -290,7 +290,8 @@ The alphorn is built from the two Freesound recordings 507468 and 784885 below.
 Everything else (ice, snow, wool, icons, shapes, stand-in item pictures) was made for this game: modelled and rendered with
 Blender by `tools/blender/controller_kit.py`, `controller_parts.py` and `controller_ui.py`.
 
-Pairing uses the free public PeerJS signalling server (0.peerjs.com) to introduce the two devices, and public STUN servers
+Pairing uses free public servers to introduce the two devices: five Nostr relays (nos.lol, relay.primal.net, nostr.mom,
+relay.snort.social, offchain.pub; the messages are encrypted) and the PeerJS server (0.peerjs.com), plus public STUN servers
 from Google and Cloudflare. After that, phone and tablet talk directly to each other.
 
 ## Credits: software
@@ -299,6 +300,7 @@ from Google and Cloudflare. After that, phone and tablet talk directly to each o
 |---|---|---|---|---|
 | three.js | 3D rendering | three.js authors | MIT | https://threejs.org |
 | PeerJS | connection between phone and tablet | Michelle Bu, Eric Zhang and contributors | MIT | https://peerjs.com |
+| @noble/secp256k1 | signs the pairing messages | Paul Miller | MIT | https://github.com/paulmillr/noble-secp256k1 |
 | qrcode-generator | QR code | Kazuhiko Arase | MIT | https://github.com/kazuhikoarase/qrcode-generator |
 | M PLUS Rounded 1c | text in the menus | The M+ FONTS Project Authors | SIL Open Font License 1.1 | https://github.com/coz-m/MPLUS_FONTS |
 | Rammetto One | headlines and numbers | Vernon Adams | SIL Open Font License 1.1 | https://github.com/google/fonts/tree/main/ofl/rammettoone |

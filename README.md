@@ -57,6 +57,7 @@ npx tsx tools/company.ts 12 normal 0.96      # how many rivals are around the pl
 npx tsx tools/bends.ts                       # length and radius of every bend
 NODE_PATH=$(npm root -g) node tools/cost.cjs 5000 high     # draw calls and triangles at a place on the course
 NODE_PATH=$(npm root -g) node tools/memory.cjs high        # graphics memory
+NODE_PATH=$(npm root -g) node tests/live-pairing.cjs # pairs through the real public servers; the other tests use a local one
 NODE_PATH=$(npm root -g) node tests/pairing.cjs     # also: controller, cosmetics, menus, ghost, e2e, soak
 ```
 The browser checks need Playwright. `e2e` starts its own server and plays the built game from a subfolder, so run `npm run build` first. All others, and the picture tools, need `npm run dev` running.

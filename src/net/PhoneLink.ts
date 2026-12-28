@@ -12,7 +12,7 @@ export type PhoneLinkState = 'idle' | 'connecting' | 'connected' | 'reconnecting
 /** no-internet: pairing service unreachable. no-game: nobody has this code. blocked: found it, but no direct route. */
 export type PhoneLinkError = '' | 'no-internet' | 'no-game' | 'blocked' | 'unsupported';
 
-const ATTEMPT_EVERY_MS = 3000;
+const ATTEMPT_EVERY_MS = 4000;
 const ATTEMPT_LIFE_MS = 12000;
 /** First connection: how long to try before saying something is wrong (trying continues in the background). */
 const FAIL_AFTER_MS = 9000;
@@ -113,7 +113,7 @@ export class PhoneLink {
   private attempt(): void {
     if (typeof RTCPeerConnection === 'undefined') { this.fail('unsupported'); return; }
     this.lastAttempt = performance.now();
-    while (this.attempts.length > 3) this.close(this.attempts[0]);
+    while (this.attempts.length > 2) this.close(this.attempts[0]);
     const host = peerIdForCode(this.code);
     const cid = randomToken();
     const pc = new RTCPeerConnection(rtcConfig());
