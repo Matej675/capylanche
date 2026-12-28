@@ -280,15 +280,17 @@ export class Rival {
       // every rival likes its own place around the player, so there is always somebody to chase and somebody behind.
       // The places drift slowly, otherwise the order would never change
       // the nearest free place counts: the first rival takes the first one and so on, so a gap in front of the player always closes
-      const slots = this.cfg.company; let k = 0;
-      for (const o of this.race.sleds) { if (o === player || o.finished) continue; if (o !== this.sled && o.progress > this.sled.progress) k++; }
+      const slots = this.cfg.company; let k = 0, front = this.sled.progress - player.progress;
+      for (const o of this.race.sleds) { if (o === player || o.finished) continue; front = Math.max(front, o.progress - player.progress); if (o !== this.sled && o.progress > this.sled.progress) k++; }
       const late = clamp01((player.progress / this.race.track.def.finish - 0.68) / 0.24);
-      const lead = this.sled.progress - player.progress, own = k < slots.length ? slots[k] - this.cfg.settle * late : clamp(lead, -this.cfg.free, slots[slots.length - 1]);
-      const slot = own + 9 * Math.sin(this.race.time * 0.13 + this.sled.index * 1.7 + this.shuffle);
+      const lead = this.sled.progress - player.progress, duel = CHASE.place - k * CHASE.second + CHASE.swing * Math.sin(this.race.time * 6.2832 / CHASE.period + this.shuffle);
+      // you lead, or the leader is within reach: the best of them fight for the place beside you instead of running away. Otherwise everybody goes for a place of his own
+      const own = front < CHASE.reach && k < 3 ? duel : k < slots.length ? slots[k] - this.cfg.settle * late : clamp(lead, -this.cfg.free, slots[slots.length - 1]);
+      const slot = own + (front < CHASE.reach ? 3 : 9) * Math.sin(this.race.time * 0.13 + this.sled.index * 1.7 + this.shuffle);
       // gentle while the player can see it, a little firmer once a rival is out of sight. Waiting for the player may be a bit stronger than catching up
       const off = player.progress + slot - this.sled.progress, gap = clamp(off / CATCH_UP_DISTANCE, -1, 1) * (1 + (off > 0 ? 0.2 : this.cfg.wait) * clamp01((Math.abs(off) - CATCH_UP_DISTANCE) / 70));
-      // you lead: the two best pursuers try a little harder until they are on your heels, so the last third is never lonely
-      if (k < 2 && lead < 0) p *= 1 + CHASE.help * clamp01((-lead - CHASE.near - k * 9) / CHASE.over);
+      // the pursuers of a leader try a little harder while they are out of the picture; once beside you they have no help at all
+      if (k < 2 && lead < duel && lead < 0) p *= 1 + CHASE.help * clamp01((duel - lead) / CHASE.over);
       p *= gap > 0 ? 1 + this.cfg.catchUp * gap : 1 + this.cfg.holdBack * gap;
     }
     return p;

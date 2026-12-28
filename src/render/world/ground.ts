@@ -159,28 +159,62 @@ export function groundMaterial(tx: GroundTextures, look: GroundLook, sunDir: THR
           vec2 p1 = p, p2 = p;
           #else
           vec2 p1 = p, p2 = p; if (!hang) { p1 = p - in_.xz * 0.55; p2 = p - in_.xz * 1.9; sd = smoothstep(0.80, 0.62, N.y); }
-          bool sx = abs(N.x) > abs(N.z);
-          #define SIDE(v) (sx ? (v).zy : (v).xy)
           #endif
           vec2 q = p * 0.115; vec3 i1 = texture2D(tIce, q).xyz, in1 = texture2D(tIceN, q).xyz; vec3 dp = texture2D(tIce, p1 * 0.074 + 0.31).xyz; float dp2 = texture2D(tIce, p2 * 0.031 + 0.7).x;
           #if !(defined(INSIDE) && !defined(ROAD))
-          // walls: two sizes of the network, in patches, so that nothing repeats
-          if (sd > 0.01) { vec3 w1 = vWp - in_ * 0.55, w2 = vWp - in_ * 1.9; float big_ = smoothstep(0.38, 0.62, texture2D(tSnow, SIDE(vWp) * 0.011 + 0.37).z); vec3 iw = mix(texture2D(tIce, SIDE(vWp) * 0.115).xyz, texture2D(tIce, mat2(0.81, -0.59, 0.59, 0.81) * SIDE(vWp) * 0.043).xyz, big_); i1 = mix(i1, iw, sd); in1 = mix(in1, texture2D(tIceN, SIDE(vWp) * 0.115).xyz, sd); dp = mix(dp, texture2D(tIce, SIDE(w1) * 0.074 + 0.31).xyz, sd); dp2 = mix(dp2, texture2D(tIce, SIDE(w2) * 0.031 + 0.7).x, sd); }
+          // Walls: seen from the side, along x and along z, and melted into each other where the wall turns. The layers below slide along with the
+          // view only a little and in the plane of the picture: measured on the uneven surface itself they used to swirl like marble.
+          float strata = 0.5, ledge_ = 0.0, softW = 0.0, fineW = 0.0;
+          if (sd > 0.01) {
+            float wz = smoothstep(-0.16, 0.16, abs(N.z) - abs(N.x)); vec3 a1 = vec3(0.0), an = vec3(0.0), ap = vec3(0.0); float a2 = 0.0, as_ = 0.0, al_ = 0.0; vec3 gx = dFdx(vWp), gy = dFdy(vWp);
+            for (int ax_ = 0; ax_ < 2; ax_++) { float w_ = ax_ == 0 ? 1.0 - wz : wz; if (w_ < 0.004) continue;
+              vec2 u_ = ax_ == 0 ? vWp.zy : vWp.xy, ux = ax_ == 0 ? gx.zy : gx.xy, uy = ax_ == 0 ? gy.zy : gy.xy, sl = (ax_ == 0 ? V.zy / max(abs(V.x), 0.45) : V.xy / max(abs(V.z), 0.45));
+              a1 += w_ * textureGrad(tIce, u_ * 0.115, ux * 0.115, uy * 0.115).xyz; an += w_ * (textureGrad(tIceN, u_ * 0.115, ux * 0.115, uy * 0.115).xyz * 0.6 + textureGrad(tIceN, u_.yx * 0.43, ux.yx * 0.43, uy.yx * 0.43).xyz * 0.4);
+              softW += w_ * textureGrad(tIce, u_ * 0.115, ux * 0.92, uy * 0.92).x;
+              #if DETAIL > 0
+              fineW += w_ * clamp((textureGrad(tIce, u_.yx * 0.41 + 0.4, ux.yx * 0.41, uy.yx * 0.41).x - textureGrad(tIce, u_.yx * 0.41 + 0.4, ux.yx * 3.3, uy.yx * 3.3).x) * 2.4 - 0.16, 0.0, 1.0);
+              #endif
+              ap += w_ * textureGrad(tIce, (u_ - sl * 0.30) * 0.052 + 0.31, ux * 0.052, uy * 0.052).xyz; a2 += w_ * textureGrad(tIce, (u_ - sl * 0.8) * 0.027 + 0.7, ux * 0.027, uy * 0.027).x;
+              // old snow, year upon year: bands of light and dark ice that run level through the whole wall
+              as_ += w_ * (textureGrad(tSnow, u_ * vec2(0.006, 0.085) + 0.17, ux * vec2(0.006, 0.085), uy * vec2(0.006, 0.085)).z * 0.65 + textureGrad(tSnow, u_ * vec2(0.021, 0.31), ux * vec2(0.021, 0.31), uy * vec2(0.021, 0.31)).z * 0.35);
+              al_ += w_ * (textureGrad(tSnow, u_ * 0.17, ux * 0.17, uy * 0.17).z * 0.6 + textureGrad(tSnow, u_ * 0.62, ux * 0.62, uy * 0.62).z * 0.4); }
+            i1 = mix(i1, a1, sd); in1 = mix(in1, an, sd); dp = mix(dp, ap, sd); dp2 = mix(dp2, a2, sd); strata = as_; ledge_ = al_;
+          }
           #endif
           float frost = smoothstep(0.60, 0.86, macro * 0.65 + sA.z * 0.45), edge = smoothstep(0.12, 0.62, iceW + (h - 0.5) * 0.55); frost = max(frost, 1.0 - edge);
+          #if !(defined(INSIDE) && !defined(ROAD))
+          // on a wall snow stays only on what looks up a little, in small sharp-edged patches
+          frost = mix(frost, max(smoothstep(0.62, 0.74, ledge_ + (N.y - 0.55) * 0.9) * 0.9, 1.0 - edge), sd);
+          #endif
           #if defined(INSIDE) && !defined(ROAD)
           frost *= 0.3;                                    // inside the glacier the walls are clear
           #endif
-          float plate = smoothstep(0.10, 0.80, dp.y), soft_ = texture2D(tIce, q, 3.0).x, crack1 = clamp((i1.x - soft_) * 2.6 - 0.12, 0.0, 1.0) * (0.35 + 0.65 * near) + 0.30 * smoothstep(0.45, 0.95, i1.x), crack2 = smoothstep(0.55, 0.95, dp.x);
+          #if defined(INSIDE) && !defined(ROAD)
+          #define SOFT_
+          #else
+          #define SOFT_ soft_ = mix(soft_, softW, sd);
+          #endif
+          float plate = smoothstep(0.10, 0.80, dp.y), soft_ = texture2D(tIce, q, 3.0).x; SOFT_ float crack1 = clamp((i1.x - soft_) * 2.6 - 0.12, 0.0, 1.0) * (0.35 + 0.65 * near) + 0.30 * smoothstep(0.45, 0.95, i1.x), crack2 = smoothstep(0.55, 0.95, dp.x);
           plate = mix(0.42, plate, mix(0.35, 0.10, sd) + mix(0.65, 0.90, sd) * near); vec3 ic = mix(cIceD * 0.50, mix(cIceD, cIceL, 0.40), plate * 0.75 + dp2 * 0.35);           // dark and light plates
           ic += vec3(0.10, 0.34, 0.44) * crack2 * 0.8 + cIceL * smoothstep(0.35, 0.9, dp2) * 0.10;
           ic = mix(ic, vec3(0.78, 0.92, 1.0), crack1 * mix(0.45, 0.85, mid) * mix(1.0, smoothstep(75.0, 14.0, dist) * 0.8 + 0.12, sd));                          // white, sharp cracks on top
+          #if !(defined(INSIDE) && !defined(ROAD))
+          { float band = smoothstep(0.36, 0.62, strata); ic = mix(ic, mix(cIceD * 0.42, mix(cIceD, cIceL, 0.62), band) + vec3(0.02, 0.10, 0.14) * crack2, sd * 0.62); ic *= 1.0 - 0.16 * sd; ic = mix(ic, vec3(0.70, 0.88, 1.0), fineW * sd * near * 0.55); }
+          #endif
           #ifdef ROAD
           { // skate scratches and wind-blown snow lie along the road
             vec3 st = texture2D(tGroomed, vRoad.yx * vec2(0.075, 0.014) + 0.13).xyz; frost = clamp(frost * 0.45 + smoothstep(0.74, 1.0, st.z * 0.62 + sA.z * 0.45) * 0.35 * (1.0 - sd) + smoothstep(0.82, 1.04, abs(vRoad.z)) * 0.6 * (1.0 - sd), 0.0, 1.0); }
           #endif
           float fr = clamp(frost * 0.62, 0.0, 1.0), deep = plate;
-          if (hang) { float x_ = p.x * 2.6; frost = 0.0; fr = smoothstep(0.55, 0.85, i1.y + col_ * 0.3) * 0.5; ic *= 0.55 + 0.75 * smoothstep(0.25, 0.75, col_); ic += vec3(0.30, 0.46, 0.55) * pow(0.5 + 0.5 * sin(x_ + 2.0 * sin(x_ * 0.37)), 5.0) * 0.5; }
+          #ifdef ROAD
+          // snow gathers where the road ends: a white lip between the pale road and the dark wall
+          if (!hang) { float lip = toEdge + (macro - 0.5) * 2.0 + (sA.z - 0.5) * 1.1; fr = max(fr, (1.0 - smoothstep(0.42, 0.62, lip)) * (1.0 - sd) * step(0.3, abs(vRoad.z))); }
+          #endif
+          if (hang) { // frozen water: columns beside columns, thick and thin ones, clear and deep blue between them, milky on their ridges
+            float x_ = (p.x - (col_ - 0.5) * 1.4), y_ = vWp.y, c1_ = texture2D(tSnow, vec2(x_ * 0.075 + 0.2, y_ * 0.006)).z, c2_ = texture2D(tSnow, vec2(x_ * 0.29 + 0.6, y_ * 0.016)).z, c3_ = texture2D(tSnow, vec2(x_ * 1.1, y_ * 0.05)).z;
+            float rid = (c1_ * 0.30 + c2_ * 0.45 + c3_ * 0.25 - 0.5) * 1.9 + 0.5; vec3 wx = dFdx(vWp), wy = dFdy(vWp), rx_ = cross(wy, N), ry_ = cross(N, wx); float det_ = dot(wx, rx_);
+            vec3 gr_ = (dFdx(rid) * rx_ + dFdy(rid) * ry_) * sign(det_) / (abs(det_) + 1e-6); N = normalize(N - gr_ * 0.16 * (1.0 - smoothstep(30.0, 90.0, dist)));
+            frost = 0.0; crack1 = 0.0; fr = smoothstep(0.62, 0.95, rid) * 0.62; ic = mix(cIceD * 0.38, mix(cIceD, cIceL, 0.75), smoothstep(0.18, 0.72, rid)); in1.xy = mix(vec2(0.5), in1.xy, 0.35); }
           ic = mix(ic, cSnow * 0.9, fr);
           #if defined(INSIDE) && !defined(ROAD)
           fr *= 0.55; vec3 in2 = texture2D(tIceN, mat2(0.6, -0.8, 0.8, 0.6) * p * 0.37).xyz; in1.xy = in1.xy * 1.9 - 0.45 + (in2.xy - 0.5) * 1.5;   // clear, wavy ice: melt water has carved shallow cups into it

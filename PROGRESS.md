@@ -2,7 +2,13 @@
 
 **Start time: 2026-12-27 01:55 UTC** (earliest end 08:55 UTC. The owner lifted the 10-hour limit at 12:44 UTC: "ignore the previous time limit, keep working until the game is fully finished, take your time to really polish it")
 
-Current phase: second polishing stretch without a time limit. Loop 22 is worked in; next is loop 23 with new pictures. Then all tests again on the final build.
+Current phase: second polishing stretch without a time limit. Loop 23 is being worked in (scores in the table below). Then loop 24, then all tests again on the final build.
+
+Open list from loop 23 (strike out what is done):
+A. avalanche: look back only when it is near and it fills the picture, dark foot with tumbling blocks, side clouds not ahead of the player.
+B. ice walls: swirls with pixel steps (x107), blurred blotches (x68), wall and road the same blue (x60), waterfall repeats in patches (fall).
+C. rivals behind a leader stop 9 to 18 m behind, out of sight (`CHASE` in tuning.ts, ai.ts): let them draw level and pass now and then.
+Small: floating spectator crates (x107), grey soot (x148) should be brown, item box still there at the finish, hard orange lines across backs (x124), fur hem at the legs, paws without toes, eyelids lower, ear through the hat (groomer), jagged scarf stripes, heads on the route line too close to the edge, goggles picture too dark, blurred jump arrows (x99), tail should swing out during the drift hop, own warning sounds for rocket, yeti and avalanche, voices without cave reverb, groomed stripes climb the banks.
 
 ## State (28 Dec, 02:05 UTC)
 - The whole game is playable from the title to the podium with only the phone (`tests/e2e.cjs`, built version under a subpath).
@@ -43,6 +49,7 @@ The account's 5-hour limit was hit at about 02:35 UTC with seven workers running
 | 20 (06:05) | 8.0 | 8.2 | 8.3 | 7.9 | 7.7 | 8.6 | 8.5 | 8.2 (unheard) | 8.1 | a close rival dissolves into dots; explosion marks on ice are torn into zigzags; choices hardly matter (sleds nearly equally fast, every trick pays the same) |
 | 21 (07:20) | 8.3 | 8.4 | 8.6 | 8.2 | 7.9 | 8.8 | 8.7 | 8.2 (unheard) | 8.3 | trees block the view; the avalanche becomes blank fog; the rescue looks like a floating sled |
 | 22 (08:05) | 8.0 | 8.5 | 8.6 | 8.0 | 7.9 | 8.7 | 8.6 | 7.5 (unheard) | 8.1 | every light touch of a wall sounds and shakes like a crash; extras on the race screen the brief does not want; crowd and buried driver look crude in close-up |
+| 23 (09:15) | 8.0 | 8.0 | 7.4 | 7.6 | 7.8 | 8.3 | 8.4 | 8.0 (unheard) | 7.8 | the avalanche looks like weather and not like a threat; ice walls smeared and as blue as the road; whoever leads rides alone |
 
 *Loop 1: five effect pictures were taken with a stuck camera (fault of the picture tool), so effects were scored provisionally.
 

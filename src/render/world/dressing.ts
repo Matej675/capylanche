@@ -214,7 +214,9 @@ export function dress(track: Track, terrain: Terrain, lib: PropLibrary, density:
       // clear of every road, also of a side route that runs close by
       if ([-8, -4, 0, 4, 8].some(o => { const q = P(m, s + o, side * (m.at(m.hw, s + o) + out + 1.4)); terrain.height(q.x, q.z); return terrain.near.out < 2.2; })) continue;
       const id = track.sectionAt(s).id, wild = id === 'avalanche' || id === 'summit', what = wild ? 1 + kind % 2 : e === 'ice' ? (kind % 2 ? 1 : 0) : kind % 3; kind++; bare = 0; keep.push({ x: spot.x, z: spot.z, r: 7.5 });
-      const on = (name: string, ds: number, o: number, face: number, scale = 1, sink = 0.05): void => { beside(name, s + ds, side * (m.at(m.hw, s + ds) + out + o), face, scale, sink); };
+      const on = (name: string, ds: number, o: number, face: number, scale = 1, sink = 0.05): void => { const d = side * (m.at(m.hw, s + ds) + out + o), a = P(m, s + ds, d), y0 = terrain.height(a.x, a.z); let low = y0;
+        // boxes and bales on a slope are dug in: nothing hangs in the air on the valley side
+        if (!name.startsWith('f')) for (const [ax, az] of [[-0.6, 0], [0.6, 0], [0, -0.6], [0, 0.6]]) low = Math.min(low, terrain.height(a.x + ax, a.z + az)); beside(name, s + ds, d, face, scale, sink + (y0 - low)); };
       const fan = (ds: number, o: number, turn: number): void => { const q = s + ds, a = P(m, q, side * (m.at(m.hw, q) + out + o)); fans.push({ s: q, x: a.x, y: terrain.height(a.x, a.z), z: a.z, yaw: m.at(m.yaw, q) + side * Math.PI / 2 + side * turn }); };
       if (what === 0) {
         for (let k = -1; k <= 1; k++) on('fence', k * 3, 0, Math.PI / 2); on('hay_bale', -5.6, 0.6, g.range(-0.3, 0.3)); on('flag_a', 5.2, 0.3, g.range(-0.4, 0.4), 0.95);

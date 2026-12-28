@@ -259,7 +259,7 @@ export class Session {
 
   /** The body of the avalanche: across the valley behind the player, and along both sides past the player. */
   private snowWall(front: number, grow: number, near: number, gap: number): void {
-    const T = this.race.track, m = T.main, W = this.fx.wall.points, land = this.d.world.terrain, reach = clamp(gap, 10, 90) + 24 + 58 * near, half = m.at(m.hw, front) + 26;
+    const T = this.race.track, m = T.main, W = this.fx.wall.points, land = this.d.world.terrain, reach = clamp(gap, 10, 90) + 24 + 58 * near, half = m.at(m.hw, front) + 26, tall = this.camera.rear > 0 ? 1.3 : 1;
     const put = (i: number, s: number, d: number, h: number, fwd: number, inn: number): void => {
       const q = W[i], S = clamp(s, 2, m.length - 4), p = T.pointOn(m, S, d, 0), fx = m.at(m.fx, S), fz = m.at(m.fz, S), side = d < 0 ? -1 : 1;
       const at = (s1: number, d1: number): number => { const a = T.pointOn(m, clamp(s1, 2, m.length - 4), d1, 0); return Math.abs(d1) < m.at(m.hw, clamp(s1, 2, m.length - 4)) ? a.y : Math.min(p.y + 9, land.height(a.x, a.z)); };
@@ -269,7 +269,7 @@ export class Session {
       q.dx = fx * fwd + fz * inn * side; q.dz = fz * fwd - fx * inn * side;   // towards the racers (right of the road is -fz, fx)
     };
     for (let i = 0; i < WALL_PART; i++) {
-      const t = i / (WALL_PART - 1), c = t * 2 - 1; put(WALL_PART + i, front + 5 * c * c, c * half, lerp(20, 13, c * c), 1, 0);
+      const t = i / (WALL_PART - 1), c = t * 2 - 1; put(WALL_PART + i, front + 5 * c * c, c * half, lerp(20, 13, c * c) * tall, 1, 0);
       const s = front - 8 + t * reach, h = lerp(15, 7, smooth(clamp01((t - 0.55) / 0.45))) * (0.5 + 0.5 * near), d = m.at(m.hw, clamp(s, 2, m.length - 4)) + 12.5 + 3 * t; put(i, s, -d, h, 0.25, 1); put(2 * WALL_PART + i, s, d, h, 0.25, 1);
     }
     this.fx.wall.show(grow);
@@ -285,7 +285,7 @@ export class Session {
         const L = this.arms, lead = 26 + 34 * near; for (let i = 0; i < L.length; i++) { const f = L[i], side = i % 2 ? 1 : -1, s = Math.min(m.length - 6, Math.max(a.front, me.progress - 22) + (i >> 1) / (L.length / 2 - 1) * lead), p = race.track.pointOn(m, s, side * (m.at(m.hw, s) + 9 + (i % 3) * 4), 0); f.x = p.x; f.y = p.y; f.z = p.z; f.fx = m.at(m.fx, s); f.fz = m.at(m.fz, s); f.slope = m.at(m.grade, s); f.side = side; }
         this.fx.avalancheArms(L, Math.max(22, me.speed), near, vdt);
       }
-      this.snowWall(a.front, clamp01(a.t / 1.1), near, gap);
+      this.snowWall(a.front, this.camera.rear > 0 ? clamp01(0.62 + a.t * 0.5) : clamp01(a.t / 1.1), near, gap);
       this.gloom += (near - this.gloom) * Math.min(1, 2 * vdt);
     }
     else if (vdt > 0) this.gloom *= Math.exp(-0.8 * vdt);

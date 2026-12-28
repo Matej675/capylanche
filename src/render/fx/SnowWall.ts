@@ -113,7 +113,7 @@ void main() {
   float gf = along * ${(WALL_PART - 1).toFixed(1)}, gi = min(floor(gf), ${(WALL_PART - 2).toFixed(1)}); int gk = int(part + 0.5) * ${WALL_PART} + int(gi); vec2 lie = mix(uG[gk], uG[gk + 1], gf - gi);
   // the foot: smaller clouds that tumble out over the ground in front (on the slopes: down towards the road)
   if (foot > 0.5) { in_ = uRear * (1.0 - arm) > 0.5 && fract(c0.w * 5.17) > 0.35 ? mix(-0.80, -1.25, t) : mix(0.30, 0.74, t); s = 0.03 + 0.15 * sin(t * 3.1416) * c0.w; }
-  float grow = smoothstep(0.0, 0.22, t) * smoothstep(1.0, 0.80, t), size = H * mix(0.28, 0.52, c0.w) * mix(1.0, 0.52, foot) * (0.35 + 0.65 * grow) * step(0.001, grow);
+  float grow = smoothstep(0.0, 0.22, t) * smoothstep(1.0, 0.80, t), size = min(H, 23.0) * mix(0.28, 0.52, c0.w) * mix(1.0, 0.52, foot) * (0.35 + 0.65 * grow) * step(0.001, grow);
   vec3 w = p.xyz + vec3(dir.x * in_, s * (0.82 + 0.16 * c0.w) + foot * arm * max(in_ - 0.36, 0.0) * lie.y, dir.y * in_) * H;
   vec4 mv = viewMatrix * vec4(w, 1.0); float turn = c1.x + (t - 0.5) * 0.9 * sign(c1.x - 3.14), S = sin(turn), K = cos(turn); vec2 r = vec2(K, S), u = vec2(-S, K);
   float near = smoothstep(size * 0.55, size * 1.9, -mv.z);
@@ -122,7 +122,7 @@ void main() {
   vW = max(vec3(dot(l, vec3(0.7071, 0.4082, 0.5774)), dot(l, vec3(-0.7071, 0.4082, 0.5774)), dot(l, vec3(0.0, -0.8165, 0.5774))), 0.0); vW *= vW;
   vec3 uv3 = mat3(viewMatrix) * vec3(0.0, 1.0, 0.0), k = normalize(vec3(dot(uv3.xy, r), dot(uv3.xy, u), uv3.z + 0.35)); vU = max(vec3(dot(k, vec3(0.7071, 0.4082, 0.5774)), dot(k, vec3(-0.7071, 0.4082, 0.5774)), dot(k, vec3(0.0, -0.8165, 0.5774))), 0.0); vU *= vU;   // the sky lights them from above, also against the sun
   float tow = max(dot(normalize(mv.xyz), sv), 0.0); tow *= tow;
-  vUv = position.xy * 0.5 + 0.5; float up_ = smoothstep(0.35, 1.0, s) * (0.6 + 0.4 * c); vC = vec4(c1.w * mix(0.66, 1.03, max(foot * 0.8, smoothstep(0.0, 0.85, s))), (0.10 + 0.80 * tow * tow) * up_, 0.0, 1.0 - grow * uGrow); vG = vec4(dot(wp.xz - p.xz, dir), wp.y - p.y, lie); vF = vec2(mix(c1.z, c1.z + 7.0, t), near * smoothstep(0.0, 0.75, end));   // the ends of the arms are thin air
+  vUv = position.xy * 0.5 + 0.5; float up_ = smoothstep(0.35, 1.0, s) * (0.6 + 0.4 * c); vC = vec4(c1.w * mix(1.0, mix(0.66, 1.22, smoothstep(0.05, 0.98, s * (1.0 - 0.45 * foot))), (1.0 - uRear) * (1.0 - arm)) * mix(0.66, 1.03, max(foot * 0.8, smoothstep(0.0, 0.85, s))), (0.10 + 0.80 * tow * tow) * up_, 0.0, 1.0 - grow * uGrow); vG = vec4(dot(wp.xz - p.xz, dir), wp.y - p.y, lie); vF = vec2(mix(c1.z, c1.z + 7.0, t), near * smoothstep(0.0, 0.75, end));   // the ends of the arms are thin air
   vec4 mvPosition = mv; window(mv, size); gl_Position = projectionMatrix * mv; if (grow * near < 0.02 || H < 0.3) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
   #include <fog_vertex>
 }`.replace('uniform vec3 uSunDir;', 'uniform vec3 uSunDir; uniform float uGrow; uniform float uRear;');
