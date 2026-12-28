@@ -61,7 +61,7 @@ export function groundMaterial(tx: GroundTextures, look: GroundLook, sunDir: THR
       varying vec3 vRoad;
       #endif
       uniform sampler2D tSnow, tGroomed, tRockD, tRockN, tIce, tIceN, tGlint;
-      uniform vec3 cSnow, cShade, cRock, cIceD, cIceL, uSunDir, uSunCol; uniform float uSparkle, uSss, uCrack, uTime, uFresh; uniform vec4 uInside; float gAo;
+      uniform vec3 cSnow, cShade, cRock, cIceD, cIceL, uSunDir, uSunCol; uniform float uSparkle, uSss, uCrack, uTime, uFresh; uniform vec4 uInside; float gAo, gGlint;
       vec3 gN; float gRough; vec3 gGlow; float gIce, gMirror; float gSnowW;
       vec3 bend(vec3 n, vec2 t) { vec3 T = normalize(vec3(1.0, 0.0, 0.0) - n * n.x); vec3 B = cross(T, n); return normalize(n + T * t.x - B * t.y); }`)
       .replace('#include <color_fragment>', /* glsl */`#include <color_fragment>
@@ -118,7 +118,7 @@ export function groundMaterial(tx: GroundTextures, look: GroundLook, sunDir: THR
         #ifdef ROAD
         if (vRoad.x < -0.001) rockW = 0.0;               // crevasses and their snow lips: no rock
         #endif
-        gGlow = vec3(0.0); vec3 nrm = bend(N, t); float snowy = 1.0;
+        gGlint = 0.0; gGlow = vec3(0.0); vec3 nrm = bend(N, t); float snowy = 1.0;
         #if DETAIL > 0
         if (rockW > 0.02) {
           vec3 b = pow(abs(N), vec3(4.0)); b /= b.x + b.y + b.z; float sc = 0.085;
@@ -189,7 +189,7 @@ export function groundMaterial(tx: GroundTextures, look: GroundLook, sunDir: THR
         #if DETAIL > 0
         if (near > 0.01 && ndl > 0.0) {
           vec3 rv = texture2D(tGlint, p * 1.15 + V.xz * 0.02).xyz * 2.0 - 1.0; vec3 H = normalize(uSunDir + V);
-          float g = smoothstep(0.9935, 0.9998, dot(normalize(rv + nrm * 0.6), H)); gGlow += uSunCol * g * uSparkle * near * snowy;
+          float g = smoothstep(0.9935, 0.9998, dot(normalize(rv + nrm * 0.6), H)); gGlint = g * uSparkle * near * snowy;
         }
         #endif
         #ifdef INSIDE
@@ -230,6 +230,7 @@ export function groundMaterial(tx: GroundTextures, look: GroundLook, sunDir: THR
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRough;')
       .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(gN, 0.0)).xyz);')
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+      reflectedLight.directSpecular += reflectedLight.directDiffuse * gGlint;                 // only where the sun really gets to
       #ifdef INSIDE
       reflectedLight.indirectDiffuse *= gAo; reflectedLight.indirectSpecular *= gAo * 1.5;
       #endif`)
