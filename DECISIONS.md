@@ -88,3 +88,8 @@ Choices made without asking, because the brief says to choose what makes the gam
 - **Mirror only on roads that are ice from edge to edge.** Small ice patches in snow showed broken bits of reflection; blue ice alone reads better there.
 - **Longer ice cave and mine.** They are the big side routes; about 450 m each makes them a place, not a corridor, and driven well they gain 2.5 to 3 s on Hard.
 - **Signature sounds instead of more voices.** Three clips of their own per capybara tell them apart better than one shared set at different pitch.
+- **A slope always wins.** A sled that faces uphill is turned back downhill by gravity, for the player and for rivals; after 7 seconds without headway everyone is put back on the road. Before, a rival could circle against a rock for two minutes.
+- **The camera looks a little into the bend** (up to about 14 degrees). More made the picture swim, less hid the way ahead.
+- **Tricks stay random.** A critic wanted the stick to choose the trick, but the brief asks for one button with a random animation. So the trick is a surprise and never the same twice in a row, only the direction of the spin follows the stick.
+- **Sleds made to measure.** Big capybaras get a sled up to 14 % wider. Looks only: the collision size in the race does not change.
+- **Level floor in the mine.** Rails and timber frames stand level, so the banked floor was wrong and swallowed half the sleepers.

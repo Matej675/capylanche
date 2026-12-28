@@ -94,7 +94,7 @@
 .trackcard { position: relative; display: block; overflow: visible; transition: transform .2s var(--ease); }
 .trackcard .shot { position: absolute; inset: 1.7rem; border-radius: 1.4rem; overflow: hidden; }
 .trackcard .shot img { object-fit: cover; }
-.tname { position: absolute; left: 1.7rem; right: 1.7rem; bottom: 1.7rem; padding: 6rem 3rem 2rem; display: flex; align-items: flex-end; gap: 2rem; border-radius: 0 0 1.4rem 1.4rem; background: linear-gradient(transparent, rgba(12, 22, 42, .78) 60%); }
+.tname { position: absolute; left: 1.7rem; right: 1.7rem; bottom: 1.7rem; padding: 6rem 3rem 2rem; display: flex; align-items: flex-end; gap: 2rem; border-radius: 0 0 1.4rem 1.4rem; background: radial-gradient(ellipse 58rem 24rem at 12% 104%, rgba(12, 22, 42, .86), rgba(12, 22, 42, .52) 52%, transparent); }
 .tname h2 { font-size: 5rem; text-shadow: 0 .3rem 0 #14213a; } .tname p { font-size: 2.6rem; margin-top: .4rem; }
 .tracks:not(.n1) .tname h2 { font-size: 3.6rem; } .tracks:not(.n1) .tname p { font-size: 2.2rem; }
 .round { font: 400 5rem/1 Capy; color: var(--lantern); }
