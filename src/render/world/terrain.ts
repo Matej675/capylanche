@@ -4,15 +4,15 @@ import { alpine, clamp, clamp01, fbm, lerp, noise2, ridged, smooth, smoothstep }
 import { STEP, edgeRise, type EdgeKind, type Route, type Track } from '../../sim/track';
 
 /** How the land continues beside the road: slope next to it, height where it levels off, slope far away, roughness. */
-interface Side { a: number; cap: number; far: number; rough: number }
-const S = (a: number, cap: number, far: number, rough: number): Side => ({ a, cap, far, rough });
+interface Side { a: number; cap: number; far: number; rough: number; step: number }
+const S = (a: number, cap: number, far: number, rough: number, step = 0): Side => ({ a, cap, far, rough, step });     // step: 0..1, broken into ledges of rock
 /** [left, right] per section */
 const LAND: Record<string, [Side, Side]> = {
   summit: [S(-0.5, -26, -0.42, 1.2), S(-0.5, -26, -0.45, 1.2)],
   forest: [S(0.3, 9, 0.1, 1.4), S(0.12, 5, -0.02, 1.4)],
   glacier: [S(1.3, 13, 0.1, 1.0), S(1.1, 11, 0.06, 1.0)],
   lake: [S(0.1, 2.5, 0.08, 0.5), S(0.35, 9, 0.12, 1.2)],
-  split: [S(1.5, 20, 0.08, 1.5), S(1.0, 16, 0.1, 1.5)],
+  split: [S(1.5, 20, 0.08, 1.5, 0.75), S(1.15, 17, 0.1, 1.5, 1)],
   waterfall: [S(1.6, 27, 0.12, 1.2), S(1.6, 24, 0.05, 1.2)],
   avalanche: [S(0.32, 14, 0.16, 1.2), S(0.32, 12, 0.14, 1.2)],
   village: [S(0.03, 1.2, 0.1, 0.4), S(0.03, 1.2, 0.09, 0.4)],
@@ -36,7 +36,7 @@ export interface Near { route: Route; s: number; d: number; out: number }
 export class Terrain {
   private readonly pieces: Piece[] = [];
   private readonly grid = new Map<number, number[]>();
-  private readonly side: Record<'a' | 'cap' | 'far' | 'rough', [Float32Array, Float32Array]>;
+  private readonly side: Record<'a' | 'cap' | 'far' | 'rough' | 'step', [Float32Array, Float32Array]>;
   readonly minX: number; readonly maxX: number; readonly minZ: number; readonly maxZ: number;
   /** after height(): 0..1, is there a tunnel below that place? */
   roofed = 0;
@@ -61,9 +61,9 @@ export class Terrain {
     const mr = track.main, sm: [number, number, number][] = []; for (let s = 0; s < mr.length; s += 18) sm.push([mr.at(mr.x, s), mr.at(mr.y, s), mr.at(mr.z, s)]);
     for (let i = 0; i < this.gw; i++) for (let j = 0; j < this.gh; j++) { const x = x0 - 1300 + i * G, z = z0 - 1300 + j * G; let b = 0, w = 0, d = 1e18; for (const [px, py, pz] of sm) { const q = (x - px) ** 2 + (z - pz) ** 2, k = 1 / (q + 4900) ** 1.35; b += py * k; w += k; if (q < d) d = q; } this.gBase[i * this.gh + j] = b / w; this.gOut[i * this.gh + j] = Math.max(0, Math.sqrt(d) - 11); }
     const m = track.main, n = m.n, mk = (): [Float32Array, Float32Array] => [new Float32Array(n), new Float32Array(n)];
-    this.side = { a: mk(), cap: mk(), far: mk(), rough: mk() };
-    for (let i = 0; i < n; i++) { const l = LAND[track.sectionAt(i * STEP).id] ?? LAND.valley; for (const e of [0, 1] as const) { this.side.a[e][i] = l[e].a; this.side.cap[e][i] = l[e].cap; this.side.far[e][i] = l[e].far; this.side.rough[e][i] = l[e].rough; } }
-    for (const k of ['a', 'cap', 'far', 'rough'] as const) for (const e of [0, 1] as const) {
+    this.side = { a: mk(), cap: mk(), far: mk(), rough: mk(), step: mk() };
+    for (let i = 0; i < n; i++) { const l = LAND[track.sectionAt(i * STEP).id] ?? LAND.valley; for (const e of [0, 1] as const) { this.side.a[e][i] = l[e].a; this.side.cap[e][i] = l[e].cap; this.side.far[e][i] = l[e].far; this.side.rough[e][i] = l[e].rough; this.side.step[e][i] = l[e].step; } }
+    for (const k of ['a', 'cap', 'far', 'rough', 'step'] as const) for (const e of [0, 1] as const) {
       const src = this.side[k][e], out = new Float32Array(n), R = 22; let acc = 0; for (let i = -R; i <= R; i++) acc += src[clamp(i, 0, n - 1)];
       for (let i = 0; i < n; i++) { out[i] = acc / (2 * R + 1); acc += src[Math.min(n - 1, i + R + 1)] - src[Math.max(0, i - R)]; }
       this.side[k][e] = out;
@@ -93,6 +93,12 @@ export class Terrain {
     h += rough * (fbm(wx * 0.045, wz * 0.045, 3, this.seed + 9) * 3.2 + noise2(wx * 0.012, wz * 0.012, this.seed + 11) * 5 * clamp01(x / 60)) * w;
     // terraces and buttresses on steep land
     if (Math.abs(a) > 0.8) h += (ridged(wx * 0.03, wz * 0.03, 3, this.seed + 21) - 0.45) * 7 * smoothstep(3, 16, x) * Math.min(1, Math.abs(a) - 0.6);
+    // ledges: bands of steep rock with snow lying on the steps between them, instead of one smooth mound
+    const step = this.side.step[e][i];
+    if (step > 0.02 && x > 2.5) {
+      const H = 3.6 + 1.3 * n1, q = h / H + 0.55 * n2 + 0.35 * noise2(wx * 0.17, wz * 0.17, this.seed + 31), f = Math.floor(q), up = f + smoothstep(0.34, 0.70, q - f);
+      h += (up - q) * H * step * smoothstep(2.5, 6, x) * (1 - smoothstep(30, 60, x));
+    }
     return h;
   }
 

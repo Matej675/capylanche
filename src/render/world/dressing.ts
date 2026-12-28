@@ -134,6 +134,17 @@ export function dress(track: Track, terrain: Terrain, lib: PropLibrary, density:
       }
     }
   }
+  // --- the gully: rock breaks out of both walls, in groups of a big one and one or two smaller ones
+  { const g = new Rng(track.def.seed * 71 + 5); for (const side of [-1, 1] as const) for (let s = 2868 + (side > 0 ? 5 : 0); m === track.main && track.def.id === 'peak' && s < 3230; s += g.range(9, 15)) {
+    const i = m.idx(s), edge = side < 0 ? m.left[i] : m.right[i]; if (track.partner(m, s) || (edge !== 'rock' && edge !== 'bank')) continue;
+    const big = g.range(1.7, 3.1), n = 2 + Math.floor(g.range(0, 1.99)); let ds = 0;
+    for (let k = 0; k < n; k++) {
+      const r = k ? big * g.range(0.42, 0.7) : big, nm = choose([['rock_c', 1], ['rock_d', 1], ['rock_e', 1]], g.next()); if (!lib.has(nm)) continue;
+      const at = s + ds, x0 = 1.5 + r * 0.9 + g.range(0, 2.6) * (k ? 1 : 0.6), p = P(m, at, side * (m.at(m.hw, at) + x0)); ds = (k % 2 ? -1 : 1) * (r + big * 0.55);
+      if (!free(p.x, p.z)) continue;
+      put(nm, p.x, terrain.height(p.x, p.z) - r * 0.42, p.z, g.range(0, 6.28), r / lib.bounds(nm).radius);
+    }
+  } }
   // --- piste poles
   for (const [side, edge] of [[-1, m.left], [1, m.right]] as const) for (let s = 14; s < m.length - 4; s += 13) {
     const i = m.idx(s); if (edge[i] === 'street' || edge[i] === 'fence' || edge[i] === 'shed' || track.partner(m, s) || [-2.5, 0, 2.5].some(o => track.gapAt(m, s + o, side * m.hw[i])) || (edge[i] === 'rock')) continue;
