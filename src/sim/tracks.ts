@@ -90,9 +90,9 @@ export const PEAK: TrackDef = {
   ],
   ramps: [
     { s0: 500, s1: 515, height: 1.9, kind: 'snow' },                       // forest gate kicker
-    { s0: 640, s1: 652, height: 1.5, kind: 'snow', d0: 1, d1: 8 },
+    { s0: 640, s1: 652, height: 1.5, kind: 'snow', d0: 1, d1: 8 }, { s0: 698, s1: 710, height: 1.6, kind: 'snow', d0: -2, d1: 5.5 },   // a double: land, line up, jump again
     { s0: 848, s1: 860, height: 1.4, kind: 'snow', d0: -8, d1: -1 },
-    { s0: 928, s1: 940, height: 1.5, kind: 'snow', d0: -1, d1: 7 },
+    { s0: 926, s1: 942, height: 2.8, kind: 'snow', d0: 2.4, d1: 7.4 },    // tall and narrow, off the quick line: long air for a precise driver
     { s0: 1096, s1: 1108, height: 1.5, kind: 'snow', d0: 0, d1: 8 },
     { s0: 1394, s1: 1416, height: 4.2, kind: 'wood', d0: -9.2, d1: -4.6 },   // up to the ski lift cable
     { s0: 1818, s1: 1846, height: 5.6, kind: 'ice' },                      // canyon jump
@@ -104,10 +104,10 @@ export const PEAK: TrackDef = {
     { s0: 3590, s1: 3602, height: 1.4, kind: 'snow', d0: -8, d1: -1 },
     { s0: 3762, s1: 3776, height: 1.7, kind: 'snow', d0: -4, d1: 4 },
     { s0: 3992, s1: 4028, height: 8.2, kind: 'ice' },                      // frozen waterfall giant ramp
-    { s0: 4372, s1: 4386, height: 1.8, kind: 'snow', d0: -10, d1: -1 },
-    { s0: 4652, s1: 4666, height: 1.8, kind: 'snow', d0: 0, d1: 9 },
+    { s0: 4366, s1: 4386, height: 3.6, kind: 'snow', d0: -10, d1: 1 },    // the big one, with the avalanche right behind
+    { s0: 4654, s1: 4666, height: 1.1, kind: 'snow', d0: -9.4, d1: -1.6 }, { s0: 4648, s1: 4666, height: 2.7, kind: 'snow', d0: 1.6, d1: 9.4 },   // side by side: a small one and a big one
     { s0: 4858, s1: 4870, height: 1.4, kind: 'wood', d0: -8, d1: -2 },
-    { s0: 4956, s1: 4968, height: 1.5, kind: 'wood', d0: -4, d1: 4 },
+    { s0: 4950, s1: 4968, height: 2.7, kind: 'wood', d0: -4.4, d1: 4.4 },   // show jump in front of the crowd
   ],
   gaps: [
     { id: 'canyon', s0: 1847, s1: 1883, open: true, kind: 'canyon' },
