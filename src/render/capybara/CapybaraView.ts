@@ -174,8 +174,8 @@ export class CapybaraView {
     if (p.inside) for (const o of [C.FL, C.FR]) { c[o] *= .55; c[o + 2] -= .20; c[o + 3] *= .4; }
     // the inside knee opens and the outside foot braces
     for (const s of [1, -1]) { const o = s > 0 ? C.FL : C.FR, inside = -s * dr; c[o] += s * .05 * Math.max(0, inside); c[o + 1] += .03 * Math.max(0, inside); c[o + 2] += .03 * Math.max(0, -inside) - .05 * Math.max(0, inside); c[o + 3] += s * .6 * Math.max(0, inside); }
-    // in a drift the inside paw is stretched out over the snow for balance, its back to the camera: seen from its edge a paw looks like a fin
-    if (ad > .04) { const s = dr > 0 ? -1 : 1, o = s > 0 ? C.HL : C.HR; L1.set(c); hand(L1, s, .78, .40 + .030 * Math.sin(t * 7.3) + .012 * Math.sin(t * 19), .10 + .03 * Math.sin(t * 5.1), .25, -.55, -.80, .90, .30, .22, -.18, .50, -.85, -.12); lerpInto(c, L1, ss(.18, .70, ad) * (1 - p.air) * (1 - p.aim), o, o + HAND); }
+    // in a drift the inside paw trails through the snow beside the sled, elbow bent: a straight arm in the air looked like a signpost
+    if (ad > .04) { const s = dr > 0 ? -1 : 1, o = s > 0 ? C.HL : C.HR; L1.set(c); hand(L1, s, .60, .17 + .020 * Math.sin(t * 7.3) + .010 * Math.sin(t * 19), -.02 + .025 * Math.sin(t * 5.1), .75, .35, -.55, .90, .30, .22, -.18, .50, -.85, -.12); lerpInto(c, L1, ss(.18, .70, ad) * (1 - p.air) * (1 - p.aim), o, o + HAND); }
     // a trick is pure bliss, a deep drift a matter of concentration: small changes, the face stays calm
     if (this.trickW > .01) { c[C.SMILE] += 1.0 * this.trickW; c[C.LID] += .42 * this.trickW; } c[C.BROW] += .30 * Math.abs(p.drift);
     // airborne: the seat lifts off, paws keep hold, feet dangle
@@ -289,7 +289,8 @@ export class CapybaraView {
     q2.invert().multiply(q1); if (look < 1) { e.set(c[9], ly * .5, c[11]); q0.setFromEuler(e); q2.slerp(q0, 1 - look); }
     const hw = Math.min(1, Math.abs(q2.w)), ha = 2 * Math.acos(hw); if (ha > 1.35) q2.slerp(Q_ID, 1 - 1.35 / ha); B.head.quaternion.copy(q2);
     // the launcher lies on the right shoulder; the paw goes to its grip wherever the barrel points
-    const sm = this.shoulderMount; v1.set(-.405, .118, .0); v1.applyQuaternion(chestQ).add(chestP); sm.position.copy(v1); e.set(clamp(-p.lookPitch * .5, -.3, .3), 0, 0); sm.quaternion.setFromEuler(e); sm.quaternion.slerp(chestQ, 1 - Math.max(.75, p.aim));
+    const sm = this.shoulderMount; { const l = Math.min(1, Math.abs(p.drift) * 1.3); v1.set(-.405 + .035 * l, .118 + .11 * l, .02 * l); }   // leaning into a drift it still lies on the shoulder, not at the hip
+    v1.applyQuaternion(chestQ).add(chestP); sm.position.copy(v1); e.set(clamp(-p.lookPitch * .5, -.3, .3), 0, 0); sm.quaternion.setFromEuler(e); sm.quaternion.slerp(chestQ, 1 - Math.max(.75, p.aim));
     if (p.aim > .002) { const w = p.aim * (1 - ss(.95, 1.4, Math.abs(p.aimYaw))); v2.set(Math.sin(p.aimYaw) * p.aimZ, p.aimY - .035, Math.cos(p.aimYaw) * p.aimZ).applyQuaternion(sm.quaternion).add(sm.position); c[C.HR] += (v2.x - c[C.HR]) * w; c[C.HR + 1] += (v2.y - c[C.HR + 1]) * w; c[C.HR + 2] += (v2.z - c[C.HR + 2]) * w; }
     // a rein falls when its paw is elsewhere
     this.free[0] = this.hasL ? ss(.07, .20, Math.hypot(c[C.HL] - this.gL.x, c[C.HL + 1] - this.gL.y, c[C.HL + 2] - this.gL.z)) : 0; this.free[1] = this.hasR ? ss(.07, .20, Math.hypot(c[C.HR] - this.gR.x, c[C.HR + 1] - this.gR.y, c[C.HR + 2] - this.gR.z)) : 0;

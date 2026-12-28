@@ -342,7 +342,7 @@ export class Session {
     let warn = 0, side = 0; h.warnKind = 'rocket';
     for (const r of race.items.rockets) if (r.target === me.index && r.owner !== me.index) { const dx = r.x - me.x, dz = r.z - me.z, l = Math.hypot(dx, dz), v = clamp01(1.15 - l / 75); if (v > warn) { warn = v; side = -Math.sin(wrapPi(Math.atan2(dx, dz) - this.views[me.index].yaw + Math.PI)); } }
     const y = race.items.yeti; if (y && y.target === me.index && (y.phase === 'horn' || y.phase === 'chase')) { warn = Math.max(warn, y.phase === 'horn' ? 0.45 : clamp01(1.1 - y.gap / 34)); h.warnKind = 'yeti'; side = y.side * 0.4; }
-    { const a = race.mountain.avalanche, gap = me.progress - a.front; if (warn < 0.01 && a.active && !a.stopped && !me.finished && gap > 0 && this.camera.rear <= 0) { warn = clamp01((38 - gap) / 28); h.warnKind = 'powder'; } }
+    { const a = race.mountain.avalanche, gap = me.progress - a.front; if (warn < 0.01 && a.active && !a.stopped && !me.finished && gap > 0 && this.camera.rear <= 0) { warn = clamp01((25 - gap) / 17); h.warnKind = 'powder'; } }
     h.warn = warn; h.warnSide = side; for (const v of this.views) v.warned = race.items.rockets.some(r => r.target === v.s.index && (r.x - v.s.x) ** 2 + (r.z - v.s.z) ** 2 < 1600);
     // every danger has its own sound: a nervous horn for the rocket, heavy steps for the yeti, the surge of the snow for the avalanche
     if (warn > 0 && !this.paused) {

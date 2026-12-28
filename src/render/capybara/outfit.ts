@@ -40,6 +40,8 @@ export class OutfitView {
   private readonly tx = new Spring(2.3, .20); private readonly tz = new Spring(2.5, .20); private readonly ty = new Spring(3.4, .22); private readonly fl = new Spring(1.7, .24); private readonly fr = new Spring(1.8, .24); private readonly fb = new Spring(1.5, .3);
   private readonly pos = new Float32Array(TAIL_N * 6); private readonly old = new Float32Array(TAIL_N * 6); private settle = true;
   private readonly topRest = new THREE.Vector3();
+  /** From the joint to the foot of the pompom: it nods around the spot where it is sewn on, never sinks in or lifts off. */
+  private readonly foot = new THREE.Vector3();
 
   /** Small woollen things only throw a shadow close to the camera. */
   set shadows(on: boolean) { this.hat.castShadow = this.hatFur.castShadow = this.scarf.castShadow = on; }
@@ -62,6 +64,7 @@ export class OutfitView {
     this.hatHeight = f.top; this.earScale = f.ear; this.earFree = f.earFree; this.earTilt = f.earTilt;
     const F = this.fur; F.uHatPlane.value.set(...f.plane); F.uHat.value.set(f.half, f.keep, f.cap, scarf === 'none' ? 1 : .18); F.uHatBall.value.set(...f.ball); F.uHat2.value.set(f.minY, f.ball2x, 0, 0);
     const i = this.rig.bones.indexOf(this.rig.b.topper) * 3; this.topRest.set(this.rig.rest[i], this.rig.rest[i + 1], this.rig.rest[i + 2]);
+    this.foot.set(0, 0, 0); this.rig.b.topper.scale.setScalar(hat === 'bobble' ? 1.3 : 1); if (hat === 'bobble') { const m = new THREE.Box3().setFromBufferAttribute(this.hatFur.geometry.attributes.position as THREE.BufferAttribute).getCenter(w), b = this.rig.def.pos; this.foot.set(m.x - b[i], m.y - b[i + 1], m.z - b[i + 2]).addScaledVector(v.set(...RING), -.046); }
   }
 
   /** chestP/chestQ/neckQ: this frame's frames in the unscaled root space. */
@@ -69,8 +72,9 @@ export class OutfitView {
     const B = this.rig.b, sp = Math.min(1.6, p.speed), h = this.o.hat;
     if (h !== 'none') {
       const yuzu = h === 'yuzu', k = yuzu ? 1 : 1.6, wob = yuzu ? .045 : .012, ax = cl(acc.x * .012, -.4, .4), az = cl(acc.z * .012, -.4, .4), lx = p.lean * .10 + p.drift * .16;
-      const rx = this.tx.step(-az * k - sp * (yuzu ? .03 : .12) + wob * Math.sin(t * (yuzu ? 2.3 : 9)) - p.bounce * .20 + p.hit * .3 * Math.sin(t * 9), dt), rz = this.tz.step(ax * k - lx * (yuzu ? .8 : .5) + wob * Math.sin(t * (yuzu ? 1.7 : 7.3) + 1) + p.hit * .3 * Math.sin(t * 7 + 2), dt), ry = this.ty.step(cl(-acc.y * .0012 - p.bounce * .03, -.03, .03), dt);
+      const rx = this.tx.step(-az * k - sp * (yuzu ? .03 : .12) + wob * Math.sin(t * (yuzu ? 2.3 : 9)) - p.bounce * .20 + p.hit * .3 * Math.sin(t * 9), dt), rz = this.tz.step(ax * k - lx * (yuzu ? .8 : .5) + wob * Math.sin(t * (yuzu ? 1.7 : 7.3) + 1) + p.hit * .3 * Math.sin(t * 7 + 2), dt), ry = cl(this.ty.step(cl(-acc.y * .0012 - p.bounce * .03, -.03, .03), dt), -.03, .010);   // it may be pressed down, but never lifts off the hat
       B.topper.rotation.set(rx, yuzu ? Math.sin(t * .7) * .18 : 0, rz); B.topper.position.set(this.topRest.x + (yuzu ? -rz * .02 : 0), this.topRest.y + (yuzu ? Math.max(0, ry) + p.air * .035 : ry), this.topRest.z + (yuzu ? rx * .02 : 0));
+      if (!yuzu) { B.topper.rotation.set(cl(rx, -.75, .75), 0, cl(rz, -.75, .75)); w.copy(this.foot).multiplyScalar(1.3).applyEuler(B.topper.rotation); B.topper.position.add(this.foot).sub(w); }
       if (h === 'ushanka') { const out = .06 + .10 * p.air + .05 * sp * Math.sin(t * 15), fl = this.fl.step(out + cl(-acc.x * .02 - acc.y * .008, -.3, .5) + p.bounce * .3, dt), fr = this.fr.step(out * 1.05 + cl(acc.x * .02 - acc.y * .008, -.3, .5) + p.bounce * .3, dt), fb = this.fb.step(.22 * sp + .04 * sp * Math.sin(t * 17) - cl(acc.z * .01, -.2, .2), dt); B.flapL.rotation.set(fb, 0, Math.max(-.02, fl)); B.flapR.rotation.set(fb, 0, -Math.max(-.02, fr)); }
     }
     if (this.o.scarf !== 'none') this.tails(dt, t, p, acc, vel, inner, chestP, chestQ, neckQ, sp);
