@@ -75,7 +75,9 @@ export const PEAK: TrackDef = {
   ],
   // a hollow giant of a tree over the road, and the avalanche gallery
   sheds: [{ s0: 1094, s1: 1124, hw: 6.6, prop: 'hollow_log' }, { s0: 4456, s1: 4500, hw: 8.8 }],
-  marks: [{ prop: 'frozen_ship', s: 2462, d: -37, turn: -1.29, scale: 1.4, pad: [30, -2.7], bay: true }, { prop: 'mine_trestle', s: 3000, d: 0, over: true, lamps: 4.6 }, { prop: 'rock_arch', s: 3143, d: 0, over: true }, { prop: 'plane_wreck', s: 3264, d: -17.5, turn: -0.95, scale: 1.4, pad: [8, 7.5] }, { prop: 'cabin_b', s: 3394, d: 21, turn: -1.9, scale: 1.0, pad: [8, 5], fans: 6 }, { prop: 'ice_arch', s: 3652, d: -1.5, over: true, scale: 1.34, dy: -1.2 }],
+  marks: [{ prop: 'frozen_ship', s: 2462, d: -37, turn: -1.29, scale: 1.4, pad: [30, -2.7], bay: true }, { prop: 'mine_trestle', s: 3000, d: 0, over: true, lamps: 4.6 }, { prop: 'rock_arch', s: 3143, d: 0, over: true }, { prop: 'plane_wreck', s: 3264, d: -17.5, turn: -0.95, scale: 1.4, pad: [8, 7.5] }, { prop: 'cabin_b', s: 3394, d: 21, turn: -1.9, scale: 1.0, pad: [8, 5], fans: 6 }, { prop: 'ice_arch', s: 3652, d: -1.5, over: true, scale: 1.34, dy: -1.2 },
+    // one for every big bend, on its outer side, looking at whoever comes down the straight
+    { prop: 'totem', s: 728, d: 19, turn: 1.95, scale: 1.55, pad: [8, 6.6] }, { prop: 'snow_capy', s: 1195, d: 19, turn: 1.95, scale: 1.7, pad: [9, 6] }, { prop: 'ice_capy', s: 2143, d: 20, turn: 1.8, scale: 1.9, pad: [11, 6] }, { prop: 'station', s: 3532, d: -21, turn: -2.4, scale: 1.35, pad: [11, 7.5] }],
   narrows: [{ s0: 1040, s1: 1086, hw: 5.8 }, { s0: 2972, s1: 3014, hw: 6.2 }, { s0: 3250, s1: 3300, hw: 6 }],
   rolls: [
     { s0: 236, s1: 344, amp: 0.09 }, { s0: 350, s1: 470, amp: 0.13 },

@@ -8,7 +8,7 @@ import { impostorDims, propDepthMaterial, propMaterial, propUniforms, setPropTex
 export { propUniforms, propMaterial, type MatKey } from './propMaterials';
 
 /** GLB packs in public/models/props. Node names are  prop|lod|material. */
-const PACKS = ['trees', 'nature', 'village', 'track', 'mine', 'shed', 'gate', 'groomer', 'marks', 'landmarks', 'spans'];
+const PACKS = ['trees', 'nature', 'village', 'track', 'mine', 'shed', 'gate', 'groomer', 'marks', 'landmarks', 'spans', 'statues'];
 /** Big things that stand far away in numbers get a third, very light version made from the second one. */
 const FAR = ['chalet', 'cabin_a', 'cabin_b', 'church', 'grandstand', 'shed_bay'];
 const IMPOSTOR_ROWS = ['pine_a', 'pine_b', 'pine_c', 'pine_small', 'pine_dead'];

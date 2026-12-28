@@ -624,5 +624,39 @@
 "solid": 2998,
 "ice": 704
 }
+],
+"snow_capy": [
+{
+"solid": 7134
+},
+{
+"solid": 1559
+}
+],
+"ice_capy": [
+{
+"solid": 1412,
+"ice": 6332
+},
+{
+"solid": 244,
+"ice": 1132
+}
+],
+"totem": [
+{
+"solid": 7828
+},
+{
+"solid": 1891
+}
+],
+"station": [
+{
+"solid": 8222
+},
+{
+"solid": 2345
+}
 ]
 }
