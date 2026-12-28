@@ -158,6 +158,8 @@ function tickShared(time: number): void { if (time === lastTick) return; lastTic
 
 export class SledView {
   readonly root = new THREE.Object3D();
+  /** Deep in the snow of the avalanche only the driver looks out. */
+  set sunk(on: boolean) { this.shell.visible = !on; }
   /** Parent the driver here. Moves with the suspension but is never scaled. */
   readonly seat = new THREE.Object3D();
   /** Grip points in seat space. Updated in place while steering, so keep the reference. */

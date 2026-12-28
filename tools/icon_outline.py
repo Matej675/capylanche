@@ -1,10 +1,10 @@
 """Pale sticker outline around the item pictures so that they stand out on wood, ice and snow; thin ones are also made bigger and brighter.
-Usage: python tools/icon_outline.py <folder with the untouched pictures> <target folder>"""
+Usage: python tools/icon_outline.py <folder with the untouched pictures> <target folder> [names]"""
 import sys, os, numpy as np
 from PIL import Image, ImageFilter
 from scipy.ndimage import distance_transform_edt, gaussian_filter
 src, dst = sys.argv[1:3]; THIN = {'rpg': (1.035, .70), 'harpoon': (1.035, .72)}
-for n in ['boosters', 'grenade', 'harpoon', 'hotspring', 'mate', 'rpg', 'yeti', 'yuzu']:
+for n in sys.argv[3:] or ['boosters', 'grenade', 'harpoon', 'hotspring', 'mate', 'rpg', 'yeti', 'yuzu']:
     im = Image.open(f'{src}/{n}.webp').convert('RGBA'); zoom, gam = THIN.get(n, (.96, .94)); W = 512
     k = round(W * zoom); big = im.convert('RGBa').resize((k, k), Image.LANCZOS).convert('RGBA'); c = Image.new('RGBA', (W, W)); c.paste(big, ((W - k) // 2, (W - k) // 2)); a = np.asarray(c, float) / 255; rgb, al = a[..., :3], a[..., 3]
     # a pasted corner must not be cut off: keep a margin free

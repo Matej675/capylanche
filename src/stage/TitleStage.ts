@@ -41,7 +41,7 @@ export async function createTitleStage(onProgress: (p: number) => void): Promise
       const c = d.camera; c.position.set(pos.x + Math.sin(time * 0.13) * 0.45, pos.y + Math.sin(time * 0.19) * 0.12, pos.z + Math.cos(time * 0.11) * 0.25); c.lookAt(look); if (c.fov !== fov) { c.fov = fov; c.updateProjectionMatrix(); }
       for (const q of people) { q.t += dt; q.v.root.position.y = water - 0.62 + Math.sin(q.t * 0.9) * 0.018; q.p.lookYaw = Math.sin(q.t * 0.23) * 0.3; q.p.lookPitch = Math.sin(q.t * 0.31) * 0.08; q.v.update(dt, q.p); }
       fruit.forEach((o, i) => { o.position.y = water + 0.02 + Math.sin(time * 1.1 + i * 2) * 0.025; o.rotation.y += dt * 0.08; });
-      if (nod > 0) nod -= dt; updateItemMaterials(time); glow.intensity = 26 + Math.sin(time * 9) * 1.2 + Math.sin(time * 13.7) * 1; for (const [x, z] of [[0.6, -1.9], [2.2, 0.2], [-2.1, -1.2]]) d.fx.steam(x, water, z, 1.5, 0.45, dt); d.update(dt, time);
+      if (nod > 0) nod -= dt; updateItemMaterials(time); glow.intensity = 26 + Math.sin(time * 9) * 1.2 + Math.sin(time * 13.7) * 1; for (const [x, z] of [[0.5, -2.9], [2.9, -2.3], [-2.9, -2.5]]) d.fx.steam(x, water, z, 1.3, 0.45, dt); d.update(dt, time);
     },
     view(v) { if (to === VIEWS[v]) return; from = { p: [pos.x, pos.y, pos.z], l: [look.x, look.y, look.z], f: fov }; to = VIEWS[v]; k = 0; },
     nod() { nod = 1; people[0].v.react('nod'); },

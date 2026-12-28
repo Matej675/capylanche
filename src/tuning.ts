@@ -41,7 +41,7 @@ export const DRIFT = {
   hopSpeed: 3.1,           // small hop when DRIFT is pressed
   graceTime: 0.24,         // after the hop, time left to choose a direction
   rateOut: 0.28,           // turn rate when steering out of the drift (wide)
-  rateMid: 0.68,           // turn rate with the stick in the middle
+  rateMid: 0.78,           // turn rate with the stick in the middle
   rateIn: 1.52,            // turn rate when steering into the drift (tight)
   response: 9.5,           // 1/s, how quickly the drift radius follows the stick
   slip: 0.52,              // how far the tail hangs out

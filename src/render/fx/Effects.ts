@@ -324,7 +324,7 @@ export class Effects {
   // ------------------------------------------------------------------ explosions
   /** size = blast radius of the simulation (7 rocket, 9 grenade) */
   explosion(x: number, y: number, z: number, size: number, onGround: boolean, ice = false): void {
-    const P = this.particles, k = size / 8, c = this.c0; this.carry(x, y, z, 0.3, c); const gy = this.planeFrom(x, y, z), has = gy > -1e5; if (has && onGround) y = Math.max(y, gy + 0.6);
+    const P = this.particles, k = size / (onGround ? 6.9 : 8), c = this.c0; this.carry(x, y, z, 0.3, c); const gy = this.planeFrom(x, y, z), has = gy > -1e5; if (has && onGround) y = Math.max(y, gy + 0.6);
     // white-hot flash
     P.tint(16, 12, 7.5, 1, size * 0.62); P.spawn(PRE.glow, x, y + 0.5 * k, z, 0, 0, 0); P.tint(10, 7, 4, 1, size * 0.8); P.spawn(PRE.flare, x, y + 0.5 * k, z, 0, 0, 0);
     P.tint(6, 3.2, 1.2, 0.8, size * 1.15); P.spawn(PRE.streak, x, y + 0.6 * k, z, 0, 0, 0);

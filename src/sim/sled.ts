@@ -349,7 +349,7 @@ export class Sled {
       const inn = clamp(this.ctl.steer * this.driftDir, -1, 1);
       const want = (inn > 0 ? lerp(DRIFT.rateMid, DRIFT.rateIn, inn) : lerp(DRIFT.rateMid, DRIFT.rateOut, -inn)) * handling / st.driftWide * lerp(1, surf.grip, 0.3);
       this.driftRate = damp(this.driftRate, want, DRIFT.response, dt);
-      let vyaw = Math.atan2(this.vx, this.vz) - this.driftDir * this.driftRate * dt * clamp(26 / Math.max(14, sp), 0.75, 1.25);
+      let vyaw = Math.atan2(this.vx, this.vz) - this.driftDir * this.driftRate * dt * clamp(26 / Math.max(14, sp), 0.82, 1.25);
       { const o = this.uphill(vyaw); if (o) vyaw += o * (1 - Math.exp(-STEER.downhill * dt)); }
       const slip = DRIFT.slip + DRIFT.slipIn * Math.max(0, inn);
       this.yaw = vyaw + wrapPi(damp(wrapPi(this.yaw - vyaw), -this.driftDir * slip, 9, dt));

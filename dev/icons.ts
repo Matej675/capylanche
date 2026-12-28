@@ -53,7 +53,7 @@ const centre = (o: THREE.Object3D): { c: THREE.Vector3; r: number } => { o.updat
 /** Yaw and pitch of the camera and rotation of each item model, so that its silhouette reads best. */
 const ITEM: Record<ItemId, { model: ItemModelId; yaw: number; pitch: number; rot: V3 }> = {
   rpg: { model: 'rpg', yaw: 58, pitch: 14, rot: [-.80, 0, 0] }, grenade: { model: 'grenade', yaw: 28, pitch: 12, rot: [0, 0, -.22] }, boosters: { model: 'boosters', yaw: 46, pitch: 20, rot: [-.85, 0, 0] },
-  harpoon: { model: 'harpoon', yaw: 58, pitch: 14, rot: [-.80, 0, 0] }, hotspring: { model: 'hotspring', yaw: 20, pitch: 42, rot: [0, 0, 0] }, yuzu: { model: 'yuzu', yaw: 24, pitch: 20, rot: [0, 0, .12] }, mate: { model: 'mate', yaw: 24, pitch: 18, rot: [0, 0, .08] }, yeti: { model: 'horn', yaw: 62, pitch: 12, rot: [-.35, 0, 0] },
+  harpoon: { model: 'hook', yaw: 66, pitch: 12, rot: [-.80, 0, 0] }, hotspring: { model: 'hotspring', yaw: 20, pitch: 42, rot: [0, 0, 0] }, yuzu: { model: 'yuzu', yaw: 24, pitch: 20, rot: [0, 0, .12] }, mate: { model: 'mate', yaw: 24, pitch: 18, rot: [0, 0, .08] }, yeti: { model: 'horn', yaw: 62, pitch: 12, rot: [-.35, 0, 0] },
 };
 function under(w: number, h: number, id: string): void {
   if (id !== 'yuzu') return; const g = g2.createRadialGradient(w / 2, h / 2, w * .20, w / 2, h / 2, w * .5); g.addColorStop(0, 'rgba(255,226,110,.95)'); g.addColorStop(.55, 'rgba(255,196,60,.42)'); g.addColorStop(1, 'rgba(255,180,40,0)'); g2.fillStyle = g; g2.fillRect(0, 0, w, h);
@@ -81,6 +81,11 @@ window.icon = s => {
       o.add(f); y.root.updateMatrixWorld(true); const hd = y.root.getObjectByName('head')!.getWorldPosition(new THREE.Vector3()); const pl = (x: number, y: number, z: number, d: number): THREE.Plane => { const n = new THREE.Vector3(x, y, z).normalize(); return new THREE.Plane(n, d - n.dot(hd)); }; renderer.clippingPlanes = [pl(0, 1, .55, .065), pl(1, .75, 0, .155), pl(-1, .75, 0, .19)];
       const horn = makeItem('horn'), k = centre(horn); horn.position.sub(k.c); const hg = new THREE.Group(); hg.add(horn); hg.scale.setScalar(.20 / k.r); hg.rotation.set(-.35, 1.15, 0); hg.position.set(hd.x + .06, hd.y - .09, hd.z + .36); o.add(hg);
       stage.add(o); const c = new THREE.Vector3(hd.x, hd.y + .02, hd.z); aim(c, 6, 4, 3, .5); fit(w, h, .03); render(w, h); g2.drawImage(canvas, 0, 0, w, h); return out.toDataURL('image/webp', .92);
+    } else if (id === 'harpoon') {   // the barbed head and its coiled rope: with stock and barrel the small picture looked like a rifle
+      const hook = makeItem('hook'), pts: THREE.Vector3[] = [], c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d')!; g.fillStyle = '#d8a35c'; g.fillRect(0, 0, 32, 32); g.strokeStyle = '#7d4f24'; g.lineWidth = 7; for (let i = -1; i < 3; i++) { g.beginPath(); g.moveTo(i * 32 - 16, 32); g.lineTo(i * 32 + 16, 0); g.stroke(); }
+      hook.scale.setScalar(2.0); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(46, 1);
+      const R = .25, z0 = -.86; pts.push(new THREE.Vector3(0, 0, z0 + .06)); for (let i = 0; i <= 44; i++) { const a = i / 44 * Math.PI * 6.55, r = R * (1.22 - .42 * i / 44); pts.push(new THREE.Vector3(-.05 + i / 44 * .22, -R + Math.cos(a) * r, z0 - .05 - Math.sin(a) * r)); }  
+      o.add(hook, new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 300, .055, 12), new THREE.MeshStandardMaterial({ map: t, roughness: .8 })));
     } else o.add(makeItem(I.model));
     o.rotation.set(...I.rot); stage.add(o); const k = centre(o); aim(k.c, I.yaw, I.pitch, k.r * 5, k.r); fit(w, h, id === 'yuzu' ? .14 : .06); if (id === 'hotspring') { fit(w, h, .04); }
   } else if (s.kind === 'sled') {

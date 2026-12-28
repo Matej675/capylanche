@@ -265,7 +265,8 @@ export class Session {
 
   /** The body of the avalanche: across the valley behind the player, and along both sides past the player. */
   private snowWall(front: number, grow: number, near: number, gap: number): void {
-    const T = this.race.track, m = T.main, W = this.fx.wall.points, land = this.d.world.terrain, reach = clamp(gap, 10, 90) + 24 + 58 * near, half = m.at(m.hw, front) + 26, tall = this.camera.rear > 0 ? 0.78 : 1;
+    const home = this.race.track.sections.find(q => q.id === 'village')?.s0 ?? 1e9;   // the wave runs out in front of the first houses
+    const T = this.race.track, m = T.main, W = this.fx.wall.points, land = this.d.world.terrain, here = front + gap, from = Math.max(front - 8, here - 44), to = Math.max(here, front) + 36 + 46 * near, half = m.at(m.hw, front) + 26, tall = this.camera.rear > 0 ? 0.78 : 1;
     const put = (i: number, s: number, d: number, h: number, fwd: number, inn: number): void => {
       const q = W[i], S = clamp(s, 2, m.length - 4), p = T.pointOn(m, S, d, 0), fx = m.at(m.fx, S), fz = m.at(m.fz, S), side = d < 0 ? -1 : 1;
       const at = (s1: number, d1: number): number => { const a = T.pointOn(m, clamp(s1, 2, m.length - 4), d1, 0); return Math.abs(d1) < m.at(m.hw, clamp(s1, 2, m.length - 4)) ? a.y : Math.min(p.y + 9, land.height(a.x, a.z)); };
@@ -276,7 +277,7 @@ export class Session {
     };
     for (let i = 0; i < WALL_PART; i++) {
       const t = i / (WALL_PART - 1), c = t * 2 - 1; put(WALL_PART + i, front + 5 * c * c, c * half, lerp(20, 13, c * c) * tall, 1, 0);
-      const s = front - 8 + t * reach, h = lerp(15, 7, smooth(clamp01((t - 0.55) / 0.45))) * (0.5 + 0.5 * near), d = m.at(m.hw, clamp(s, 2, m.length - 4)) + 12.5 + 3 * t; put(i, s, -d, h, 0.25, 1); put(2 * WALL_PART + i, s, d, h, 0.25, 1);
+      const s = Math.min(lerp(from, to, t), home + 8), h = Math.max(0.5, lerp(17, 8, smooth(clamp01((t - 0.55) / 0.45))) * (0.72 + 0.28 * near) * (1 - smoothstep(home - 75, home - 5, lerp(from, to, t)))), d = m.at(m.hw, clamp(s, 2, m.length - 4)) + 11 + 3 * t; put(i, s, -d, h, 0.25, 1); put(2 * WALL_PART + i, s, d, h, 0.25, 1);
     }
     this.fx.wall.show(grow);
   }
@@ -285,10 +286,11 @@ export class Session {
     const race = this.race, me = race.sleds[this.watch], cam = this.camera.cam, a = race.mountain.avalanche, m = race.track.main, w = this.d.world;
     if (a.active && !a.stopped && vdt > 0) {
       { const q = this.front[6]; this.camera.behind.set(q.x, q.y, q.z); } const hw = m.at(m.hw, a.front) + 9; for (let i = 0; i < 13; i++) { const d = (i / 12 * 2 - 1) * hw, p = race.track.pointOn(m, a.front + 6 * (1 - (d / hw) ** 2), d, 0), f = this.front[i]; f.x = p.x; f.y = p.y; f.z = p.z; }
-      this.fx.avalancheFront(this.front, hw * 2, clamp01(0.35 + a.t / 1.2), vdt); const gap = me.progress - a.front, near = gap > -10 ? clamp01(1.2 - gap / 62) : 0; if (near > 0) this.camera.shake(0.18 * near + 0.05);
+      this.fx.avalancheFront(this.front, hw * 2, clamp01(0.35 + a.t / 1.2), vdt); const gap = me.progress - a.front, close = gap > -10 ? clamp01(1.2 - gap / 62) : 0, near = gap > -10 ? Math.max(close, 0.5 * clamp01(a.t / 1.5)) : 0;   // whoever outruns the wall still has its arms on both sides
+      if (near > 0) this.camera.shake(0.18 * close + 0.05 + 0.05 * near);
       if (near > 0 && this.camera.rear <= 0) { const sp = Math.max(14, me.speed); this.fx.avalancheAir(this.camera.fwd.x, this.camera.fwd.z, sp, me.vy / sp, near * (1 - 0.65 * this.opening), vdt, me.buried * (1 - 0.8 * this.opening)); }
       if (near > 0) {
-        const L = this.arms, lead = 26 + 34 * near; for (let i = 0; i < L.length; i++) { const f = L[i], side = i % 2 ? 1 : -1, s = Math.min(m.length - 6, Math.max(a.front, me.progress - 22) + (i >> 1) / (L.length / 2 - 1) * lead), p = race.track.pointOn(m, s, side * (m.at(m.hw, s) + 9 + (i % 3) * 4), 0); f.x = p.x; f.y = p.y; f.z = p.z; f.fx = m.at(m.fx, s); f.fz = m.at(m.fz, s); f.slope = m.at(m.grade, s); f.side = side; }
+        const L = this.arms, lead = 26 + 34 * near, home = race.track.sections.find(q => q.id === 'village')?.s0 ?? m.length; for (let i = 0; i < L.length; i++) { const f = L[i], side = i % 2 ? 1 : -1, s = Math.min(home - 12, Math.max(a.front, me.progress - 22) + (i >> 1) / (L.length / 2 - 1) * lead), p = race.track.pointOn(m, s, side * (m.at(m.hw, s) + 9 + (i % 3) * 4), 0); f.x = p.x; f.y = p.y; f.z = p.z; f.fx = m.at(m.fx, s); f.fz = m.at(m.fz, s); f.slope = m.at(m.grade, s); f.side = side; }
         this.fx.avalancheArms(L, Math.max(22, me.speed), near, vdt);
       }
       this.snowWall(a.front, this.camera.rear > 0 ? clamp01(0.62 + a.t * 0.5) : clamp01(a.t / 1.1), near, gap);
@@ -518,7 +520,8 @@ export class Session {
 
   dispose(): void {
     for (const v of this.views) v.dispose(); for (const c of this.crowd) { c.v.dispose(); c.o.removeFromParent(); } this.many?.dispose(); this.contact.dispose(); this.hoist.dispose(); this.podium?.dispose(); this.ghost?.dispose(); this.items.dispose(); this.yeti.dispose(); this.fx.dispose();
-    for (const s of this.sounds) s.dispose(); for (const l of this.loops.values()) l.stop(0.1); this.loops.clear(); this.mark.map?.dispose(); this.mark.dispose(); this.d.world.reset();
+    for (const s of this.sounds) s.dispose(); for (const l of this.loops.values()) l.stop(0.1); this.loops.clear(); this.mark.map?.dispose(); this.mark.dispose();
+    this.shade.removeFromParent(); this.shade.geometry.dispose(); this.shade.material.map?.dispose(); this.shade.material.dispose(); this.d.world.reset();
   }
 }
 
