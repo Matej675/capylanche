@@ -217,6 +217,7 @@ export class Ui implements UiApi {
       await Promise.all([
         this.game.startRace(cfg, p => load.progress(p)),
         this.audio.load('race').catch(() => {}),
+        this.audio.load(cfg.track).catch(() => {}),      // so that the music is there on GO
       ]);
     } catch (e) {
       console.error(e);

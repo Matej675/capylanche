@@ -6,7 +6,7 @@ const near = "const p = game.session.race.player.p.s, d = game.session.race.play
 const PACK = `{ const R = game.session.race, A = [[62, 1.6], [60, -2.4], [57, 4.6], [55, -0.4], [53, -4.6], [51, 2.8], [49.5, -2], [48, 5.2]]; let k = 1; for (const q of R.sleds) { const [s, d] = A[q === R.player ? 0 : k++]; q.place0(s, d); q.speed = 26; q.vx = Math.sin(q.yaw) * 26; q.vz = Math.cos(q.yaw) * 26; } }`;
 const JOBS = [
   { file: 'art/mode_quick', size: [1100, 620], q: 'mode=quick', steps: [4.2, PACK, 0.4, "still(80.5, 3.0, 0.9, 58, 0.0, 2.5, 48)"] },
-  { file: 'art/mode_trial', size: [1100, 620], q: 'mode=trial', steps: ["game.session.teleport(960)", 2.2, near + "still(p + 4.6, d + 2.4, 1.35, p - 0.4, d - 0.9, 1.15, 42)"] },
+  { file: 'art/mode_trial', size: [1100, 620], q: 'mode=trial', steps: ["game.session.teleport(3175)", 1.6, near + "still(p + 4.4, d + 2.5, 1.2, p - 0.6, d - 1.0, 1.25, 44)"] },
   { file: 'tracks/peak', size: [1840, 660], q: 'mode=quick', steps: ["game.session.teleport(4700); { const R = game.session.race; R.sleds.filter(q => q !== R.player).slice(0, 5).forEach((q, i) => q.place0(4704 + i * 4.5, [-3.2, 2.6, -0.6, 4.0, -4.4][i])); }", 4.6, "chase(6.0, -2.6, 1.6, 14, 1.0, 1.7, 48)"] },
 ];
 (async () => {

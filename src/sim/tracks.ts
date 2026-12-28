@@ -204,7 +204,7 @@ export const PEAK: TrackDef = {
     { id: 'ic1', kind: 'icicles', route: 'cave', s: 96, d: -1.6 },
     { id: 'ic2', kind: 'icicles', route: 'cave', s: 166, d: 1.7 },
     { id: 'ic3', kind: 'icicles', route: 'cave', s: 296, d: -0.6 },
-    { id: 'ic4', kind: 'icicles', route: 'cave', s: 384, d: 1.4 },
+    { id: 'ic4', kind: 'icicles', route: 'cave', s: 348, d: 1.4 },
   ],
   avalanche: [4032, 4752],
 };

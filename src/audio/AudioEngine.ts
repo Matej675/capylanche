@@ -573,6 +573,8 @@ export class AudioEngine {
   private banks = new Map<BankId, Promise<boolean>>();
   private musicBufs = new Map<MusicId, Partial<Record<StemName, AudioBuffer>>>();
   private musicJobs = new Map<MusicId, Promise<boolean>>();
+  /** Race music has two sets of tunes over the same band; races take turns. Which one is wanted, and which one lies decoded. */
+  private tune: 'lead' | 'lead2' = 'lead2'; private tuneOf = new Map<MusicId, 'lead' | 'lead2'>();
 
   private posCh: Channel[] = [];
   private flatCh: Channel[] = [];
@@ -725,13 +727,15 @@ export class AudioEngine {
 
   /** Files stay cached compressed; only one race track is kept decoded, because an hour of PCM would eat the tablet's memory. */
   _loadMusic(id: MusicId, onProgress?: (p: number) => void): Promise<boolean> {
-    if (this.musicBufs.has(id)) { onProgress?.(1); return Promise.resolve(true); }
+    const have = this.musicBufs.get(id), tune = MUSIC[id]?.stems.lead2 ? this.tune : 'lead';
+    if (have && (!have.lead || this.tuneOf.get(id) === tune)) { onProgress?.(1); return Promise.resolve(true); }
     let job = this.musicJobs.get(id);
     if (!job) {
       job = (async () => {
         const m = MUSIC[id];
         if (!m) return false;
-        const names = Object.keys(m.stems) as StemName[];
+        // Only the tune of this race is decoded; the layers that are there already stay.
+        const names = have ? [tune] : (Object.keys(m.stems) as StemName[]).filter(n => (n !== 'lead' && n !== 'lead2') || n === tune);
         const got = names.map(() => 0);
         let total = 0;
         for (const n of names) total += m.stems[n]!.bytes;
@@ -746,11 +750,11 @@ export class AudioEngine {
           if (!data) continue;
           // Quiet background layers are decoded at a lower rate: a third less memory, no audible loss.
           const buf = await this.decode(data.slice(0), names[i] === 'avalanche' || names[i] === 'ice' || names[i] === 'village' ? 32000 : 0);
-          if (buf) out[names[i]] = buf;
+          if (buf) out[names[i] === 'lead2' ? 'lead' : names[i]] = buf;
           onProgress?.(0.75 + (0.25 * (i + 1)) / names.length);
         }
         if (!Object.keys(out).length) return false;
-        this.musicBufs.set(id, out);
+        this.musicBufs.set(id, { ...have, ...out }); this.tuneOf.set(id, tune);
         return true;
       })();
       this.musicJobs.set(id, job);
@@ -778,7 +782,7 @@ export class AudioEngine {
           this.loadBank('ui', p => { a = p; rep(); }), this.loadBank('race', p => { b = p; rep(); }),
           this._loadMusic('podium', p => { c = p; rep(); }), this._loadMusic('results'),
         ]);
-      } else await this._loadMusic(group, onProgress);
+      } else { this.tune = this.tune === 'lead' ? 'lead2' : 'lead'; await this._loadMusic(group, onProgress); }
       onProgress?.(1);
       this.music._kick();
     } catch { /* stays silent */ }

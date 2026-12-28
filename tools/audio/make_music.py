@@ -1,5 +1,5 @@
 """Composes, plays and mixes all music. Original tunes; the instruments are CC0 sample sets (docs/credits/audio.md).
-Usage: make_music.py [menu|podium|results|peak|places|stingers ...]   without names: everything."""
+Usage: make_music.py [menu|podium|results|peak|peak2|places|stingers ...]   without names: everything."""
 import sys, json, zlib, time
 from orch import *
 import dsp
@@ -216,6 +216,61 @@ def peak():
     av = (ap + at) * db(-14.5 - lufs(drums + bass + comp_ + gtr + pad_ + lead + ctr + ip + it) + 1); m['avalanche'] = limit(np.concatenate([av, av]), -2)[len(av):]
     return s, m, {'base': 3, 'lead': 3, 'intense': 2, 'avalanche': 1.5}
 
+# second set of tunes over the same chords: every other race has its own melody
+A2_ = 'A5:.5 F#5:.5 D5:.5 F#5:.5 A5:.5 B5:.5 A5 | G5:.5 B5:.5 D6 B5:.5 G5:.5 D5 | F#5:.5 A5:.5 D6:.5 A5:.5 F#5 D5 | E5:.5 F#5:.5 E5:.5 C#5:.5 A4:1.5 r:.5 | ' \
+      'A5:.5 F#5:.5 D5:.5 F#5:.5 A5:.5 B5:.5 A5 | B5:.5 C#6:.5 D6 B5:.5 G5:.5 B5 | A5:.5 G5:.5 E5:.5 G5:.5 C#5:.5 E5:.5 A5 | F#5 D5 D6:1.5 r:.5'
+B2_ = 'D5:3 C#5:.5 D5:.5 | B4:2 D5:2 | F#5:3 E5:.5 F#5:.5 | E5:2 C#5:2 | D5:1.5 E5:.5 F#5 B5 | A5:1.5 G5:.5 D5:2 | G5:1.5 F#5:.5 E5 D5 | C#5 E5 A5:2'
+Y2a = 'D4:.5 F#4:.5 A4 A4:.5 B4:.5 A4 | r:4 | D4:.5 G4:.5 B4 B4:.5 C5:.5 B4 | r:4 | D4:.5 F#4:.5 A4 D5:.5 A4:.5 F#4 | r:4 | E4:.5 G#4:.5 B4 E5:.5 D5:.5 B4 | r:4'
+Y2b = 'r:4 | A5:.25 B5:.25 A5:.5 F#5 D6:.5 A5:.5 F#5 | r:4 | D6:.25 E6:.25 D6:.5 A5 F#5:.5 A5:.5 D5 | r:4 | F#5:.25 G5:.25 F#5:.5 D5 B5:.5 F#5:.5 D5 | r:4 | C#6:.25 D6:.25 C#6:.5 A5 E6:.5 C#6:.5 A5'
+C2_ = 'A5:1.5 C6:.5 A5 F5 | D5:1.5 F5:.5 A5:2 | Bb5:1.5 A5:.5 G5 F5 | G5:2 E5:2 | F5:.5 G5:.5 A5 C6:2 | D6:1.5 C6:.5 A5 F5 | G5:1.5 F5:.5 D5 Bb4 | C5 E5 G5:2 | ' \
+      'F5:2 D5 F5 | E5:1.5 G5:.5 C6:2 | A5:1.5 G5:.5 F5 D5 | A5 D6:2.5 r:.5 | B5:1.5 D6:.5 B5 G5 | D5 G5 B5:2 | C#6:1.5 B5:.5 A5 E5 | G5:.5 A5:.5 G5:.5 E5:.5 C#5 A4'
+Q2_ = 'D4 r F#4:.5 A4:.5 r | G4 r B4:.5 G4:.5 r | F#4 r A4:.5 D5:.5 r | C#5:.5 A4:.5 E4 r:2 | D4 r F#4:.5 A4:.5 r | G4:.5 B4:.5 D5 B4 r | A4:.5 C#5:.5 E5 C#5 G4 | F#4 D4 D5 r'
+
+def peak2():
+    """Another band plays the same race: harmonica, clarinet, strumstick and low strings with tunes of their own. Only the 'lead2' layer; drums, bass and the rest stay."""
+    s = Song(160, 72, name='peak2'); P, T = s.play, s.tune
+    # intro: harmonica call, clarinet answers
+    T('lead', 'harmonica', 0, 'D5:.5 A4:.5 D5 F#5:2 | r:4 | D5:.5 G4:.5 D5 G5:2 | r:2 A4:.5 E5:.5 C#5:1', .95, 0, .1); T('lead', 'clar', 1, 'r:1 A4:.5 D5:.5 F#5:.5 D5:.5 A5:1', .85, -2, -.25)
+    # A1: harmonica and strumstick
+    T('lead', 'harmonica', 4, A2_, .9, 0, -.1); T('lead', 'strumstick', 4, A2_, .8, -4, .3); T('ctr', 'vc_spic', 4, ' | '.join('%s:.5 r:.5 %s:.5 r:.5 %s:.5 r:.5 %s:.5 r:.5' % q for q in (('D3', 'A3', 'F#3', 'A3'), ('G3', 'D3', 'B3', 'D3'), ('D3', 'A3', 'F#3', 'A3'), ('A3', 'E3', 'C#4', 'E3')) * 2), .75, -4, .35)
+    # A2: clarinets in two voices, fiddle on top, trumpets punch the ends of the phrases
+    T('lead', 'clar', 12, A2_, .9, 0, -.2); T('lead', 'clar', 12, A2_, .8, -4, .25, harm=Ac); T('lead', 'fiddle_spic', 12, A2_, .85, -3, 0); T('lead', 'xylo', 12, A2_, .6, -11, .35)
+    for b in (15, 19): T('ctr', 'trumpet_st', b, 'r:2 E5:.5 A5:.5 C#6' if b == 15 else 'r:2 F#5:.5 A5:.5 D6', .9, -1, .15); T('ctr', 'tbn_st', b, 'r:2 C#4:.5 E4:.5 A4' if b == 15 else 'r:2 D4:.5 F#4:.5 A4', .85, -3, -.2)
+    # B: cello and horn sing low, harp-like ukulele runs, flute above from the fifth bar on
+    T('lead', 'vc_sus', 20, B2_, .92, 0, -.1, tr=-12, leg=1.03); T('lead', 'horn', 20, B2_, .85, -2, .25, tr=-12, leg=1.02); T('lead', 'vln_sus', 24, B2_.split('|')[4] + '|' + B2_.split('|')[5] + '|' + B2_.split('|')[6] + '|' + B2_.split('|')[7], .88, -1, -.3, leg=1.02); T('lead', 'flute', 24, B2_.split('|')[4] + '|' + B2_.split('|')[5] + '|' + B2_.split('|')[6] + '|' + B2_.split('|')[7], .8, -5, .2, tr=12)
+    for i, c in enumerate(Bc):
+        q = voice(c, 66, 5)
+        for k in range(8): P('ctr', 'harp', 20 + i, k / 2, q[(0, 2, 1, 3, 2, 4, 3, 1)[k]], .8, .7, -2, .35 if k % 2 else -.35)
+    # Y: alphorn plays the call, xylophone and psaltery tumble back
+    T('lead', 'alphorn', 28, Y2a, .92, 0, .15); T('lead', 'tbn', 28, Y2a, .7, -8, -.1); T('lead', 'xylo', 28, Y2b, .85, -2, -.25); T('lead', 'psaltery', 28, Y2b, .8, -2, .25); T('lead', 'clar_st', 28, Y2b, .8, -5, 0)
+    for i, c in enumerate(Yc):
+        for bt in (.5, 1.5, 2.5, 3.5):
+            for m in voice(c, 55, 3): P('ctr', 'strumstick', 28 + i, bt, m, .35, .65, -4, -.3)
+    # C: the wide theme, horns and low brass first, trumpets take over in the second half
+    T('lead', 'horn', 36, C2_, .95, 0, -.2, tr=0, leg=1); T('lead', 'tbn', 36, C2_, .88, -2, .25, tr=-12, leg=1); T('lead', 'vln_sus', 36, C2_, .85, -4, -.35, leg=1.02)
+    half = '|'.join(C2_.split('|')[8:]); T('lead', 'trumpet_vib', 44, half, .92, -1, .1, leg=1); T('lead', 'trumpet', 44, half, .8, -6, .3, harm=Cc[8:], leg=.98)
+    for i, c in enumerate(Cc):
+        q = voice(c, 72, 4)
+        for k in range(12): P('ctr', 'vln_spic', 36 + i, k / 3, q[(0, 1, 2, 3, 2, 1)[k % 6]], .3, .8 if k % 3 == 0 else .6, -3, .35)      # triplets push against the eighths
+    for k in range(6): P('ctr', 'timp', 51, 2 + k / 3, midi('A2'), .3, .65 + .06 * k, 0)
+    # Q: kalimba and plucked cello on tiptoe, a lazy harmonica far away
+    T('lead', 'kalimba', 52, Q2_, .85, 0, -.2, tr=12); T('lead', 'vc_pizz', 52, Q2_, .85, 0, .2, tr=-12); T('ctr', 'harmonica', 56, 'A4:3 r | B4:2 D5:2 | C#5:2 E5:2 | D5:3 r', .7, -4, .35)
+    for i in range(8): P('ctr', 'woodblock', 52 + i, 1.5, 0, .3, .7, -8, .4); P('ctr', 'woodblock', 52 + i, 3.5, 0, .3, .55, -9, -.4)
+    P('ctr', 'suscym', 58, 0, 0, 7.5, .8, -6)
+    # A4: everybody, with the first tune of the other band as answer in the low brass
+    T('lead', 'trumpet', 60, A2_, .95, 0, -.15); T('lead', 'clar', 60, A2_, .85, -3, .2, harm=Ac); T('lead', 'harmonica', 60, A2_, .9, -1, .05); T('lead', 'fiddle', 60, A2_, .85, -3, -.3, tr=12); T('lead', 'glock', 60, A2_, .6, -13, .35, tr=12)
+    T('ctr', 'horn', 60, 'D4:2 A4:2 | B4:2 G4:2 | A4:2 F#4:2 | E4:3 r | D4:2 A4:2 | D5:2 B4:2 | C#5:2 E5:2 | D5:3 r', .92, -1, .3); T('ctr', 'tbn', 60, 'D3:2 A3:2 | B3:2 G3:2 | A3:2 F#3:2 | E3:3 r | D3:2 A3:2 | D4:2 B3:2 | C#4:2 E4:2 | D4:3 r', .85, -4, -.25)
+    # T: back to the start
+    t = 'F#5:.5 D5:.5 B4:.5 D5:.5 F#5 B5 | D5:.5 B4:.5 G4:.5 B4:.5 D5 G5 | B5:.5 G5:.5 E5:.5 G5:.5 B5 D6 | C#6:.5 A5:.5 G5:.5 E5:.5 C#5 A4'; T('lead', 'clar', 68, t, .9, 0, -.15); T('lead', 'harmonica', 68, t, .85, -2, .2); T('lead', 'trumpet', 70, '|'.join(t.split('|')[2:]), .85, -4, 0)
+    print('peak2 notes', s.count, flush=True); H = ir('hall'); F = s.finish
+    x = F('lead', -18.5, (('hp', 170), ('pk', 2300, .7, 1.5), ('hs', 9000, 1)), -17, H, (-20, 2.5, .01, .15)) + F('ctr', -25, (('hp', 130),), -14, H)
+    x = eq(np.concatenate([x[-SR:], x]), ('pk', 3500, .6, 1.5), ('hs', 6500, 3.5))[SR:]
+    import soundfile as sf
+    old = np.asarray(sf.read(f'{OUT}music/peak_lead.ogg')[0]); base = np.asarray(sf.read(f'{OUT}music/peak_base.ogg')[0]); n = min(len(old), len(base), len(x)); x = x * db(lufs(old) - lufs(x))
+    full = np.concatenate([(x[:n] + base[:n])] * 2); g = np.minimum(1, np.abs(limit(full, -1.6)).max(1) / np.maximum(np.abs(full).max(1), 1e-9))[n:]                # where both together would get too loud, the tune gives way
+    from scipy.ndimage import minimum_filter1d, uniform_filter1d
+    x[:n] *= uniform_filter1d(minimum_filter1d(g, 384), 256)[:, None]; return s, {'lead2': limit(np.concatenate([x, x]), -1.6)[len(x):]}, {'lead2': 3}
+
 def places():
     """Two more layers for the race theme, bar by bar over the same chords: 'ice' for the glacier and the caves (glass, bells, harp), 'village' for the last street
     (sleigh bells, church bell, claps, accordion). Rendered on their own, so the other layers stay as they are."""
@@ -382,12 +437,12 @@ def stingers():
     P('d', 'belltree', 0, 0, 0, 3, .8, -6); P('d', 'crash', 0, 4, 0, 4, .9, -4); P('d', 'taiko', 0, 4, 0, 1, .9, 0); one('st_record', s, {'d': (-2, -14), 't': (0, -9)}, -11.5, 4.0)
 
 if __name__ == '__main__':
-    os.makedirs(OUT + 'music', exist_ok=True); names = sys.argv[1:] or ['stingers', 'menu', 'podium', 'results', 'peak', 'places']
+    os.makedirs(OUT + 'music', exist_ok=True); names = sys.argv[1:] or ['stingers', 'menu', 'podium', 'results', 'peak', 'peak2', 'places']
     for k in names:
         t0 = time.time()
         if k == 'stingers': stingers(); continue
         s, stems, q = globals()[k]()
-        if k == 'places':   # joins the stems of the race theme
+        if k in ('places', 'peak2'):   # joins the stems of the race theme
             for n, x in stems.items(): write_ogg(f'{OUT}music/peak_{n}.ogg', x, q[n]); print(k, n, 'lufs %.1f peak %.1f' % (lufs(x), truepeak(x)), flush=True)
             j = json.load(open(f'{OUT}music_peak.json')); assert abs(j['seconds'] - s.L / SR) < 1e-6; j['stems'] = [n for n in j['stems'] if n not in stems] + list(stems); json.dump(j, open(f'{OUT}music_peak.json', 'w')); continue
         for n, x in stems.items(): write_ogg(f'{OUT}music/{k}_{n}.ogg', x, q[n]); print(k, n, 'lufs %.1f peak %.1f' % (lufs(x), truepeak(x)), flush=True)
