@@ -184,7 +184,7 @@ export const PEAK: TrackDef = {
       ramps: [{ s0: 230, s1: 240, height: 1.2, kind: 'ice' }],
     },
     {
-      id: 'mine', name: 'Abandoned mine', entry: 'fork', look: 'mine', edge: 'tunnel', surf: 'rock', hw: 3.6, difficulty: 0.8, flow: 0.855,
+      id: 'mine', name: 'Abandoned mine', entry: 'fork', look: 'mine', edge: 'tunnel', surf: 'rock', hw: 3.6, difficulty: 0.8, flow: 0.895,
       points: [{ main: 2806, d: -9.5 }, { main: 2832, d: -10.5 }, { main: 2854, d: -15 }, { u: 0.079, off: -37.5 }, { u: 0.291, off: -85.2 }, { u: 0.609, off: -33.3, y: -2 }, { u: 0.813, off: -45, y: -2 }, { main: 3283, d: -13 }, { main: 3308, d: -7 }, { main: 3342, d: -5 }],
       rail: [84, 370],
       ramps: [{ s0: 206, s1: 218, height: 1.5, kind: 'wood' }],
