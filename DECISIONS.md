@@ -84,3 +84,7 @@ Choices made without asking, because the brief says to choose what makes the gam
 - **True places on the route line.** Heads may overlap a little; a wrong place would be worse.
 - **Faces stay calm.** A critic asked for strain and joy; the brief wants the same calm face throughout. So a boost flutters the cheeks, a trick gives a blissful half-closed look, nothing more.
 - **Sleds differ by feel, not by top speed.** Top speeds lie within 1.2 %, acceleration between 0.86 and 1.28, handling between 0.93 and 1.09. In 64 simulated races per difficulty every sled wins 6 to 15 times.
+- **Hairpins of different size.** Five with the same radius felt copied. Now 20 to 28 m and one that opens, so each asks for a different drift.
+- **Mirror only on roads that are ice from edge to edge.** Small ice patches in snow showed broken bits of reflection; blue ice alone reads better there.
+- **Longer ice cave and mine.** They are the big side routes; about 450 m each makes them a place, not a corridor, and driven well they gain 2.5 to 3 s on Hard.
+- **Signature sounds instead of more voices.** Three clips of their own per capybara tell them apart better than one shared set at different pitch.
