@@ -200,7 +200,7 @@ export class PropField {
           const cull = K.cull * sc; if (D > cull) continue;
           const t0 = K.d0 * Q * sc, t1 = K.d1 * Q * sc, edge = cull * (1 - BAND); const fe = D > edge ? (cull - D) / (cull - edge) : 1;
           // a tree right in front of the camera fades away as a whole, so that it never hides the road. A lasting ghost of it only looked broken
-          if (K.tree && D < 16) { const R = K.def.radius * s, h = Math.sqrt(ex * ex + ez * ez), v = smooth((h - R - 0.6) / 4.2); if (v < 0.99) { const c = v * 0.999; if (c > 0.12) push(K.near && quality > 0 ? K.near : L0, src, o, 2 + c, -1); continue; } }
+          if (K.tree && D < 16) { const R = K.def.radius * s, h = Math.sqrt(ex * ex + ez * ez), v = smooth((h - R - 0.5) / 1.8); if (v < 0.99) { const c = v * 0.999; if (c > 0.12) push(K.near && quality > 0 ? K.near : L0, src, o, 2 + c, -1); continue; } }
           // flags and signs beside the road too: nothing on a pole may stand in front of the picture
           if (K.thin && D < 11) { const h = Math.sqrt(ex * ex + ez * ez), v = smooth((h - 3.4) / 3.2); if (v < 0.99) { if (v > 0.03) push(L0, src, o, 2 + v * 0.999, -1); continue; } }
           const tn = K.near && quality > 0 ? NEAR_TREE * Q * sc : 0;

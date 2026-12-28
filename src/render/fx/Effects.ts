@@ -376,9 +376,12 @@ export class Effects {
     this.jets.add(x - dx * 0.45, y - dy * 0.45, z - dz * 0.45, -dx, -dy, -dz, 2.6 * rr(0.88, 1.12), 0.30, 6.5, 3.0, 0.7, true, (id % 97) * 0.31);
     { const h = this.ground(x, z, y), up = y - h; if (up > -1 && up < 4) { const g = 1 - Math.max(0, up) / 4, fl = Math.hypot(dx, dz) || 1; this.pool(x - dx, h, z - dz, 1.5 + up * 0.5, dx / fl, dz / fl, 2.4 + up * 0.4, 1.3 * g, 0.6 * g, 0.16 * g, id % 97); } }
   }
-  grenadeFuse(_id: number, x: number, y: number, z: number, dt: number): void {
+  private readonly fuse = new Map<number, [number, number, number, number]>();
+  grenadeFuse(id: number, x: number, y: number, z: number, dt: number): void {
     const P = this.particles; P.plane(0, 0, -1e6); let n = this.count(46, dt); for (let k = 0; k < n; k++) P.spawn(PRE.spark, x, y + 0.14, z, rs(2.4), rr(0.5, 3.4), rs(2.4));
-    n = this.count(16, dt); for (let k = 0; k < n; k++) P.spawn(PRE.smokeThin, x, y + 0.15, z, rs(0.4), rr(0.4, 1.2), rs(0.4)); if (rnd() < dt * 30) { P.tint(3.2, 1.5, 0.5, 1, 0.34); P.spawn(PRE.aura, x, y + 0.14, z, 0, 0, 0); P.tint(); }
+    // a thread of smoke: laid along its whole way, so that it never falls apart into single puffs
+    let f = this.fuse.get(id); if (!f || this.now - f[3] > 0.5) { if (this.fuse.size > 24) this.fuse.clear(); this.fuse.set(id, f = [x, y, z, 0]); } const d = Math.hypot(x - f[0], y - f[1], z - f[2]), step = [0.7, 0.45, 0.3][this.q]; f[3] = this.now;
+    n = d > 0.25 ? Math.min(16, Math.ceil(d / step)) : this.count(16, dt); for (let k = 0; k < n; k++) { const t = d > 0.25 ? (k + rnd()) / n : 1; P.tint(1.9, 1.9, 1.95, 0.75, rr(0.7, 1.1)); P.spawn(PRE.smokeThin, f[0] + (x - f[0]) * t, f[1] + (y - f[1]) * t + 0.15, f[2] + (z - f[2]) * t, rs(0.3), rr(0.3, 0.9), rs(0.3)); } P.tint(); f[0] = x; f[1] = y; f[2] = z; if (rnd() < dt * 30) { P.tint(3.2, 1.5, 0.5, 1, 0.34); P.spawn(PRE.aura, x, y + 0.14, z, 0, 0, 0); P.tint(); }
   }
   muzzle(x: number, y: number, z: number, dx: number, dy: number, dz: number): void {
     const P = this.particles, c = this.c0; this.carry(x, y, z, 0.9, c); this.planeFrom(x, y, z);
@@ -605,7 +608,7 @@ export class Effects {
   get stats(): { particles: number; peak: number; chunks: number; calls: number } { let calls = 0; for (const c of this.group.children) if ((c as THREE.Mesh).isMesh && c.visible) calls++; return { particles: this.particles.n, peak: this.particles.peak, chunks: this.chunks.n, calls }; }
   /** Removes everything that is alive and all marks (new race, restart). */
   clear(): void {
-    this.particles.clear(); this.tracks.clear(); this.decals.clear(); this.chunks.clear(); this.boulders.clear(); this.wall.clear(); this.weather.clear(); for (const e of this.em) e.kind = 0; this.sl.fill(0); this.rk.fill(0); this.av.fill(0); for (let i = 0; i < SLEDS; i++) this.sl[i * SF + 11] = -9; this.av[3] = -9; for (let i = 0; i < 80; i += 5) { this.rk[i] = -1; this.rk[i + 4] = -9; }
+    this.particles.clear(); this.tracks.clear(); this.decals.clear(); this.chunks.clear(); this.boulders.clear(); this.wall.clear(); this.weather.clear(); for (const e of this.em) e.kind = 0; this.sl.fill(0); this.rk.fill(0); this.fuse.clear(); this.av.fill(0); for (let i = 0; i < SLEDS; i++) this.sl[i * SF + 11] = -9; this.av[3] = -9; for (let i = 0; i < 80; i += 5) { this.rk[i] = -1; this.rk[i + 4] = -9; }
     for (const q of this.lights) { q.t = 9; q.l.intensity = 0; q.l.position.y = -1e4; } this.flash.strength = 0; this.now = 0; this.particles.peak = 0;
   }
   dispose(): void { this.particles.dispose(); this.tracks.dispose(); this.decals.dispose(); this.jets.dispose(); this.pools.dispose(); this.chunks.dispose(); this.boulders.dispose(); this.wall.dispose(); this.weather.dispose(); for (const q of this.lights) q.l.dispose(); this.group.removeFromParent(); }
