@@ -24,6 +24,7 @@ export const PRE = {
   cloud: P({ mode: LIT, layer: LAYER.SMOKE, frames: [2, 15], life: [2.0, 3.4], size: [3.0, 9.0], color: [0.94, 0.96, 1.0], alpha: 0.5, fadeIn: 0.15, fadeOut: 0.55, erode: 0.75, drag: 0.5, gravity: -0.5, spin: 0.25, soft: 4.0, near: 1.25, curl: 1.5, prio: 2 }),
   burst: P({ mode: LIT, layer: LAYER.SNOW, frames: [0, 15], life: [0.7, 1.4], size: [0.5, 2.4], color: [0.93, 0.95, 1.0], alpha: 0.72, fadeIn: 0.03, fadeOut: 0.5, erode: 0.75, drag: 2.6, gravity: 2.2, spin: 1, soft: 0.6, near: 1.5, prio: 2 }),
   // --- hard bits
+  iceDust: P({ mode: LIT, layer: S, cell: CELL.grains, cells: 4, life: [0.22, 0.5], size: [0.10, 0.42], color: [0.92, 1.04, 1.16], alpha: 0.9, fadeIn: 0.02, fadeOut: 0.4, drag: 1.0, gravity: 12, spin: 1, stretch: 0.05, near: 1.4, ground: 2, sizeVar: 0.5 }),
   iceChip: P({ mode: LIT, layer: S, cell: CELL.chips, cells: 4, life: [0.35, 0.8], size: [0.13, 0.10], color: [0.75, 1.0, 1.28], alpha: 0.95, fadeIn: 0, fadeOut: 0.6, drag: 0.6, gravity: 17, spin: 16, ground: 1, bounce: 0.35, sizeVar: 0.5 }),
   grit: P({ mode: LIT, layer: S, cell: CELL.grit, cells: 4, life: [0.3, 0.75], size: [0.10, 0.10], color: [0.20, 0.175, 0.16], alpha: 1, fadeIn: 0, fadeOut: 0.7, drag: 0.7, gravity: 17, spin: 14, ground: 1, bounce: 0.3, sizeVar: 0.6 }),
   dust: P({ mode: LIT, layer: LAYER.SMOKE, frames: [1, 14], life: [0.5, 1.0], size: [0.3, 1.3], color: [0.42, 0.38, 0.35], alpha: 0.42, fadeIn: 0.06, fadeOut: 0.3, erode: 0.4, drag: 2.0, gravity: 1, spin: 1, soft: 0.4, near: 1.8 }),

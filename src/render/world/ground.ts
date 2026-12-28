@@ -152,32 +152,42 @@ export function groundMaterial(tx: GroundTextures, look: GroundLook, sunDir: THR
         // --- blue ice: cracks on top, a second pattern below that moves with the view
         gIce = 0.0;
         if (iceW > 0.01) {
-          vec2 q = p * 0.115; vec3 i1 = texture2D(tIce, q).xyz; vec3 fine = texture2D(tIce, mat2(0.8, 0.6, -0.6, 0.8) * p * 0.31).xyz; 
+          // Three layers of real, cracked lake ice: a crisp network on top, big plates half a metre down and a dark one far below. The lower ones slide along with the view.
+          // Steep sides are drawn from the side, so that no crack is ever stretched.
+          vec3 in_ = V / max(dot(V, N), 0.24); in_ -= N * dot(in_, N); float sd = 0.0;
           #if defined(INSIDE) && !defined(ROAD)
-          vec2 par = vec2(0.0);
+          vec2 p1 = p, p2 = p;
           #else
-          vec2 par = hang ? vec2(0.0) : V.xz / max(V.y, 0.22);
+          vec2 p1 = p, p2 = p; if (!hang) { p1 = p - in_.xz * 0.55; p2 = p - in_.xz * 1.9; sd = smoothstep(0.80, 0.62, N.y); }
+          bool sx = abs(N.x) > abs(N.z);
+          #define SIDE(v) (sx ? (v).zy : (v).xy)
           #endif
-         
-          float deep = texture2D(tIce, (p - par * 0.55) * 0.062 + 0.31).y, deep2 = texture2D(tIce, (p - par * 1.5) * 0.027 + 0.7).x;
-          vec3 in1 = texture2D(tIceN, q).xyz; float frost = smoothstep(0.52, 0.82, macro * 0.65 + sA.z * 0.45);
-          float edge = smoothstep(0.12, 0.62, iceW + (h - 0.5) * 0.55); frost = max(frost, 1.0 - edge) ;
-          vec3 ic = mix(cIceD, cIceL, clamp(0.10 + pow(deep, 1.7) * 0.42 + pow(i1.x, 2.6) * 0.34 + deep2 * 0.16, 0.0, 1.0));
-          ic += vec3(0.55, 0.75, 0.85) * (pow(i1.x, 7.0) * 0.75 + pow(fine.x, 6.0) * 0.6 * mid);
+          vec2 q = p * 0.115; vec3 i1 = texture2D(tIce, q).xyz, in1 = texture2D(tIceN, q).xyz; vec3 dp = texture2D(tIce, p1 * 0.074 + 0.31).xyz; float dp2 = texture2D(tIce, p2 * 0.031 + 0.7).x;
+          #if !(defined(INSIDE) && !defined(ROAD))
+          if (sd > 0.01) { vec3 w1 = vWp - in_ * 0.55, w2 = vWp - in_ * 1.9; i1 = mix(i1, texture2D(tIce, SIDE(vWp) * 0.115).xyz, sd); in1 = mix(in1, texture2D(tIceN, SIDE(vWp) * 0.115).xyz, sd); dp = mix(dp, texture2D(tIce, SIDE(w1) * 0.074 + 0.31).xyz, sd); dp2 = mix(dp2, texture2D(tIce, SIDE(w2) * 0.031 + 0.7).x, sd); }
+          #endif
+          float frost = smoothstep(0.60, 0.86, macro * 0.65 + sA.z * 0.45), edge = smoothstep(0.12, 0.62, iceW + (h - 0.5) * 0.55); frost = max(frost, 1.0 - edge);
+          #if defined(INSIDE) && !defined(ROAD)
+          frost *= 0.3;                                    // inside the glacier the walls are clear
+          #endif
+          float plate = smoothstep(0.10, 0.80, dp.y), soft_ = texture2D(tIce, q, 3.0).x, crack1 = clamp((i1.x - soft_) * 2.6 - 0.12, 0.0, 1.0) * (0.35 + 0.65 * near) + 0.30 * smoothstep(0.45, 0.95, i1.x), crack2 = smoothstep(0.55, 0.95, dp.x);
+          plate = mix(0.42, plate, 0.35 + 0.65 * near); vec3 ic = mix(cIceD * 0.50, mix(cIceD, cIceL, 0.40), plate * 0.75 + dp2 * 0.35);           // dark and light plates
+          ic += vec3(0.10, 0.34, 0.44) * crack2 * 0.8 + cIceL * smoothstep(0.35, 0.9, dp2) * 0.10;
+          ic = mix(ic, vec3(0.78, 0.92, 1.0), crack1 * mix(0.45, 0.85, mid));                          // white, sharp cracks on top
           #ifdef ROAD
           { // skate scratches and wind-blown snow lie along the road
-            vec3 st = texture2D(tGroomed, vRoad.yx * vec2(0.075, 0.014) + 0.13).xyz; frost = clamp(frost * 0.5 + smoothstep(0.60, 0.92, st.z * 0.62 + sA.z * 0.45) * 0.5 + smoothstep(0.75, 1.02, abs(vRoad.z)) * 0.6, 0.0, 1.0); }
+            vec3 st = texture2D(tGroomed, vRoad.yx * vec2(0.075, 0.014) + 0.13).xyz; frost = clamp(frost * 0.45 + smoothstep(0.74, 1.0, st.z * 0.62 + sA.z * 0.45) * 0.35 * (1.0 - sd) + smoothstep(0.82, 1.04, abs(vRoad.z)) * 0.6 * (1.0 - sd), 0.0, 1.0); }
           #endif
-          float fr = clamp(frost * 0.62, 0.0, 1.0);
+          float fr = clamp(frost * 0.62, 0.0, 1.0), deep = plate;
           if (hang) { float x_ = p.x * 2.6; frost = 0.0; fr = smoothstep(0.55, 0.85, i1.y + col_ * 0.3) * 0.5; ic *= 0.55 + 0.75 * smoothstep(0.25, 0.75, col_); ic += vec3(0.30, 0.46, 0.55) * pow(0.5 + 0.5 * sin(x_ + 2.0 * sin(x_ * 0.37)), 5.0) * 0.5; }
           ic = mix(ic, cSnow * 0.9, fr);
           #if defined(INSIDE) && !defined(ROAD)
           fr *= 0.55; vec3 in2 = texture2D(tIceN, mat2(0.6, -0.8, 0.8, 0.6) * p * 0.37).xyz; in1.xy = in1.xy * 1.9 - 0.45 + (in2.xy - 0.5) * 1.5;   // clear, wavy ice: melt water has carved shallow cups into it
           #endif
-          vec3 inr = bend(N, (in1.xy - 0.5) * 0.5 + (sC.xy - 0.5) * 0.25 + (sA.xy - 0.5) * 0.9 * fr);
+          vec3 inr = bend(N, (in1.xy - 0.5) * 0.6 + (sC.xy - 0.5) * 0.2 + (sA.xy - 0.5) * 0.9 * fr);
           float k = iceW * mix(1.0, edge, 0.7);
-          alb = mix(alb, ic, k); nrm = normalize(mix(nrm, inr, k)); rough = mix(rough, mix(0.085, 0.55, fr), k); snowy *= 1.0 - k * (1.0 - fr); gIce = k * (1.0 - fr);
-          gGlow += cIceL * vec3(0.10, 0.22, 0.30) * gIce * (0.35 + deep);
+          alb = mix(alb, ic, k); nrm = normalize(mix(nrm, inr, k)); rough = mix(rough, mix(0.07 + 0.25 * crack1, 0.55, fr), k); snowy *= 1.0 - k * (1.0 - fr); gIce = k * (1.0 - fr);
+          gGlow += cIceL * vec3(0.06, 0.20, 0.28) * gIce * (0.10 + 0.9 * deep);
         }
         #if defined(ROAD) && !defined(INSIDE)
         // crevasses: light shines through the ice at the rim and is lost further down

@@ -13,6 +13,8 @@ export const SPEED = {
   slopeGain: 0.85,         // how strongly a steeper slope raises the target speed
   slopeMin: 0.78,          // slowest slope multiplier (uphill or flat)
   slopeMax: 1.24,          // fastest slope multiplier
+  finale: 1.17,            // the last street is hard-packed and swept: everybody is this much faster there, although it is nearly flat
+  finaleRamp: 70,          // metres over which that sets in
   accel: 13,               // push towards target speed when slower
   accelLow: 26,            // extra push when nearly standing still, so a hit never feels like being stuck
   overDrag: 0.75,          // 1/s, how quickly extra speed (after a boost) bleeds off

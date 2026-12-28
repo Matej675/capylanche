@@ -215,7 +215,9 @@ export class Effects {
         else { emit(PRE.spray, (92 + 70 * wild) * c, 0.62, 0.2, 1.5 + 2.6 * wild, 0.5, 1.7 + 2.2 * wild); emit(PRE.grains, (20 + 26 * wild) * c, 0.6, 1, 4, 1.4, 3.8 + 2 * wild); }
         P.tint(1, 1, 1, 1, this.big); emit(PRE.mist, (drifting ? 10 : 13) * c, 0.42, 0.3, drifting ? 2 : 1.1, 0.4, 1.3);
       } else if (surf === 'ice') {
-        P.tint(ds[0], ds[1], ds[2]); emit(PRE.iceChip, (16 + 60 * wild) * c, 0.6, 1, 4 + 3 * wild, 1.2, 4); P.tint(0.9 * ds[0], ds[1], 1.1 * ds[2], lit ? 1.1 : 0.8, 0.8); emit(PRE.spray, (26 + 64 * wild) * c, 0.6, 0.5, 3, 0.4, 1.8);
+        // hard ice gives no clouds: glassy splinters, a fine glittering dust that streaks backwards, and only a breath of haze
+        P.tint(ds[0], ds[1], ds[2], 1, 0.85); emit(PRE.iceChip, (36 + 120 * wild) * c, 0.66, 0.8, 4 + 4 * wild, 1, 3.8); P.tint(ds[0], ds[1], 1.06 * ds[2], 0.8, 0.5); emit(PRE.iceDust, (54 + 110 * wild) * c, 0.72, 0.4, 2.6 + 3 * wild, 0.5, 2.2 + wild);
+        P.tint(0.86 * ds[0], 0.97 * ds[1], 1.1 * ds[2], 0.6, 0.7); emit(PRE.mist, (3 + 7 * wild) * c, 0.5, 0.3, 1.6, 0.2, 0.7);
       } else if (surf === 'rock') {
         P.tint(); emit(PRE.grit, 44 * c, 0.55, 1, 4, 1, 4); emit(PRE.dust, 16 * c, 0.4, 0.5, 2, 0.4, 1.5); emit(PRE.spark, 70 * c, 0.6, 1, 5, 0.8, 4.5);
       } else if (surf === 'wood') {
@@ -240,7 +242,7 @@ export class Effects {
       for (let k = -1; k <= 1; k += 2) {
         const x = s.x + fx * 0.75 + lx * 0.42 * k, z = s.z + fz * 0.75 + lz * 0.42 * k, y = s.y + 0.08;
         const push = (p: Parameters<Particles['spawn']>[0], rate: number, a: number, up: number): void => { const n = this.count(rate * b, dt); for (let j = 0; j < n; j++) { const v = rr(0.4, 1) * a; P.spawn(p, x + rs(0.1), y, z + rs(0.1), s.vx * rr(0.92, 1.12) + lx * k * v + rs(0.8), s.vy + rr(0.35, 1) * up, s.vz * rr(0.92, 1.12) + lz * k * v + rs(0.8)); } };
-        if (surf === 'ice') { P.tint(); push(PRE.iceChip, 95, 3.4, 3.6); P.tint(0.92, 1, 1.08, 0.7, 0.7); push(PRE.powder, 34, 2.4, 1.8); }
+        if (surf === 'ice') { P.tint(); push(PRE.iceChip, 95, 3.4, 3.6); P.tint(0.95, 1, 1.05, 0.9, 0.7); push(PRE.iceDust, 120, 3.0, 2.6); P.tint(0.92, 1, 1.08, 0.5, 0.5); push(PRE.powder, 12, 2.4, 1.4); }
         else { P.tint(1, 1, 1, 0.95, 1.0 * this.big); push(PRE.plume, 26, 3.2, 3.0); push(PRE.grains, 64, 4.4, 4.4); push(PRE.lump, 9, 3, 3.2); }
       }
       P.tint();
@@ -404,7 +406,8 @@ export class Effects {
     else if (surf.includes('rock') || surf.includes('cliff')) { this.ball(PRE.spark, 20 * k, x, y + 0.4, z, 0.2, 2, 7, 1.5, c.x, c.y, c.z); this.ball(PRE.grit, 10 * k, x, y + 0.4, z, 0.3, 2, 5, 2, c.x, c.y, c.z); P.tint(1, 1, 1, 1, 0.7); this.ball(PRE.dust, 4 * k, x, y + 0.4, z, 0.3, 1, 3, 1, c.x, c.y, c.z); }
     else if (surf.includes('wood') || surf.includes('fence') || surf.includes('tree')) { this.debris(CHUNK.wood, 7 * k, x, y + 0.5, z, 0.3, 1, 5, 2, 6, 0.05, 0.16, 1.4, [0.30, 0.17, 0.08], 0, c.x, c.z, [0.6, 2.2, 0.3]); }
     else if (surf === 'hay') { this.debris(CHUNK.wood, 22 * k, x, y + 0.5, z, 0.5, 1, 6, 2, 6, 0.02, 0.05, 1.6, [0.62, 0.42, 0.13], 0, c.x, c.z, [0.35, 5.0, 0.35]); P.tint(0.95, 0.74, 0.40, 0.75, 0.8 * k); this.ball(PRE.haze, 5, x, y + 0.6, z, 0.5, 1, 3, 1, c.x, c.y, c.z); }
-    P.tint(1, 1, 1, 0.8, 0.8 * k); this.ball(PRE.plume, 24 * k, x, y + 0.4, z, 0.5, 1.5, 8 * k, 2.2, c.x * 0.8, c.y * 0.8, c.z * 0.8); P.tint(1, 1, 1, 0.7, 0.4 * k); this.ball(PRE.burst, 5 * k, x, y + 0.3, z, 0.6, 1, 6 * k, 1.2, c.x * 0.6, c.y * 0.6, c.z * 0.6); P.tint(1, 1, 1, 1, 0.8 * k); this.ball(PRE.grains, 10 * k, x, y + 0.6, z, 0.4, 2, 6, 2.5, c.x, c.y, c.z); P.tint();
+    const ice = surf.includes('ice') || surf === 'cave' ? 0.3 : 1; if (ice < 1) { P.tint(1, 1, 1, 0.9, 0.7); this.ball(PRE.iceDust, 44 * k, x, y + 0.4, z, 0.4, 2, 8 * k, 2.4, c.x, c.y, c.z); }
+    P.tint(1, 1, 1, 0.8 * (0.4 + 0.6 * ice), (0.4 + 0.4 * ice) * k); this.ball(PRE.plume, 24 * k * ice, x, y + 0.4, z, 0.5, 1.5, 8 * k, 2.2, c.x * 0.8, c.y * 0.8, c.z * 0.8); P.tint(1, 1, 1, 0.7, 0.4 * k); this.ball(PRE.burst, 5 * k, x, y + 0.3, z, 0.6, 1, 6 * k, 1.2, c.x * 0.6, c.y * 0.6, c.z * 0.6); P.tint(1, 1, 1, 1, 0.8 * k); this.ball(PRE.grains, 10 * k, x, y + 0.6, z, 0.4, 2, 6, 2.5, c.x, c.y, c.z); P.tint();
   }
 
   // ------------------------------------------------------------------ items and events

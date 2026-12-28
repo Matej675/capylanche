@@ -105,7 +105,7 @@ export class Sled {
   }
 
   place0(s: number, d: number): void {
-    const t = this.track, q = t.pointOn(t.main, s, d, 0);
+    const t = this.track, q = t.pointOn(t.main, s, d, 0); this.homeS = t.sections.find(x => x.id === 'village')?.s0 ?? Infinity;
     this.route = t.main; this.p.s = s; this.p.d = d;
     this.x = this.px = q.x; this.z = this.pz = q.z;
     t.project(t.main, this.x, this.z, this.p);
@@ -308,7 +308,7 @@ export class Sled {
     this.emit({ type: 'trick', id: this.index, trick: this.trick, x: this.x, y: this.y, z: this.z });
   }
 
-  private groundVy = 0; private above = 0;
+  private groundVy = 0; private above = 0; private homeS = Infinity;
 
   private stepGround(dt: number, steer: number): void {
     const c = this.ctl, st = this.stats, surf = SURFACE[this.surface];
@@ -320,7 +320,7 @@ export class Sled {
     const boosted = this.boostT > 0 && !c.brake;     // the brake always wins
     let surfMul = surf.speed;
     if (boosted) surfMul = Math.max(surfMul, lerp(surfMul, 1, 0.75));
-    let target = SPEED.base * st.top * surfMul * slopeMul * this.pace * (this.route.side?.flow ?? 1);
+    let target = SPEED.base * st.top * surfMul * slopeMul * this.pace * (this.route.side?.flow ?? 1 + (SPEED.finale - 1) * clamp01((this.p.s - this.homeS) / SPEED.finaleRamp));
     if (boosted) target *= this.boostPower;
     if (this.slipOn) target *= 1.045;
     if (this.slowT > 0) target *= this.slowMul;

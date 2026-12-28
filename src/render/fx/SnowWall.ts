@@ -45,15 +45,15 @@ vec3 shape(float part, float u, float a, out float lump, out vec3 up, out vec3 l
   loc = vec3(d.w, s * H + uRoll * 3.4, in_ * H + uRoll * 0.9);
   // heads of cloud on heads of cloud: big, middle and small ones, each riding on the one below
   float A = clamp(H / 16.0, 0.0, 1.0); vec3 q = loc / mix(4.5, 8.5, A);
-  float b0 = dome(q), b1 = dome((TURN * q) * 2.4 + 3.1); lump = b0 * 0.62 + b1 * 0.38;
+  float b0 = dome(q), b1 = dome((TURN * q) * 2.4 + 3.1); lump = b0 * 0.84 + b1 * 0.16;
   lump = lump * lump * (3.0 - 2.0 * lump) * 0.5 + lump * 0.5;
   float big = 0.80 + 0.42 * n3(vec3(d.w * 0.05, uRoll * 0.22, 4.0));
-  return p.xyz + (vec3(dir.x * in_, s, dir.y * in_) * big + n * ((lump - 0.5) * 0.30 - 0.20)) * H - vec3(0.0, 0.5 + 0.06 * H, 0.0);
+  return p.xyz + (vec3(dir.x * in_, s, dir.y * in_) * big + n * ((lump - 0.5) * 0.20 - 0.24)) * H - vec3(0.0, 0.5 + 0.06 * H, 0.0);
 }
 void main() {
   vec3 up, t, l3, o; float l, l1; vec3 p = shape(position.z, position.x, position.y, l, up, l3), pu = shape(position.z, position.x + 0.006, position.y, l1, t, o), pa = shape(position.z, position.x, position.y + 0.008, l1, t, o);
   vec3 n = cross(pa - p, pu - p); n = dot(n, n) > 1e-12 ? normalize(n) : up; if (dot(n, up) < 0.0) n = -n;
-  vP = p; vN = normalize(mix(n, up, 0.2)); vL = l3; vQ = vec3(l, sin(position.y * 3.1416), position.z > 0.5 && position.z < 1.5 ? 1.0 : smoothstep(1.0, 0.85, position.x));
+  vP = p; vN = normalize(mix(n, up, 0.55)); vL = l3; vQ = vec3(l, sin(position.y * 3.1416), position.z > 0.5 && position.z < 1.5 ? 1.0 : smoothstep(0.84, 0.60, position.x));
   vec4 mvPosition = viewMatrix * vec4(p, 1.0); window(mvPosition, 0.0); gl_Position = projectionMatrix * mvPosition;
   #include <fog_vertex>
 }`;
@@ -70,7 +70,7 @@ void main() {
   vec3 dx = dFdx(vP), dy = dFdy(vP); vec3 r1 = cross(dy, n), r2 = cross(n, dx); float det = dot(dx, r1), rough = 0.35, hh = (g0 * 0.75 + g1 * 0.24) * rough;
   vec3 gr = (dFdx(hh) * r1 + dFdy(hh) * r2) * sign(det); float ad = abs(det) + 1e-7;
   // from within a few metres it is only drifting powder: the shape of the billows melts away, light and dark come from soft swirls
-  float close = 1.0 - smoothstep(9.0, 30.0, distance(cameraPosition, vP)); n = normalize(mix(n - clamp(gr / ad, -1.6, 1.6), vec3(n.x * 0.3, 1.0, n.z * 0.3), close * 0.85) + 1e-5);
+  float close = 1.0 - 0.38 * smoothstep(12.0, 45.0, distance(cameraPosition, vP)); n = normalize(mix(n - clamp(gr / ad, -1.6, 1.6), vec3(n.x * 0.3, 1.0, n.z * 0.3), close * 0.85) + 1e-5);
   float swirl = n3(vL * 0.13 + 3.0) * 0.6 + n3(vL * 0.37 + 9.0) * 0.4;
   float al = mix(1.0, smoothstep(0.02, 0.55, rim + (g - 0.55) * 0.6), smoothstep(0.30, 0.85, vQ.y)) * smoothstep(0.0, 0.10, vQ.y) * uFade * vQ.z * ${SEEN};
 #ifdef SOFT
@@ -160,10 +160,10 @@ export class SnowWall {
       const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.matrixAutoUpdate = false; o.name = m.name; o.renderOrder = soft ? 1 : 0; this.mats.push(m); this.mesh.add(o);
     }
     // clouds: evenly spread over each piece and over their way up, so there is never a bald spot
-    const per = [40, 70, 120][quality], c0: number[] = [], c1: number[] = [], h = (n: number): number => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
-    for (let part = 0; part < 3; part++) for (let i = 0; i < per; i++) { const n = part * 100 + i; c0.push(part, (i * 0.7549 + h(n) * 0.02) % 1, (i * 0.5698 + h(n + 7)* 0.03) % 1, h(n + 13)); c1.push(h(n + 19) * 6.283, 0.8 + 0.45 * h(n + 23), 1 + 6 * h(n + 29), 0.90 + 0.12 * h(n + 31)); }
+    const per = [40, 70, 120][quality], side = Math.round(per * 1.5), c0: number[] = [], c1: number[] = [], h = (n: number): number => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
+    for (let part = 0; part < 3; part++) for (let i = 0; i < (part === 1 ? per : side); i++) { const n = part * 200 + i; c0.push(part, (i * 0.7549 + h(n) * 0.02) % 1, (i * 0.5698 + h(n + 7)* 0.03) % 1, h(n + 13)); c1.push(h(n + 19) * 6.283, 0.8 + 0.45 * h(n + 23), 1 + 6 * h(n + 29), 0.90 + 0.12 * h(n + 31)); }
     const foot = per * 0.45 | 0; for (let part = 0; part < 3; part++) for (let i = 0; i < foot; i++) { const n = 500 + part * 100 + i; c0.push(part + 3, (i * 0.7549 + h(n) * 0.02) % 1, (i * 0.5698 + h(n + 7) * 0.03) % 1, h(n + 13)); c1.push(h(n + 19) * 6.283, 1.3 + 0.8 * h(n + 23), 1 + 6 * h(n + 29), 0.94 + 0.10 * h(n + 31)); }
-    const all = (per + foot) * 3;
+    const all = per + side * 2 + foot * 3;
     const q = this.puffs = new THREE.InstancedBufferGeometry(); q.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); q.setIndex([0, 1, 2, 0, 2, 3]);
     q.setAttribute('c0', new THREE.InstancedBufferAttribute(new Float32Array(c0), 4)); q.setAttribute('c1', new THREE.InstancedBufferAttribute(new Float32Array(c1), 4)); q.instanceCount = all;
     this.c0 = new Float32Array(c0); this.c1 = new Float32Array(c1); this.order = Array.from({ length: all }, (_, k) => ({ k, z: 0 }));
