@@ -286,6 +286,7 @@ export class Session {
     this.fx.snowfall(race.mountain.weather * (1 - w.inside), 2.2, 1.2); this.fx.speedLines(racing ? clamp01((sp - 1.12) * 1.8) * 0.7 + (me.slipT > 0 ? me.slipT * 0.6 : 0) + (!me.grounded && me.airTime > 0.2 ? 0.5 * clamp01((me.airTime - 0.2) * 3) : 0) : 0, boost > 0.1, this.radial * 5);
     if (vdt > 0) for (const g of race.mountain.groomers) if (Math.hypot(g.x - cam.position.x, g.z - cam.position.z) < 210) this.fx.groomer(g.x, g.y, g.z, g.yaw, g.speed / GROOMER.speed, vdt);
     { const v = this.views[this.watch].pos; this.fx.hero.set(v.x, this.phase === 'intro' || this.podium ? -1e5 : v.y + 0.75, v.z); }
+    { const R = me.route, s = Math.min(R.length - 2, me.p.s + 30), g = race.track.ground(R, R.at(R.x, s), R.at(R.z, s), { s, d: 0 }); if (g > -1e5) this.fx.lane.set(R.at(R.x, s), g + 1.4, R.at(R.z, s), 0.78 * clamp01(this.gloom * 2.2)); }
     this.fx.update(vdt, cam);
     w.update(vdt, this.time, cam, this.focus, this.camera.fwd, race, this.phase === 'intro' || this.podium ? race.track.main : me.route, this.phase === 'intro' ? race.track.start : me.p.s);
     if (this.podium) { const l = w.lamp, f = this.podium.focus; l.color.set(0xffc58a); l.intensity = 46; l.position.set(f.x + (cam.position.x - f.x) * 0.62, f.y + 3.0, f.z + (cam.position.z - f.z) * 0.62); }

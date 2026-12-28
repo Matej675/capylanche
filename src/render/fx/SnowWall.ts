@@ -5,7 +5,7 @@
 // They are sorted from back to front and blended with soft edges, so they melt into one body instead of looking like cut-outs.
 import * as THREE from 'three';
 import { LAYER, type FxAssets } from './assets';
-import { FOG_APPLY, fogUniforms, lightUniforms, type FxLight } from './common';
+import { FOG_APPLY, LANE_FRAG, LANE_VERT, fogUniforms, lightUniforms, type FxLight } from './common';
 import { smoothstep } from '../../sim/math';
 
 /** Places along one piece, and in all: left arm, front, right arm. */
@@ -29,8 +29,8 @@ void guide(float part, float u, out vec4 p, out vec4 d) {
   p = uP[k0] * w.x + uP[k] * w.y + uP[k + 1] * w.z + uP[k3] * w.w; d = uD[k0] * w.x + uD[k] * w.y + uD[k + 1] * w.z + uD[k3] * w.w;
 }`;
 // powder between the camera and the driver opens a little around them, so the sled can always be made out
-const WINDOW = 'uniform vec3 uHero; varying vec3 vH;\nvoid window(vec4 mv, float size) { vec3 hv = (viewMatrix * vec4(uHero, 1.0)).xyz; vH = vec3((mv.xy * (hv.z / min(mv.z, -0.1)) - hv.xy - vec2(0.0, 0.25)) / vec2(1.7, 1.7), hv.z < -1.0 ? smoothstep(-0.6 - 0.4 * size, 0.3, mv.z - hv.z) : 0.0); }\n';
-const SEEN = '(1.0 - vH.z * 0.80 * (1.0 - smoothstep(0.0, 1.9, length(vH.xy))))';
+const WINDOW = LANE_VERT + 'uniform vec3 uHero; varying vec3 vH;\nvoid window(vec4 mv, float size) { lane(mv); vec3 hv = (viewMatrix * vec4(uHero, 1.0)).xyz; vH = vec3((mv.xy * (hv.z / min(mv.z, -0.1)) - hv.xy - vec2(0.0, 0.25)) / vec2(1.7, 1.7), hv.z < -1.0 ? smoothstep(-0.6 - 0.4 * size, 0.3, mv.z - hv.z) : 0.0); }\n';
+const SEEN = 'clearing() * (1.0 - vH.z * 0.80 * (1.0 - smoothstep(0.0, 1.9, length(vH.xy))))';
 const VERT = /* glsl */`
 precision highp float;
 uniform vec2 uG[${WALL_N}]; varying float vFoot; varying vec3 vS;   // height above the ground · the true lie of the surface, for its outline
@@ -61,7 +61,7 @@ void main() {
   #include <fog_vertex>
 }`;
 const FRAG = /* glsl */`
-precision highp float; varying vec3 vH; varying float vFoot; varying vec3 vS;
+precision highp float; ${LANE_FRAG}varying vec3 vH; varying float vFoot; varying vec3 vS;
 uniform vec3 uSunDir, uSun, uAmb; uniform float uFade, uIn; varying vec3 vP; varying vec3 vN; varying vec3 vL; varying vec3 vQ;
 #include <fog_pars_fragment>
 ${NOISE}
@@ -129,7 +129,7 @@ void main() {
 const CLOUD_FRAG = /* glsl */`
 precision highp float; precision highp sampler2DArray;
 uniform sampler2DArray tAtlas, tMotion; uniform vec3 uSun, uAmb; varying vec3 vH;
-varying vec2 vUv; varying vec3 vW, vU; varying vec4 vC, vG; flat varying vec2 vF;
+${LANE_FRAG}varying vec2 vUv; varying vec3 vW, vU; varying vec4 vC, vG; flat varying vec2 vF;
 #include <fog_pars_fragment>
 vec4 cell(vec2 uv, float f) { uv = clamp(uv, vec2(0.006), vec2(0.994)); return texture(tAtlas, vec3((mod(f, 4.0) + uv.x) * 0.25, (floor(f * 0.25) + 1.0 - uv.y) * 0.25, ${LAYER.BILLOW}.0)); }
 vec2 motion(vec2 uv, float f) { uv = clamp(uv, vec2(0.02), vec2(0.98)); return (texture(tMotion, vec3((mod(f, 4.0) + uv.x) * 0.25, (floor(f * 0.25) + 1.0 - uv.y) * 0.25, ${LAYER.BILLOW}.0)).rg - 0.50196) * vec2(0.5, -0.5); }
@@ -160,7 +160,7 @@ export class SnowWall {
   private readonly in_ = { value: 0 };
   private readonly roll_ = { value: 0 }; private readonly fade_ = { value: 0 }; private fade = 0; private roll = 0; private want = false;
   private readonly c0: Float32Array; private readonly c1: Float32Array; private readonly order: { k: number; z: number }[]; private sorted = -1;
-  constructor(assets: FxAssets, light: FxLight, quality: 0 | 1 | 2, hero: THREE.Vector3) {
+  constructor(assets: FxAssets, light: FxLight, quality: 0 | 1 | 2, hero: THREE.Vector3, lane: THREE.Vector4) {
     const nu = [44, 66, 96][quality], na = [20, 30, 44][quality], pos: number[] = [], idx: number[] = [];
     for (let part = 0; part < 3; part++) {
     const base = pos.length / 3;
@@ -169,7 +169,7 @@ export class SnowWall {
     }
     const g = this.geo = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
     for (const soft of [false, true]) {
-      const m = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, defines: soft ? { SOFT: 1 } : {}, fog: true, toneMapped: false, side: THREE.DoubleSide, uniforms: { ...fogUniforms(), ...lightUniforms(light), uP: { value: this.P }, uD: { value: this.D }, uG: { value: this.G }, uRoll: this.roll_, uHero: { value: hero }, uFade: this.fade_, uIn: this.in_ },
+      const m = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, defines: soft ? { SOFT: 1 } : {}, fog: true, toneMapped: false, side: THREE.DoubleSide, uniforms: { ...fogUniforms(), ...lightUniforms(light), uP: { value: this.P }, uD: { value: this.D }, uG: { value: this.G }, uRoll: this.roll_, uHero: { value: hero }, uLane: { value: lane }, uFade: this.fade_, uIn: this.in_ },
         ...(soft ? { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor } : {}) }); m.name = soft ? 'fx-snowwall-rim' : 'fx-snowwall';
       const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.matrixAutoUpdate = false; o.name = m.name; o.renderOrder = soft ? 1 : 0; this.mats.push(m); this.mesh.add(o); if (!soft) o.onBeforeRender = (_r, _s, cam) => this.inside(cam);
     }
@@ -183,7 +183,7 @@ export class SnowWall {
     this.c0 = new Float32Array(c0); this.c1 = new Float32Array(c1); this.order = Array.from({ length: all }, (_, k) => ({ k, z: 0 }));
     for (const n of ['c0', 'c1']) (q.getAttribute(n) as THREE.InstancedBufferAttribute).setUsage(THREE.DynamicDrawUsage);
     {
-      const m = new THREE.ShaderMaterial({ vertexShader: CLOUD_VERT, fragmentShader: CLOUD_FRAG, fog: true, toneMapped: false, side: THREE.DoubleSide, uniforms: { ...fogUniforms(), ...lightUniforms(light), uP: { value: this.P }, uD: { value: this.D }, uG: { value: this.G }, uRoll: this.roll_, uHero: { value: hero }, uGrow: this.fade_, uRear: this.rear, tAtlas: { value: assets.atlas }, tMotion: { value: assets.motion } },
+      const m = new THREE.ShaderMaterial({ vertexShader: CLOUD_VERT, fragmentShader: CLOUD_FRAG, fog: true, toneMapped: false, side: THREE.DoubleSide, uniforms: { ...fogUniforms(), ...lightUniforms(light), uP: { value: this.P }, uD: { value: this.D }, uG: { value: this.G }, uRoll: this.roll_, uHero: { value: hero }, uLane: { value: lane }, uGrow: this.fade_, uRear: this.rear, tAtlas: { value: assets.atlas }, tMotion: { value: assets.motion } },
         transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor }); m.name = 'fx-snowcloud';
       const o = new THREE.Mesh(q, m); o.frustumCulled = false; o.matrixAutoUpdate = false; o.name = m.name; o.renderOrder = 2; this.mats.push(m); this.mesh.add(o);
       o.onBeforeRender = (_r, _s, cam) => this.sort(cam);
