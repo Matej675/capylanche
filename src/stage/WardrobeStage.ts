@@ -14,18 +14,20 @@ import type { WardrobeStageApi } from './Stages';
 const TOP = 0.42;
 export async function createWardrobeStage(onProgress: (p: number) => void): Promise<WardrobeStageApi> {
   const d = await Diorama.load({
-    sky: 'peak', sunYaw: -38, sunEl: 27, sun: 0xffe6c8, power: 4.4, ambient: 0.95, night: 0.2, fog: 0xa9c0dc, fogSun: 0xffb877, density: 0.0006, look: {},
+    sky: 'peak', sunYaw: -84, sunEl: 22, sun: 0xffdcb4, power: 5.0, ambient: 0.85, night: 0.2, fog: 0x9db8dc, fogSun: 0xffc890, density: 0.00032, range: [-142, 0, -150, -1900], look: {},
     height: (x, z) => -0.25 * (1 - smoothstep(2.0, 3.4, Math.hypot(x, z))),
   }, onProgress);
   const items: PropItem[] = [], put = (name: string, x: number, z: number, yaw = 0, scale = 1): void => { items.push({ name, x, y: d.height(x, z) - 0.03, z, yaw, scale }); };
   const trees = ['pine_a', 'pine_b', 'pine_c', 'pine_small']; for (let i = 0; i < 80; i++) { const a = i * 2.399, r = 13 + Math.sqrt(i) * 10, x = Math.sin(a) * r, z = Math.cos(a) * r; if (z > -6 && Math.abs(x) < 10 + z) continue; if (z < 0 && Math.abs(x) < 7 - z * 0.12) continue; put(trees[i % 4], x, z, a * 5, 0.8 + (i * 0.31 % 0.5)); }
+  // the edge of the forest, between the snowfield and the mountains
+  for (let i = 0; i < 130; i++) { const u = (i * 0.618034) % 1, v = (i * 0.754877) % 1, x = (u - 0.5) * 260, z = -84 - 70 * v - Math.abs(x) * 0.12 - 16 * Math.sin(x * 0.055 + 0.8); put(trees[i % 4], x, z, i * 1.7, 0.8 + 0.6 * ((i * 0.39) % 1)); }
   put('flag_a', -5.2, -3.4, 0.4); put('flag_a', 5.2, -3.4, -0.4); put('cabin_a', -13, -13, 0.8); put('fence', -7.4, -5.6, 0.35); put('fence', 7.4, -5.6, -0.35); put('rock_c', 6.4, 0.6, 1, 0.8); put('rock_a', -6.2, 1.2, 2, 0.7); d.props(items);
   // ---- turntable: a drum of packed snow in a timber ring
   const table = new THREE.Group(); d.scene.add(table); const prof = [[0, 0], [1.72, 0], [1.86, -0.03], [1.93, -0.1], [1.95, -0.2], [1.95, -0.7]].map(([x, y]) => new THREE.Vector2(x, y)).reverse();
   const snow = new THREE.Mesh(new THREE.LatheGeometry(prof, 72), new THREE.MeshStandardMaterial({ color: 0xe9f1fa, roughness: 0.82 })); snow.position.y = TOP; snow.receiveShadow = snow.castShadow = true; table.add(snow);
   const wood = new THREE.MeshStandardMaterial({ map: grain(), roughness: 0.85 }), cap = new THREE.MeshStandardMaterial({ color: 0xeaf2fb, roughness: 0.85 }), ring = new THREE.Group(); for (let i = 0; i < 26; i++) { const a = i / 26 * Math.PI * 2, m = new THREE.Mesh(LOG, wood); m.position.set(Math.sin(a) * 2.04, TOP - 0.24 + (i % 3) * 0.012, Math.cos(a) * 2.04); m.rotation.y = a; m.castShadow = m.receiveShadow = true; const c = new THREE.Mesh(LOG, cap); c.scale.set(0.9 - (i * 0.37 % 0.3), 0.42, 0.82); c.position.set((i * 0.61 % 0.1) - 0.05, 0.078, 0); c.receiveShadow = true; m.add(c); ring.add(m); } table.add(ring);
   const start = save().choice, shells = 11, capy = new CapybaraView(d.assets.capys, start.capy, start.outfit, { lod: 0, shells }), sled = new SledView(d.assets.sleds, start.sled, { lod: 0 }), pose = defaultPose(), holder = new THREE.Group(); table.add(holder); holder.add(sled.root);
-  const fill = new THREE.DirectionalLight(0x9fc4ff, 0.7); fill.position.set(-4, 3, 6); d.scene.add(fill);
+  const fill = new THREE.DirectionalLight(0xd4e2ff, 1.25); fill.position.set(3, 3, 7); d.scene.add(fill);
   d.focus.set(0, 0.8, 0); d.snowing(0.16); onProgress(1);
   let cur: PlayerChoice = structuredClone(start), mode: 'capy' | 'sled' | 'track' = 'capy', k = 1, pop = 0, spin = 0.0, hop = -1, slide = 1, joy = 0, dir = 1, t = 0;
   const seat = (): void => {

@@ -58,7 +58,7 @@
 .wearrow .val { color: var(--cream2); }
 .chips { display: flex; gap: .9rem; }
 .chip { position: relative; flex: 1 1 0; height: 6.6rem; display: grid; place-items: center; transition: transform .16s var(--ease); }
-.chip .wear { width: 5.2rem; height: 5.2rem; }
+.chip .wear { width: 6rem; height: 6rem; filter: brightness(1.18) drop-shadow(0 0 .35rem rgba(255, 232, 196, .4)); }
 .chip .ball { width: 4.8rem; height: 4.8rem; border-radius: 50%; background: radial-gradient(circle at 34% 28%, color-mix(in srgb, var(--k) 60%, #fff), var(--k) 52%, color-mix(in srgb, var(--k) 58%, #000)); box-shadow: 0 .2rem .3rem rgba(20, 8, 0, .5); }
 .locked { position: absolute; right: -.5rem; bottom: -.5rem; width: 3rem; height: 3rem; padding: .5rem; border-radius: 50%; background: #22364f; color: var(--lantern); }
 .off .wear { filter: grayscale(1) brightness(.55); }

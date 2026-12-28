@@ -15,7 +15,7 @@ import { getAssets, type Assets } from '../game/assets';
 import type { Game } from '../game/Game';
 
 const BASE = import.meta.env.BASE_URL;
-export interface DioramaOptions { sky: string; sunYaw: number; sunEl: number; sun: number; power: number; ambient: number; night: number; fog: number; fogSun: number; density: number; look: Partial<Look>; height: (x: number, z: number) => number }
+export interface DioramaOptions { sky: string; sunYaw: number; sunEl: number; sun: number; power: number; ambient: number; night: number; fog: number; fogSun: number; density: number; look: Partial<Look>; /** Turn of the mountain range in degrees, and where it stands. */ range?: [number, number, number, number]; height: (x: number, z: number) => number }
 /** Set once by the main program: the renderer that bakes the sky light. */
 export const host: { game: Game | null } = { game: null };
 
@@ -33,7 +33,7 @@ export class Diorama {
     for (let i = 0; i <= N; i++) for (let j = 0; j <= N; j++) { const x = at(i), z = at(j), q = 0.12, nx = height(x - q, z) - height(x + q, z), nz = height(x, z - q) - height(x, z + q), l = Math.hypot(nx, 2 * q, nz); pos.push(x, height(x, z), z); nor.push(nx / l, 2 * q / l, nz / l); w.push(0, 0, 0.6, 0); }
     for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) { const a = i * (N + 1) + j; idx.push(a, a + 1, a + N + 1, a + 1, a + N + 2, a + N + 1); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('aW', new THREE.Float32BufferAttribute(w, 4)); g.setIndex(idx); const m = new THREE.Mesh(g, land); m.receiveShadow = m.castShadow = true; m.name = 'land'; s.add(m);
-    s.add(farMountains({ minX: 420, maxX: -420, minZ: 420, maxZ: -420, height: (x, z) => height(Math.max(-299, Math.min(299, x)), Math.max(-299, Math.min(299, z))) }, far, tx, -330, th.ground.snow, th.ground.rock));
+    const range = farMountains({ minX: 420, maxX: -420, minZ: 420, maxZ: -420, height: (x, z) => height(Math.max(-299, Math.min(299, x)), Math.max(-299, Math.min(299, z))) }, far, tx, -330, th.ground.snow, th.ground.rock); if (opt.range) (range.userData.turn as (a: number, x: number, y: number, z: number) => void)(opt.range[0] * Math.PI / 180, opt.range[1], opt.range[2], opt.range[3]); s.add(range); (window as unknown as { FAR: unknown }).FAR = range;
     this.fx = new Effects(assets.fx, s, { quality: level, groundHeight: (x, z) => height(x, z) }); this.fx.setLight(dir, new THREE.Color(opt.sun).multiplyScalar(opt.power * 0.3), new THREE.Color(0.35, 0.42, 0.6));
   }
   readonly height: (x: number, z: number) => number;

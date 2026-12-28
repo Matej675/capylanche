@@ -90,8 +90,9 @@ window.icon = s => {
     const t = v.headTop.parent!.getWorldPosition(new THREE.Vector3()); t.y += .28 * S;  renderer.toneMappingExposure = 1.75; scene.environmentIntensity = 1.15; const at = (y: number, z: number, size: number, yaw: number, pitch: number): void => { const c = new THREE.Vector3(t.x, t.y + y * S, t.z + z * S); aim(c, yaw, pitch, 4, .8); cam.fov = 2 * Math.atan(size * S / 2 / 4) * 180 / Math.PI; };
     if (s.kind === 'capy') { at(-.25, .10, 1.06, 32, 8); mask = 'bust'; }
     else if (s.kind === 'head') { renderer.clippingPlanes = [new THREE.Plane(new THREE.Vector3(0, 1, .42).normalize(), -(new THREE.Vector3(0, 1, .42).normalize().dot(new THREE.Vector3(t.x, t.y - .30 * S, t.z))))]; at(-.1, .12, 1, 34, 7); fit(w, h, .05); }
-    else if (s.kind === 'hat') { at(s.id === 'yuzu' ? .06 : -.05, .02, s.id === 'yuzu' ? .42 : .60, 32, 10); mask = 'soft'; }
-    else { if (s.id === 'long') at(-.52, -.05, .96, 138, 10); else at(-.42, .06, .78, 30, 8); mask = 'soft'; }
+    else {   // hats and scarves on their own: a small picture has to show the shape, not the fur around it
+      const q = v as unknown as { skin: THREE.Object3D; shell: THREE.Object3D }; q.skin.visible = q.shell.visible = false; if (s.kind === 'hat') at(.05, .02, .8, s.id === 'goggles' ? 8 : 34, s.id === 'goggles' ? 4 : 14); else if (s.id === 'long') at(-.52, -.05, 1.3, 138, 10); else at(-.42, .06, 1.1, 30, 16); fit(w, h, .03);
+    }
   }
   render(w, h); g2.clearRect(0, 0, w, h); under(w, h, s.kind === 'item' ? s.id : ''); g2.drawImage(canvas, 0, 0, w, h); over(w, h, s.kind === 'item' ? s.id : '');
   if (mask !== 'none') { g2.globalCompositeOperation = 'destination-in'; const g = mask === 'bust' ? g2.createLinearGradient(0, h * .80, 0, h) : g2.createRadialGradient(w / 2, h / 2, w * .40, w / 2, h / 2, w * .5); g.addColorStop(0, '#000'); g.addColorStop(1, 'rgba(0,0,0,0)'); g2.fillStyle = g; g2.fillRect(0, 0, w, h); }
