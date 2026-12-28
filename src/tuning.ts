@@ -113,6 +113,8 @@ export const SLIP = {
   pull: 1.045,             // small speed help while in the slipstream
 };
 
+export const PLACE_LEAD = 2; // metres by which somebody has to be in front before the places change
+
 export const BUMP = {
   /** Half width and half length of every sled with its driver, metres (measured on the models). A sled that stands across the road takes more room. */
   size: { classic: [0.58, 1.17], bob: [0.53, 1.18], ring: [0.66, 1.0], skeleton: [0.53, 1.13], log: [0.69, 1.19], tub: [0.68, 1.2] } as Record<string, readonly [number, number]>,
@@ -201,11 +203,12 @@ export const RIVALS: Record<Difficulty, {
   wait: number;            // how much firmer that gets when far out of the player's sight
   company: number[];       // metres ahead (+) or behind (-) of the player where the first rivals like to be; the others race freely
   free: number;            // the free ones are only helped or slowed when further than this (m) from the player
-  settle: number;          // metres by which these places move back over the last third, so good driving is rewarded (0 on hard: nothing is given away)
+  settle: number;          // metres by which these places move back over the last third: a present for the player, large on easy, small on hard
+  from: number; fade: number;  // from this share of the way on, the waiting fades by this share (over 30 % of the way): the end is raced for real
 }> = {
-  easy:   { pace: 0.95, steerNoise: 1.0, driftSkill: 0.45, boostSkill: 0.3, itemDelay: [2.5, 7], aggression: 0.25, mistakes: 2.2, routeSkill: 0.25, catchUp: 0.05, holdBack: 0.12, wait: 0.9, company: [24, 16, 10, 5, 0, -6, -12], settle: 40, free: 55 },
-  normal: { pace: 1.0, steerNoise: 0.6, driftSkill: 0.75, boostSkill: 0.6, itemDelay: [1.5, 5], aggression: 0.55, mistakes: 1.1, routeSkill: 0.5, catchUp: 0.05, holdBack: 0.12, wait: 0.9, company: [28, 20, 13, 8, 3, -3, -9], settle: 46, free: 55 },
-  hard:   { pace: 1.01, steerNoise: 0.3, driftSkill: 0.97, boostSkill: 0.9, itemDelay: [0.7, 3], aggression: 0.85, mistakes: 0.4, routeSkill: 0.8, catchUp: 0.05, holdBack: 0.09, wait: 0.25, company: [36, 26, 18, 11, 5, 0, -6], settle: 10, free: 55 },
+  easy:   { pace: 0.95, steerNoise: 1.0, driftSkill: 0.45, boostSkill: 0.3, itemDelay: [2.5, 7], aggression: 0.25, mistakes: 2.2, routeSkill: 0.25, catchUp: 0.05, holdBack: 0.12, wait: 0.9, company: [24, 16, 10, 5, 0, -6, -12], settle: 40, from: 0.5, fade: 0.3, free: 55 },
+  normal: { pace: 1.0, steerNoise: 0.6, driftSkill: 0.75, boostSkill: 0.6, itemDelay: [1.5, 5], aggression: 0.55, mistakes: 1.1, routeSkill: 0.5, catchUp: 0.05, holdBack: 0.12, wait: 0.9, company: [28, 20, 13, 8, 3, -3, -9], settle: 34, from: 0.55, fade: 0.5, free: 55 },
+  hard:   { pace: 1.01, steerNoise: 0.3, driftSkill: 0.97, boostSkill: 0.9, itemDelay: [0.7, 3], aggression: 0.85, mistakes: 0.4, routeSkill: 0.8, catchUp: 0.05, holdBack: 0.09, wait: 0.25, company: [36, 26, 18, 11, 5, 0, -6], settle: 10, from: 0.5, fade: 0.5, free: 55 },
 };
 /** Distance (m) from the wanted place at which this help is at its maximum. */
 export const CATCH_UP_DISTANCE = 50;
@@ -275,9 +278,9 @@ export const RAIL = {
 export const CAMERA = {
   bend: 0.34, bendMax: 0.24, // share of the coming bend the camera already looks into, and its limit (rad)
   dist: 4.75,              // metres behind the sled when slow
-  distSpeed: 0.85,         // extra metres at full speed
-  distBoost: 0.6,          // extra metres while boosting
+  distSpeed: 0.7,          // extra metres at full speed
+  distBoost: 0.1,          // extra metres while boosting
   height: 2.2,             // metres above the sled
-  fov: 61, fovSpeed: 15, fovBoost: 7,   // viewing angle in degrees, and how much speed and boosts widen it
+  fov: 61, fovSpeed: 10, fovBoost: 5,   // viewing angle in degrees, and how much speed and boosts widen it
   follow: 7.5,             // 1/s, how fast the view turns with the sled. Lower = lazier, calmer
 };

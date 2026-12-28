@@ -1,5 +1,5 @@
 // The whole race: countdown, 8 sleds, contacts, item boxes, positions, finish. Fixed 120 Hz steps, fully deterministic for a seed.
-import { CHASE, ASSIST, BOOST, BUMP, ITEM, SIM, SLIP, START, type Difficulty } from '../tuning';
+import { CHASE, ASSIST, BOOST, BUMP, ITEM, PLACE_LEAD, SIM, SLIP, START, type Difficulty } from '../tuning';
 import type { CapyId, ItemId, SledId } from '../shared/roster';
 import { ITEMS } from '../shared/roster';
 import type { SimEvent } from './events';
@@ -219,7 +219,11 @@ export class Race {
 
   private standings(): void {
     const o = this.order;
-    o.sort((a, b) => a.finished || b.finished ? (a.finished && b.finished ? a.finishTime - b.finishTime : a.finished ? -1 : 1) : b.progress - a.progress);
+    // side by side the place does not flicker: whoever is behind has to be a good metre in front to take it (on the last metres every centimetre counts)
+    for (let i = 1; i < o.length; i++) for (let j = i; j > 0; j--) {
+      const a = o[j - 1], b = o[j], by = a.finished || b.finished ? (a.finished && b.finished ? a.finishTime - b.finishTime : b.finished ? 1 : -1) : b.progress - a.progress - (this.time > 2 && a.progress < this.track.def.finish - 40 ? PLACE_LEAD : 0);
+      if (by > 0) { o[j - 1] = b; o[j] = a; } else break;
+    }
     for (let i = 0; i < o.length; i++) {
       const s = o[i], old = s.place; s.place = i + 1;
       if (this.time > 2 && old > i + 1 && !s.finished && i + 1 < o.length) { const p = o[i + 1]; if (Math.abs(p.progress - s.progress) < 9 && !p.finished) this.emit({ type: 'overtake', id: s.index, other: p.index, place: i + 1 }); }

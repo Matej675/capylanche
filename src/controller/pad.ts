@@ -59,6 +59,7 @@ export class Pad {
     this.baseCanvas = document.createElement('canvas');
     this.stickEl.append(this.baseCanvas);
     this.rim = div('rim', this.stickEl);
+    for (const d of ['up', 'down']) div(`carved ${d}`, this.stickEl).innerHTML = CHEVRON;   // left and right are carved into the wood, these two join them in the menus
     this.arrows = ['right', 'down', 'left', 'up'].map(d => { const a = div(`arrow ${d}`, this.stickEl); a.innerHTML = CHEVRON; return a; });
     this.knob = div('knob', this.stickEl);
     this.knobCanvas = document.createElement('canvas');

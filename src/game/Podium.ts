@@ -47,7 +47,7 @@ export class Podium {
       this.people.push({ v, p: pose, place: i + 1, t: i * 0.31, o, y: o.position.y });
       if (top) { const sl = new SledView(assets.sleds, r.sled, { lod: 1 }); sl.root.position.set([0, -4.9, 4.9][i], 0, [2.15, 1.35, 1.35][i]); sl.root.rotation.y = [0.5, 0.75, -0.75][i]; if (i > 0) { this.root.add(sl.root); this.sleds.push(sl); } void SLEDS; }
     });
-    this.cup.scale.setScalar(1.2); this.people[0]?.o.add(this.cup); this.root.updateMatrixWorld(true); this.focus.copy(this.root.position);
+    this.cup.scale.setScalar(1.12); this.people[0]?.o.add(this.cup); this.root.updateMatrixWorld(true); this.focus.copy(this.root.position);
   }
   update(dt: number, time: number): void {
     this.t += dt; const T = this.t, r = this.root, yaw = r.rotation.y;
@@ -63,9 +63,9 @@ export class Podium {
       if (q.place === 7) { q.p.celebrate = 0.85; q.p.wave = 0; }
       q.p.sad = q.place === 8 ? 0.8 : 0; if (q.place === 8) { q.p.celebrate = 0; q.p.wave = 0; }
       // the winner holds the cup from below with both paws and lifts it a little. It sits where the paws really are, whatever build the winner has
-      if (q.place === 1) { const up = 0.5 + 0.5 * Math.sin(q.t * 3.6), w = 0.05 * Math.sin(q.t * 1.8), y = 0.60 + 0.08 * up; this.hl.set(w + 0.120, y, 0.52); this.hr.set(w - 0.120, y, 0.52); q.v.setHands(this.hl, this.hr); }
+      if (q.place === 1) { const up = 0.5 + 0.5 * Math.sin(q.t * 3.6), w = 0.05 * Math.sin(q.t * 1.8), y = 0.60 + 0.08 * up; this.hl.set(w + 0.112, y, 0.55); this.hr.set(w - 0.112, y, 0.55); q.v.setHands(this.hl, this.hr); }
       q.v.update(dt, q.p);
-      if (q.place === 1) { const c = this.cup; q.o.updateMatrixWorld(true); q.o.worldToLocal(q.v.wrist(true, this.hl)); q.o.worldToLocal(q.v.wrist(false, this.hr)); c.position.set((this.hl.x + this.hr.x) / 2, (this.hl.y + this.hr.y) / 2 + 0.05, (this.hl.z + this.hr.z) / 2 + 0.062); c.rotation.set(-0.06, 0.2 * Math.sin(q.t * 0.9), Math.atan2(this.hl.y - this.hr.y, this.hl.x - this.hr.x)); }
+      if (q.place === 1) { const c = this.cup; q.o.updateMatrixWorld(true); q.o.worldToLocal(q.v.wrist(true, this.hl)); q.o.worldToLocal(q.v.wrist(false, this.hr)); c.position.set((this.hl.x + this.hr.x) / 2, (this.hl.y + this.hr.y) / 2 + 0.03, (this.hl.z + this.hr.z) / 2 - 0.004); c.rotation.set(-0.06, 0.2 * Math.sin(q.t * 0.9), Math.atan2(this.hl.y - this.hr.y, this.hl.x - this.hr.x)); }
     }
     for (const s of this.sleds) s.update(dt, { speed: 0, steer: 0, drift: 0, air: 0, bounce: 0, boosters: 0, time, freeL: 1, freeR: 1 });
     this.fireworks(dt); this.party -= dt; if (this.party <= 0) { this.party = 1.6; for (const a of [-6.6, 6.6]) this.fx.confetti(r.position.x + Math.cos(yaw) * a + Math.sin(yaw) * 1.5, r.position.y + 0.8, r.position.z - Math.sin(yaw) * a + Math.cos(yaw) * 1.5, -Math.sign(a) * Math.cos(yaw), Math.sign(a) * Math.sin(yaw)); }

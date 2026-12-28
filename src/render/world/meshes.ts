@@ -227,11 +227,21 @@ function gapMesh(r: Route, track: Track, material: THREE.Material, terrain: Terr
     }
     for (let i = 0; i < n; i++) for (let j = 0; j < M - 1; j++) { const v = b + i * M + j; idx.push(v, v + M, v + 1, v + 1, v + M, v + M + 1); }
   };
+  // beside the road the same wind has built a cornice: heavy, uneven, broken off here and there down to the bare edge
+  const cornice = (s0: number, dir: number, d0: number, d1: number): void => {
+    const ks: number[] = [], M = 6, n = Math.round(Math.abs(d1 - d0) / 0.45), b = pos.length / 3, fx = r.at(r.fx, s0) * dir, fz = r.at(r.fz, s0) * dir;
+    for (let i = 0; i <= n; i++) {
+      const d = lerp(d0, d1, i / n), steep = Math.abs(top(s0, d + 0.6)[1] - top(s0, d - 0.6)[1]) / 1.2, k = smoothstep(0, 5, Math.min(Math.abs(d - d0), Math.abs(d1 - d))) * (1 - smoothstep(0.3, 0.85, steep)), torn = smoothstep(-0.10, 0.10, noise2(d * 0.17, s0, 91) + 0.35 * noise2(d * 0.8, s0, 97)), q = 0.10 + (0.62 + 0.75 * noise2(d * 0.24, s0, 92) + 0.45 * noise2(d * 0.9, s0, 93)) * (0.12 + 0.88 * torn) * k, H = (0.16 + 0.26 * noise2(d * 0.35, s0, 94)) * k, deep = 0.25 + (0.15 + 1.35 * torn + 0.7 * noise2(d * 0.7, s0, 95) + 0.35 * noise2(d * 1.7, s0, 98)) * (0.05 + 0.95 * k), back = 2.2 + 1.2 * noise2(d * 0.3, s0, 96);
+      ks.push(k); const rows: [number, number][] = [[-back, -0.08], [-back * 0.5, H * 0.7], [q * 0.35, H], [q, H * 0.35 - 0.08], [q * 0.92, -0.32 * deep], [q * 0.30 - 0.1, -1.05 * deep]];
+      for (let j = 0; j < M; j++) { const [o, h] = rows[j], [x, , z] = top(s0, d), y = top(s0 + dir * Math.min(0, o), d)[1]; pos.push(x + fx * o, y + h, z + fz * o); const e = j < 3 ? 0.12 : j === 3 ? 0.75 : 1; nor.push(fx * e, j < 3 ? 1 : j === 3 ? 0.7 : 0.05, fz * e); w.push(j === 5 ? 0.75 : j === 4 ? 0.18 : 0, 0, 1, 0); rd.push(-0.005, 0, 0); }
+    }
+    for (let i = 0; i < n; i++) if (Math.max(ks[i], ks[i + 1]) > 0.03) for (let j = 0; j < M - 1; j++) { const v = b + i * M + j; idx.push(v, v + M, v + 1, v + 1, v + M, v + M + 1); }
+  };
   for (const g of gaps) {
     if (g.kind !== 'canyon' && g.kind !== 'crevasse') continue;
     const full = g.d0 === undefined, hw = r.at(r.hw, g.s0), a = Math.max(-hw - (full ? 36 : 1.5), g.d0 ?? -99), b = Math.min(hw + (full ? 36 : 1.5), g.d1 ?? 99), n = full ? 84 : 9, depth = full ? 42 : 9;
     const row = (s: number): [number, number, number][] => Array.from({ length: n + 1 }, (_, i) => P(s, a + (b - a) * i / n)), fx = r.at(r.fx, g.s0), fz = r.at(r.fz, g.s0);
-    if (full) { const rim = (s: number): [number, number, number][] => Array.from({ length: n + 1 }, (_, i) => top(s, a + (b - a) * i / n)); cliff(rim(g.s0), fx, fz, depth, a, b, hw); cliff(rim(g.s1), -fx, -fz, depth, a, b, hw); brim(g.s0, -1, a, b, n, hw); brim(g.s1, 1, a, b, n, hw); lip(g.s1, -1, hw, 2.6); continue; }
+    if (full) { const rim = (s: number): [number, number, number][] => Array.from({ length: n + 1 }, (_, i) => top(s, a + (b - a) * i / n)); cliff(rim(g.s0), fx, fz, depth, a, b, hw); cliff(rim(g.s1), -fx, -fz, depth, a, b, hw); brim(g.s0, -1, a, b, n, hw); brim(g.s1, 1, a, b, n, hw); lip(g.s1, -1, hw, 2.6); cornice(g.s1, -1, a, -hw); cornice(g.s1, -1, hw, b); continue; }
     sheet(row(g.s0), fx, fz, depth, -0.6, 9); sheet(row(g.s1), -fx, -fz, depth, -0.6, 9);
     const side = (d: number): [number, number, number][] => Array.from({ length: 5 }, (_, i) => P(g.s0 + (g.s1 - g.s0) * i / 4, d));
     for (const [d, sg] of [[a, 1], [b, -1]] as const) sheet(side(d), -fz * sg, fx * sg, depth, -0.6, 9);

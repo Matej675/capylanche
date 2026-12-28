@@ -1,5 +1,5 @@
 // One sled and its driver: the arcade controller. Player and rivals use exactly the same code.
-import { AIR, BOOST, DRIFT, HIT, ITEM, RAIL, RESCUE, SLED_STATS, SPEED, STEER, SURFACE, WALL, type SurfaceId } from '../tuning';
+import { AIR, BOOST, DRIFT, HIT, ITEM, RAIL, RESCUE, SLED_STATS, SLIP, SPEED, STEER, SURFACE, WALL, type SurfaceId } from '../tuning';
 import type { CapyId, ItemId, SledId } from '../shared/roster';
 import { clamp, clamp01, damp, lerp, smooth, wrapPi } from './math';
 import type { Proj, Route, Track } from './track';
@@ -337,7 +337,7 @@ export class Sled {
     let target = SPEED.base * st.top * surfMul * slopeMul * this.pace * (this.route.side?.flow ?? 1 + (SPEED.finale - 1) * clamp01((this.p.s - this.homeS) / SPEED.finaleRamp));
     if (boosted) target *= this.boostPower;
     this.sinceDrift += dt;
-    if (this.slipOn) target *= 1.045;
+    if (this.slipOn) target *= SLIP.pull;
     if (this.slowT > 0) target *= this.slowMul;
     if (this.driftDir) target *= DRIFT.speedKeep; else target *= 1 - Math.abs(steer) * STEER.turnDrag;
     if (this.hit) target *= 0.5;

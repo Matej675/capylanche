@@ -3,6 +3,7 @@ import { BodyFade } from '../render/nearFade';
 import * as THREE from 'three';
 import { RESCUE, SPEED } from '../tuning';
 import { SLEDS, type ItemId, type Outfit } from '../shared/roster';
+import { rampHeight } from '../sim/track';
 import { clamp, clamp01, smoothstep, wrapPi } from '../sim/math';
 import type { Sled } from '../sim/sled';
 import type { Race } from '../sim/race';
@@ -33,7 +34,7 @@ export class RacerView {
   readonly pos = new THREE.Vector3(); yaw = 0;
   private readonly sp: SledPose = { speed: 0, steer: 0, drift: 0, air: 0, bounce: 0, boosters: 0, time: 0 };
   private readonly up = new THREE.Vector3(0, 1, 0);
-  private roll = 0; private pitch = 0; private bounce = 0; private boosters = 0; private brake = 0; private drift = 0; private airK = 0; private aim = 0; private tuck = 0; private duck = 0; private look = 0; private angry = 0; private idleT = 1.5 + Math.random() * 2; private idleK = 0; private idleKind = 0; private idleSide = 1; private idleLen = 1; private shift = 0; private frost = 0;
+  private roll = 0; private pitch = 0; private bounce = 0; private boosters = 0; private brake = 0; private drift = 0; private airK = 0; private kerb = 0; private aim = 0; private tuck = 0; private duck = 0; private look = 0; private angry = 0; private idleT = 1.5 + Math.random() * 2; private idleK = 0; private idleKind = 0; private idleSide = 1; private idleLen = 1; private shift = 0; private frost = 0;
   private readonly throwA = new Act(0.55); private readonly sipA = new Act(1.25); private readonly hornA = new Act(1.5); private readonly waveA = new Act(1.7);
   private heldId = ''; private held: THREE.Object3D | null = null; private useT = 0; private back = false; private swing = 0;
   private readonly heap = new Heap();
@@ -88,6 +89,9 @@ export class RacerView {
     if (s.wobbleT > 0) this.roll += Math.sin(time * 26) * s.wobbleT * 0.12 * s.wobbleSide;
     _f.set(Math.sin(this.yaw), 0, Math.cos(this.yaw)); _f.addScaledVector(this.up, -_f.dot(this.up)).normalize(); _r.crossVectors(this.up, _f);
     this.root.quaternion.setFromRotationMatrix(_m.makeBasis(_r, this.up, _f)); this.root.position.copy(this.pos);
+    // over the row of blocks beside a jump the runners climb, they do not cut through it
+    let over = 0; if (s.grounded) for (const q of s.route.ramps) if (s.p.s > q.s0 + 1 && s.p.s < q.s1) for (const e of [q.d0, q.d1]) { if (e === undefined) continue; const x = Math.abs(s.p.d - e - (e === q.d0 ? -0.22 : 0.22)); if (x < 0.95) over = Math.max(0, rampHeight({ ...q, d0: undefined, d1: undefined }, s.p.s, 0, 9) + (q.kind === 'wood' ? 0.14 : 0.2) - rampHeight(q, s.p.s, s.p.d, 9)) * (1 - smoothstep(0.45, 0.95, x)); }
+    this.kerb += (over - this.kerb) * k(over > this.kerb ? 30 : 12); this.root.position.addScaledVector(this.up, this.kerb);
     // ---- hits: a spin on the spot, or a proper somersault
     const spin = s.hit === 'spin' ? s.spinAngle : 0;
     if (s.hit === 'tumble') this.flip += dt * 9.5; else if (this.flip) { const r = Math.ceil(this.flip / (Math.PI * 2)) * Math.PI * 2; this.flip = r - this.flip < 0.05 ? 0 : Math.min(r, this.flip + dt * 11); if (this.flip === r) this.flip = 0; }

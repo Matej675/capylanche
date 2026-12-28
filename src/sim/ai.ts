@@ -284,7 +284,9 @@ export class Rival {
       // the nearest free place counts: the first rival takes the first one and so on, so a gap in front of the player always closes
       const slots = this.cfg.company; let k = 0, front = this.sled.progress - player.progress;
       for (const o of this.race.sleds) { if (o === player || o.finished) continue; front = Math.max(front, o.progress - player.progress); if (o !== this.sled && o.progress > this.sled.progress) k++; }
-      const late = clamp01((player.progress / this.race.track.def.finish - 0.68) / 0.24);
+      const way = player.progress / this.race.track.def.finish, late = clamp01((way - 0.68) / 0.24);
+      // the second half is raced more and more for real: who drives well gets away, who does not is left behind
+      const real = 1 - this.cfg.fade * clamp01((way - this.cfg.from) / 0.3);
       const lead = this.sled.progress - player.progress, duel = CHASE.place - k * CHASE.second + CHASE.swing * Math.sin(this.race.time * 6.2832 / CHASE.period + this.shuffle);
       // you lead, or the leader is within reach: the best of them fight for the place beside you instead of running away. Otherwise everybody goes for a place of his own
       const own = front < CHASE.reach && k < 3 ? duel : k < slots.length ? slots[k] - this.cfg.settle * late : clamp(lead, -this.cfg.free, slots[slots.length - 1]);
@@ -295,7 +297,7 @@ export class Rival {
       if (k < 2 && lead < duel && lead < 0) p *= 1 + CHASE.help * clamp01((duel - lead) / CHASE.over);
       // nobody is left alone in front for long: after a while the best pursuer finds his second wind, until his bells can be heard
       this.hunt = k < 2 ? clamp01((this.race.alone - CHASE.after) / 5) : 0; p *= 1 + CHASE.late * this.hunt * clamp01((-lead - CHASE.near) / 12);
-      p = Math.min(p * (gap > 0 ? 1 + this.cfg.catchUp * gap : 1 + this.cfg.holdBack * gap), base * (1 + CHASE.max));
+      p = Math.min(p * (gap > 0 ? 1 + this.cfg.catchUp * real * gap : 1 + this.cfg.holdBack * real * gap), base * (1 + CHASE.max));
     }
     return p;
   }

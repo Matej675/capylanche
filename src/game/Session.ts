@@ -313,7 +313,7 @@ export class Session {
     this.opening += ((this.under > 0.75 || this.opening > 0.3 && me.buried > 0.02 ? 1 : 0) - this.opening) * (1 - Math.exp(-(this.under > 0.75 ? 4.5 : 0.7) * dt));
     const was = this.under; this.under = me.buried > 0.05 ? this.under + dt : 0; if (was < 0.62 && this.under >= 0.62) this.flash = Math.max(this.flash, 0.42);
     const dark = this.under > 0 ? smoothstep(0, 0.14, this.under) * (1 - smoothstep(0.56, 0.86, this.under)) : 0;
-    const L = this.look, base = w.theme.look; L.radial = this.radial; L.flash = this.flash + (me.buried > 0 ? me.buried * 0.10 : 0); L.chroma = this.chroma; L.fade = this.fade; L.exposure = (base.exposure ?? 1) * (1 + w.inside * 0.12) * (1 - 0.17 * this.gloom) * (1 - 0.56 * dark); L.warmth = (base.warmth ?? 0) - 3.4 * dark; L.saturation = (base.saturation ?? 1.1) * (1 - race.mountain.weather * 0.08);
+    const L = this.look, base = w.theme.look; L.radial = this.radial; L.flash = this.flash + (me.buried > 0 ? me.buried * 0.10 : 0); L.chroma = this.chroma; L.fade = this.fade; L.exposure = (base.exposure ?? 1) * (1 + w.inside * 0.12) * (1 - 0.17 * this.gloom) * (1 - 0.56 * dark) * (0.88 + 0.12 * smoothstep(380, 620, me.progress)); L.warmth = (base.warmth ?? 0) - 3.4 * dark; L.saturation = (base.saturation ?? 1.1) * (1 - race.mountain.weather * 0.08);
   }
 
   // ------------------------------------------------------------------ sound

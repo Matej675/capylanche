@@ -72,7 +72,7 @@ export function groundMaterial(tx: GroundTextures, look: GroundLook, sunDir: THR
         #ifdef ROAD
         // faces that hang straight down (the back of a jump, the frozen fall) are drawn from the side, otherwise the pattern would smear
         vec3 Ng = cross(dFdx(vWp), dFdy(vWp)); bool wall_ = vRoad.z > 20.0; hang = wall_ || (abs(vRoad.z) < 1.02 && abs(Ng.y) < 0.24 * length(Ng));   // the steep sides of the half-pipe are no such faces
-        if (hang) { float x_ = vRoad.y == 0.0 ? (abs(Ng.x) > abs(Ng.z) ? vWp.z : vWp.x) : vRoad.y; col_ = texture2D(tSnow, vec2(x_ * 0.21, vWp.y * 0.018)).z; p = vec2(x_ + (col_ - 0.5) * 1.4, vWp.y * 0.32); }
+        if (hang) { float x_ = vRoad.y == 0.0 ? (abs(Ng.x) > abs(Ng.z) ? vWp.z : vWp.x) : vRoad.y; col_ = textureLod(tSnow, vec2(x_ * 0.21, vWp.y * 0.018), 3.0).z; p = vec2(x_ + (col_ - 0.5) * 1.4, vWp.y * 0.32); }
         #endif
         #if defined(INSIDE) && !defined(ROAD)
         p = vArc;                                         // walls and ceiling are unrolled, so no pattern gets stretched
@@ -164,13 +164,15 @@ export function groundMaterial(tx: GroundTextures, look: GroundLook, sunDir: THR
           #if !(defined(INSIDE) && !defined(ROAD))
           // Walls: seen from the side, along x and along z, and melted into each other where the wall turns. The layers below slide along with the
           // view only a little and in the plane of the picture: measured on the uneven surface itself they used to swirl like marble.
-          float strata = 0.5, ledge_ = 0.0, softW = 0.0, fineW = 0.0;
+          float strata = 0.5, ledge_ = 0.0, softW = 0.0, fineW = 0.0, bigW = 0.0, busy_ = 0.0;
           if (sd > 0.01) {
             float wz = smoothstep(-0.16, 0.16, abs(N.z) - abs(N.x)); vec3 a1 = vec3(0.0), an = vec3(0.0), ap = vec3(0.0); float a2 = 0.0, as_ = 0.0, al_ = 0.0; vec3 gx = dFdx(vWp), gy = dFdy(vWp);
             for (int ax_ = 0; ax_ < 2; ax_++) { float w_ = ax_ == 0 ? 1.0 - wz : wz; if (w_ < 0.004) continue;
               vec2 u_ = ax_ == 0 ? vWp.zy : vWp.xy, ux = ax_ == 0 ? gx.zy : gx.xy, uy = ax_ == 0 ? gy.zy : gy.xy, sl = (ax_ == 0 ? V.zy / max(abs(V.x), 0.45) : V.xy / max(abs(V.z), 0.45));
               a1 += w_ * textureGrad(tIce, u_ * 0.115, ux * 0.115, uy * 0.115).xyz; an += w_ * (textureGrad(tIceN, u_ * 0.115, ux * 0.115, uy * 0.115).xyz * 0.6 + textureGrad(tIceN, u_.yx * 0.43, ux.yx * 0.43, uy.yx * 0.43).xyz * 0.4);
               softW += w_ * textureGrad(tIce, u_ * 0.115, ux * 0.92, uy * 0.92).x;
+              // calm, clear ice here, a shattered patch there; and a few long cracks that run through the whole wall
+              busy_ += w_ * textureGrad(tSnow, u_ * 0.027 + 0.4, ux * 0.21, uy * 0.21).z; bigW += w_ * clamp((textureGrad(tIce, u_ * 0.029 + 0.53, ux * 0.029, uy * 0.029).x - textureGrad(tIce, u_ * 0.029 + 0.53, ux * 0.23, uy * 0.23).x) * 3.4 - 0.22, 0.0, 1.0);
               #if DETAIL > 0
               fineW += w_ * clamp((textureGrad(tIce, u_.yx * 0.41 + 0.4, ux.yx * 0.41, uy.yx * 0.41).x - textureGrad(tIce, u_.yx * 0.41 + 0.4, ux.yx * 3.3, uy.yx * 3.3).x) * 2.4 - 0.16, 0.0, 1.0);
               #endif
@@ -195,11 +197,14 @@ export function groundMaterial(tx: GroundTextures, look: GroundLook, sunDir: THR
           #define SOFT_ soft_ = mix(soft_, softW, sd);
           #endif
           float plate = smoothstep(0.10, 0.80, dp.y), soft_ = texture2D(tIce, q, 3.0).x; SOFT_ float crack1 = clamp((i1.x - soft_) * 2.6 - 0.12, 0.0, 1.0) * (0.35 + 0.65 * near) + 0.30 * smoothstep(0.45, 0.95, i1.x), crack2 = smoothstep(0.55, 0.95, dp.x);
+          #if !(defined(INSIDE) && !defined(ROAD))
+          float shat_ = smoothstep(0.50, 0.64, busy_); crack1 *= mix(1.0, 0.10 + 0.90 * shat_, sd); fineW *= shat_;
+          #endif
           plate = mix(0.42, plate, mix(0.35, 0.10, sd) + mix(0.65, 0.90, sd) * near); vec3 ic = mix(cIceD * 0.50, mix(cIceD, cIceL, 0.40), plate * 0.75 + dp2 * 0.35);           // dark and light plates
           ic += vec3(0.10, 0.34, 0.44) * crack2 * 0.8 + cIceL * smoothstep(0.35, 0.9, dp2) * 0.10;
           ic = mix(ic, vec3(0.78, 0.92, 1.0), crack1 * mix(0.45, 0.85, mid) * mix(1.0, smoothstep(75.0, 14.0, dist) * 0.8 + 0.12, sd));                          // white, sharp cracks on top
           #if !(defined(INSIDE) && !defined(ROAD))
-          { float band = smoothstep(0.36, 0.62, strata); ic = mix(ic, mix(cIceD * 0.42, mix(cIceD, cIceL, 0.62), band) + vec3(0.02, 0.10, 0.14) * crack2, sd * 0.62); ic *= 1.0 - 0.16 * sd; ic = mix(ic, vec3(0.70, 0.88, 1.0), fineW * sd * near * 0.55); }
+          { float band = smoothstep(0.36, 0.62, strata); ic = mix(ic, mix(cIceD * 0.42, mix(cIceD, cIceL, 0.62), band) + vec3(0.02, 0.10, 0.14) * crack2, sd * 0.62); ic *= 1.0 - 0.16 * sd; ic = mix(ic, vec3(0.70, 0.88, 1.0), fineW * sd * near * 0.55); ic = mix(ic, vec3(0.80, 0.94, 1.0), bigW * sd * 0.80); }
           #endif
           #ifdef ROAD
           { // skate scratches and wind-blown snow lie along the road
@@ -219,14 +224,15 @@ export function groundMaterial(tx: GroundTextures, look: GroundLook, sunDir: THR
           if (!hang) { float lip = toEdge + (macro - 0.5) * 2.0 + (sA.z - 0.5) * 1.1; fr = max(fr, (1.0 - smoothstep(0.42, 0.62, lip)) * (1.0 - sd) * step(0.3, abs(vRoad.z))); }
           #endif
           if (hang) { // frozen water: columns beside columns, thick and thin ones, clear and deep blue between them, milky on their ridges
-            float y_ = vWp.y, x_ = (p.x - (col_ - 0.5) * 1.4) + (texture2D(tSnow, vec2(p.x * 0.03, y_ * 0.045)).z - 0.5) * 0.9, fine_ = 0.25 * (1.0 - smoothstep(0.02, 0.16, fwidth(p.x)));   // the columns wander a little, the thin ones go before they turn into dots
+            float y_ = vWp.y, x_ = p.x - (col_ - 0.5) * 1.4; x_ += (textureLod(tSnow, vec2(x_ * 0.03, y_ * 0.022), 5.0).z - 0.5) * 0.8; float   // a soft picture bends the columns: a sharp one tore them into steps
+               fine_ = 0.25 * (1.0 - smoothstep(0.02, 0.16, fwidth(p.x)));   // the columns wander a little, the thin ones go before they turn into dots
             vec2 rid2 = vec2(0.0); for (int e_ = 0; e_ < 2; e_++) { float xe_ = x_ + float(e_) * 0.09; rid2[e_] = (texture2D(tSnow, vec2(xe_ * 0.075 + 0.2, y_ * 0.009)).z * 0.30 + texture2D(tSnow, vec2(xe_ * 0.29 + 0.6, y_ * 0.035)).z * 0.45 + (texture2D(tSnow, vec2(xe_ * 0.8, y_ * 0.11)).z - 0.5) * fine_ + 0.125 - 0.5) * 1.9 + 0.5; }
             // measured to the side of every point, not from pixel to pixel: that used to show as rows of dots
             float rid = rid2.x; vec3 along_ = normalize(cross(vec3(0.0, 1.0, 0.0), N) + 1e-4); vec3 gX_ = dFdx(vWp), gY_ = dFdy(vWp); float sx_ = dot(gX_, along_) * dFdx(p.x) + dot(gY_, along_) * dFdy(p.x) < 0.0 ? -1.0 : 1.0; N = normalize(N - along_ * sx_ * (rid2.y - rid2.x) / 0.09 * 0.16 * (1.0 - smoothstep(30.0, 90.0, dist)));
             frost = 0.0; crack1 = 0.0; fr = smoothstep(0.62, 0.95, rid) * 0.62; ic = mix(cIceD * 0.38, mix(cIceD, cIceL, 0.75), smoothstep(0.18, 0.72, rid)); in1.xy = mix(vec2(0.5), in1.xy, 0.35);
             #ifdef ROAD
             if (vRoad.z > 20.0 && vRoad.z < 55.0) { // the canyon: the fall came down in tiers, each one white on its shoulder and running out in teeth over the shade of the next
-              float run_ = (y_ + texture2D(tSnow, vec2(x_ * 0.018, 0.3)).z * 9.0 + (rid - 0.5) * 2.2) / 8.5, tier_ = fract(run_), end_ = smoothstep(1.0, 1.0 - clamp(fwidth(run_) * 2.0, 0.02, 0.2), tier_); fr = clamp(fr * 0.6 + smoothstep(0.78, 0.95, tier_) * end_ * 0.70, 0.0, 0.85); ic *= mix(0.45, mix(0.45, 1.12, smoothstep(0.02, 0.42, tier_)), end_); }
+              float run_ = (y_ + textureLod(tSnow, vec2(x_ * 0.018, 0.3), 3.0).z * 9.0 + (rid - 0.5) * 2.2) / 8.5, tier_ = fract(run_), end_ = smoothstep(1.0, 1.0 - clamp(fwidth(run_) * 2.0, 0.02, 0.2), tier_); fr = clamp(fr * 0.6 + smoothstep(0.78, 0.95, tier_) * end_ * 0.70, 0.0, 0.85); ic *= mix(0.45, mix(0.45, 1.12, smoothstep(0.02, 0.42, tier_)), end_); }
             #endif
             #ifdef ROAD
             if (vRoad.z > 55.0) { float out_ = clamp((vRoad.z - 60.0) / 20.0, 0.0, 1.0); ic = mix(cIceD * 0.10, ic * 1.15, smoothstep(0.0, 0.45, out_)); fr = clamp(fr * smoothstep(0.1, 0.5, out_) + smoothstep(0.55, 0.95, out_) * 0.35, 0.0, 0.8); }   // dark deep down between the columns, milky where they stand out
