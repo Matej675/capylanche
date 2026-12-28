@@ -103,3 +103,8 @@ Choices made without asking, because the brief says to choose what makes the gam
 - **One paw aims, one steers.** With a launcher on the shoulder the right paw holds its grip and the left keeps the rein, also in a drift.
 - **Portraits show favourite clothes.** The cards show each capybara in its own outfit, the big model wears what the player has chosen. A small face with the player's hat on the card looked like a head without a body.
 - **No spectators in the avalanche zone.** Bales, barrels and flags only: nobody would stand there.
+- **Two landmarks over the road.** A mine trestle at 3000 m and a rock arch at 3143 m break up the plain middle of the race. They have no collision, and no flag strings hang near them.
+- **Evening starts earlier.** The light turns warm from a little over half way, so the second half looks different from the first.
+- **Zigzag drifts charge at half speed on a straight.** Only if the other drift ended less than 1.3 seconds before. Real bends are not affected.
+- **The camera keeps out of rock.** On the open road it stays a little inside the visible wall, even when the sled hugs it.
+- **A thumb roll stays a forward throw.** A critic wanted drift, item and back in one roll to throw backwards. The thumb makes that movement by accident, so backwards stays a clear swipe down, as the brief says.

@@ -117,7 +117,11 @@ export function dress(track: Track, terrain: Terrain, lib: PropLibrary, density:
   // --- a flag on each side of a jump, so the lip is seen from far away
   for (const q of m.ramps) for (const side of [-1, 1]) { const hw = m.at(m.hw, q.s1), e = side < 0 ? q.d0 ?? -99 : q.d1 ?? 99; if (Math.abs(e) < hw - 2.5) continue; const p = P(m, q.s1 - 0.5, side * (hw + 1.1)); if (!track.partner(m, q.s1)) put('flag_a', p.x, terrain.height(p.x, p.z), p.z, m.at(m.yaw, q.s1) + (side > 0 ? 0 : Math.PI), 0.85); }
   // --- icicles along the edge of the frozen falls
-  for (const q of m.ramps) if (q.kind === 'ice' && q.height > 5) { const hw = m.at(m.hw, q.s1); for (let d = -hw + 1.2; d < hw - 0.8; d += rng.range(1.7, 2.9)) { const p = P(m, q.s1 - 0.1, d), y = track.ground(m, p.x, p.z, { s: q.s1 - 0.6, d }); if (y > -1e5) put(rng.next() < 0.5 ? 'icicles_a' : 'icicles_b', p.x, y - 0.15, p.z, m.at(m.yaw, q.s1) + rng.range(-0.2, 0.2), rng.range(0.7, 1.25)); } }
+  for (const q of m.ramps) if (q.kind === 'ice' && q.height > 5) { const hw = m.at(m.hw, q.s1);
+    // columns of ice in both corners, where the falls meet the cliff
+    for (const side of [-1, 1]) for (let k = 0; k < 6; k++) {
+      const d = side * (hw + 1.5 + k * 1.75 + rng.range(-0.4, 0.4)), s = q.s1 + rng.range(0.5, 1.5) + (k % 2) * 1.1, p = P(m, s, d); put(k % 3 === 2 ? 'ice_boulder' : k % 2 ? 'ice_spire_b' : 'ice_spire_a', p.x, terrain.height(p.x, p.z) - 0.5, p.z, rng.range(0, 6), k % 3 === 2 ? rng.range(1.5, 2.1) : rng.range(1.5, 2.3)); }
+    for (let d = -hw - 5.5; d < hw + 5.5; d += rng.range(1.7, 2.9)) { const p = P(m, q.s1 - 0.1, d), y = track.ground(m, p.x, p.z, { s: q.s1 - 0.6, d }); if (y > -1e5) put(rng.next() < 0.5 ? 'icicles_a' : 'icicles_b', p.x, y - 0.15, p.z, m.at(m.yaw, q.s1) + rng.range(-0.2, 0.2), rng.range(0.7, 1.25)); } }
   // --- obstacles in the road
   for (const r of track.routes) for (const o of r.obstacles) {
     if (o.kind === 'groomer') continue;

@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { LAYER, type FxAssets } from './assets';
 import { FOG_APPLY, fogUniforms, lightUniforms, type FxLight } from './common';
+import { smoothstep } from '../../sim/math';
 
 /** Places along one piece, and in all: left arm, front, right arm. */
 export const WALL_PART = 11, WALL_N = WALL_PART * 3;
@@ -61,7 +62,7 @@ void main() {
 }`;
 const FRAG = /* glsl */`
 precision highp float; varying vec3 vH; varying float vFoot; varying vec3 vS;
-uniform vec3 uSunDir, uSun, uAmb; uniform float uFade; varying vec3 vP; varying vec3 vN; varying vec3 vL; varying vec3 vQ;
+uniform vec3 uSunDir, uSun, uAmb; uniform float uFade, uIn; varying vec3 vP; varying vec3 vN; varying vec3 vL; varying vec3 vQ;
 #include <fog_pars_fragment>
 ${NOISE}
 void main() {
@@ -77,6 +78,8 @@ void main() {
   float al = mix(1.0, smoothstep(0.02, 0.55, min(rim, abs(dot(normalize(vS), v)) * 1.25) + (g - 0.55) * 0.5), max(smoothstep(0.30, 0.85, vQ.y), smoothstep(42.0, 22.0, distance(cameraPosition, vP)))) * smoothstep(0.0, 0.10, vQ.y) * uFade * vQ.z * ${SEEN};
   // it melts into the ground, and right in front of the camera it is only thin powder, never a bare wall
   al *= smoothstep(0.0, 3.2, vFoot + swirl * 1.6 - 0.5) * smoothstep(4.0, 20.0, distance(cameraPosition, vP) + (swirl - 0.5) * 16.0);
+  // from inside the wave there is no body to be seen at all, only powder all around
+  al *= 1.0 - uIn * smoothstep(130.0, 70.0, distance(cameraPosition, vP));
 #ifdef SOFT
   if (al > 0.62 || al < 0.01) discard;
 #else
@@ -113,7 +116,7 @@ void main() {
   float grow = smoothstep(0.0, 0.22, t) * smoothstep(1.0, 0.80, t), size = H * mix(0.28, 0.52, c0.w) * mix(1.0, 0.52, foot) * (0.35 + 0.65 * grow) * step(0.001, grow);
   vec3 w = p.xyz + vec3(dir.x * in_, s * (0.82 + 0.16 * c0.w) + foot * arm * max(in_ - 0.36, 0.0) * lie.y, dir.y * in_) * H;
   vec4 mv = viewMatrix * vec4(w, 1.0); float turn = c1.x + (t - 0.5) * 0.9 * sign(c1.x - 3.14), S = sin(turn), K = cos(turn); vec2 r = vec2(K, S), u = vec2(-S, K);
-  float near = smoothstep(size * 0.35, size * 1.25, -mv.z);
+  float near = smoothstep(size * 0.55, size * 1.9, -mv.z);
   mv.xy += (r * position.x + u * position.y) * size * 1.28; vec3 wp = transpose(mat3(viewMatrix)) * mv.xyz + cameraPosition;
   vec3 sv = mat3(viewMatrix) * uSunDir, l = vec3(dot(sv.xy, r), dot(sv.xy, u), sv.z);
   vW = max(vec3(dot(l, vec3(0.7071, 0.4082, 0.5774)), dot(l, vec3(-0.7071, 0.4082, 0.5774)), dot(l, vec3(0.0, -0.8165, 0.5774))), 0.0); vW *= vW;
@@ -135,7 +138,7 @@ void main() {
   vec4 t = mix(cell(vUv - motion(vUv, f0) * k, f0), cell(vUv + motion(vUv, f1) * (1.0 - k), f1), k);
   float al = clamp((t.a - vC.w * 0.95) / max(1.0 - vC.w * 0.95, 0.05), 0.0, 1.0) * smoothstep(-0.2, 2.2, vG.y - vG.x * (vG.x < 0.0 ? vG.z : vG.w));
   vec2 eb = min(vUv, 1.0 - vUv); al *= smoothstep(0.0, 0.09, min(eb.x, eb.y));   // nothing may reach the border of its picture
-  al = smoothstep(0.0, 1.0, al * 1.15) * vF.y * ${SEEN}; if (al < 0.012) discard;
+  al = smoothstep(0.0, 1.0, al * 1.15); al = (1.0 - pow(1.0 - min(al, 0.996), vF.y * vF.y)) * smoothstep(0.0, 0.25, vF.y) * ${SEEN}; if (al < 0.012) discard;   // close to the camera a cloud loses its edges first, not all of it at once
   // the light of the sun, the glow that comes through the thin crest when it stands behind the cloud, and the sky from above
   float thin = 1.0 - t.a, sky = dot(t.rgb, vU), sun = dot(t.rgb, vW) * 1.05 + vC.y * (0.30 + 0.45 * thin + 0.35 * sky); sun = max(sun, 0.06) + 0.08 + 0.36 * sky * sky;
   // snow, not smoke: the shaded side is a clear cold blue, the lit side slightly warm
@@ -153,6 +156,8 @@ export class SnowWall {
   private readonly P = Array.from({ length: WALL_N }, () => new THREE.Vector4()); private readonly D = Array.from({ length: WALL_N }, () => new THREE.Vector4(0, 0, 1, 0));
   /** 1 = the camera is behind the front: clouds must cover the back of the wave as well. */
   private readonly rear = { value: 0 };
+  /** 1 = the camera is inside the wave. */
+  private readonly in_ = { value: 0 };
   private readonly roll_ = { value: 0 }; private readonly fade_ = { value: 0 }; private fade = 0; private roll = 0; private want = false;
   private readonly c0: Float32Array; private readonly c1: Float32Array; private readonly order: { k: number; z: number }[]; private sorted = -1;
   constructor(assets: FxAssets, light: FxLight, quality: 0 | 1 | 2, hero: THREE.Vector3) {
@@ -164,9 +169,9 @@ export class SnowWall {
     }
     const g = this.geo = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
     for (const soft of [false, true]) {
-      const m = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, defines: soft ? { SOFT: 1 } : {}, fog: true, toneMapped: false, side: THREE.DoubleSide, uniforms: { ...fogUniforms(), ...lightUniforms(light), uP: { value: this.P }, uD: { value: this.D }, uG: { value: this.G }, uRoll: this.roll_, uHero: { value: hero }, uFade: this.fade_ },
+      const m = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, defines: soft ? { SOFT: 1 } : {}, fog: true, toneMapped: false, side: THREE.DoubleSide, uniforms: { ...fogUniforms(), ...lightUniforms(light), uP: { value: this.P }, uD: { value: this.D }, uG: { value: this.G }, uRoll: this.roll_, uHero: { value: hero }, uFade: this.fade_, uIn: this.in_ },
         ...(soft ? { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor } : {}) }); m.name = soft ? 'fx-snowwall-rim' : 'fx-snowwall';
-      const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.matrixAutoUpdate = false; o.name = m.name; o.renderOrder = soft ? 1 : 0; this.mats.push(m); this.mesh.add(o);
+      const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.matrixAutoUpdate = false; o.name = m.name; o.renderOrder = soft ? 1 : 0; this.mats.push(m); this.mesh.add(o); if (!soft) o.onBeforeRender = (_r, _s, cam) => this.inside(cam);
     }
     // clouds: evenly spread over each piece and over their way up, so there is never a bald spot
     const per = [40, 70, 120][quality], side = Math.round(per * 1.5), c0: number[] = [], c1: number[] = [], h = (n: number): number => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
@@ -184,6 +189,10 @@ export class SnowWall {
       o.onBeforeRender = (_r, _s, cam) => this.sort(cam);
     }
     this.mesh.matrixAutoUpdate = false; this.mesh.visible = false; this.mesh.name = 'fx-snowwall';
+  }
+  private inside(cam: THREE.Camera): void {
+    const e = cam.matrixWorld.elements, mid = WALL_PART + (WALL_PART >> 1), mp = this.P[mid], md = this.D[mid], off = (e[12] - mp.x) * md.x + (e[14] - mp.z) * md.z, L = Math.max(mp.w, 4) / 16;
+    this.in_.value = smoothstep(9 * L, 1, off) * smoothstep(-95 * L, -60 * L, off);
   }
   /** Clouds far away first. The same way over the wall as in the shader, only coarser. */
   private sort(cam: THREE.Camera): void {

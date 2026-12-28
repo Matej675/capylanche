@@ -51,6 +51,7 @@ uniform vec3 uSunDir, uHero; uniform float uVeil; uniform vec4 uSleds[8];
 varying vec2 vUv; varying vec4 vCol; varying vec3 vW, vU, vH; varying vec2 vG;
 flat varying vec4 vF;   // layer, mode, grid, frame
 flat varying vec4 vP;   // additive, heat, erode, back light
+varying vec2 vO; flat varying vec4 vS; flat varying float vK;
 #include <fog_pars_vertex>
 void main() {
   vec4 mv = viewMatrix * vec4(a0.xyz, 1.0);
@@ -72,7 +73,8 @@ void main() {
   } else { float s = sin(a2.x), k = cos(a2.x); r = vec2(k, s); u = vec2(-s, k); }
   mv.xy += r * c.x * size + u * c.y * hu;
   vec3 wp = transpose(mat3(viewMatrix)) * mv.xyz + cameraPosition;
-  vG.y = thin; vG.x = a4.z > 0.0 ? (wp.y - a4.x - dot(a5.xy, wp.xz - a0.xz)) / max(a4.z, size * a5.z) : 9.0;   // height above the slope, not above a level floor
+  // height above the ground, which may bend right under the puff (road and bank, half-pipe): its own slope towards +x, -x, +z and -z
+  vG.y = thin; vG.x = wp.y - a4.x; vO = wp.xz - a0.xz; vS = vec4(floor(a5.x) / 1024.0, fract(a5.x) * 4.0, floor(a5.y) / 1024.0, fract(a5.y) * 4.0) - 2.0; vK = a4.z > 0.0 ? 1.0 / max(a4.z, size * a5.z) : 0.0;
   vec3 sv = mat3(viewMatrix) * uSunDir; vec3 l = vec3(dot(sv.xy, r), dot(sv.xy, u), sv.z);
   vW = max(vec3(dot(l, vec3(0.7071, 0.4082, 0.5774)), dot(l, vec3(-0.7071, 0.4082, 0.5774)), dot(l, vec3(0.0, -0.8165, 0.5774))), 0.0); vW *= vW;
   vec3 uv3 = mat3(viewMatrix) * vec3(0.0, 1.0, 0.0), k = normalize(vec3(dot(uv3.xy, r), dot(uv3.xy, u), uv3.z + 0.35)); vU = max(vec3(dot(k, vec3(0.7071, 0.4082, 0.5774)), dot(k, vec3(-0.7071, 0.4082, 0.5774)), dot(k, vec3(0.0, -0.8165, 0.5774))), 0.0); vU *= vU;   // light of the sky, from above
@@ -95,14 +97,14 @@ const FRAG = /* glsl */`
 precision highp float; precision highp sampler2DArray;
 uniform sampler2DArray tAtlas, tMotion; uniform vec3 uSun, uAmb;
 varying vec2 vUv; varying vec4 vCol; varying vec3 vW, vU, vH; varying vec2 vG;
-flat varying vec4 vF; flat varying vec4 vP;
+flat varying vec4 vF; flat varying vec4 vP; varying vec2 vO; flat varying vec4 vS; flat varying float vK;
 #include <fog_pars_fragment>
 vec4 cell(vec2 uv, float f) { vec2 q = vec2(mod(f, vF.z), floor(f / vF.z)); vec2 e = vec2(1.5 * vF.z / 1024.0); uv = clamp(uv, e, 1.0 - e);
   return texture(tAtlas, vec3((q.x + uv.x) / vF.z, (q.y + 1.0 - uv.y) / vF.z, vF.x)); }
 vec2 motion(vec2 uv, float f) { vec2 q = vec2(mod(f, 4.0), floor(f / 4.0)); vec2 m = texture(tMotion, vec3((q.x + clamp(uv.x, .02, .98)) / 4.0, (q.y + 1.0 - clamp(uv.y, .02, .98)) / 4.0, vF.x)).rg;
   return (m - 0.50196) * 0.5 * vec2(1.0, -1.0); }
 void main() {
-  float g = smoothstep(0.0, 1.0, vG.x) * vG.y; g *= 1.0 - vH.z * 0.86 * (1.0 - smoothstep(0.42, 1.25, length(vH.xy))); if (g <= 0.002) discard;
+  float g = vK > 0.0 ? smoothstep(0.0, 1.0, (vG.x - vO.x * (vO.x > 0.0 ? vS.x : vS.y) - vO.y * (vO.y > 0.0 ? vS.z : vS.w)) * vK) * vG.y : vG.y; g *= 1.0 - vH.z * 0.86 * (1.0 - smoothstep(0.42, 1.25, length(vH.xy))); if (g <= 0.002) discard;
   vec4 t; float f0 = floor(vF.w), k = vF.w - f0;
   if (vF.z > 5.0) t = cell(vUv, f0);
   else {
@@ -132,6 +134,8 @@ void main() {
 }`.replace('void main() {', 'float thinf(float a) { float t = 1.0 - a; return t * t; }\nvoid main() {');
 
 const STRIDE = 24, BUCKETS = 1024;
+/** Two slopes between -2 and 2 in one number. */
+const pack2 = (a: number, b: number): number => Math.floor((Math.max(-1.99, Math.min(1.99, a)) + 2) * 1024) + (Math.max(-1.99, Math.min(1.99, b)) + 2) / 4;
 
 export class Particles {
   readonly mesh: THREE.Mesh;
@@ -146,6 +150,7 @@ export class Particles {
   private readonly cr: Float32Array; private readonly cg: Float32Array; private readonly cb: Float32Array; private readonly al: Float32Array;
   private readonly rot: Float32Array; private readonly spin: Float32Array; private readonly fr: Float32Array;
   // ground plane y = ga * x + gb * z + gc
+  private readonly ha: Float32Array; private readonly hb: Float32Array;   // slope towards -x and -z; ga, gb = towards +x and +z
   private readonly ga: Float32Array; private readonly gb: Float32Array; private readonly gc: Float64Array;
   private readonly heat: Float32Array; private readonly phase: Float32Array;
   private readonly kind: Preset[];
@@ -171,8 +176,8 @@ export class Particles {
     this.max = max;
     const f = (): Float32Array => new Float32Array(max), d = (): Float64Array => new Float64Array(max);
     this.x = d(); this.y = d(); this.z = d(); this.vx = f(); this.vy = f(); this.vz = f(); this.age = f(); this.life = f(); this.s0 = f(); this.s1 = f();
-    this.cr = f(); this.cg = f(); this.cb = f(); this.al = f(); this.rot = f(); this.spin = f(); this.fr = f(); this.ga = f(); this.gb = f(); this.gc = d(); this.heat = f(); this.phase = f();
-    this.fields = [this.x, this.y, this.z, this.vx, this.vy, this.vz, this.age, this.life, this.s0, this.s1, this.cr, this.cg, this.cb, this.al, this.rot, this.spin, this.fr, this.ga, this.gb, this.gc, this.heat, this.phase];
+    this.cr = f(); this.cg = f(); this.cb = f(); this.al = f(); this.rot = f(); this.spin = f(); this.fr = f(); this.ga = f(); this.gb = f(); this.ha = f(); this.hb = f(); this.gc = d(); this.heat = f(); this.phase = f();
+    this.fields = [this.x, this.y, this.z, this.vx, this.vy, this.vz, this.age, this.life, this.s0, this.s1, this.cr, this.cg, this.cb, this.al, this.rot, this.spin, this.fr, this.ga, this.gb, this.ha, this.hb, this.gc, this.heat, this.phase];
     this.kind = new Array<Preset>(max); this.next = new Int32Array(max);
     this.buf = new Float32Array(max * STRIDE);
     this.ib = new THREE.InstancedInterleavedBuffer(this.buf, STRIDE, 1); this.ib.setUsage(THREE.DynamicDrawUsage);
@@ -209,7 +214,7 @@ export class Particles {
     this.cr[i] = p.color[0] * this.tr; this.cg[i] = p.color[1] * this.tg; this.cb[i] = p.color[2] * this.tb; this.al[i] = p.alpha * this.ta;
     this.rot[i] = p.upright ? 0 : rnd() * 6.2832; this.spin[i] = (rnd() * 2 - 1) * (p.spin ?? 0);
     this.fr[i] = p.cell !== undefined ? p.cell + ((rnd() * (p.cells ?? 1)) | 0) : p.loop ? rnd() * 15 : 0;
-    this.ga[i] = this.pa; this.gb[i] = this.pb; this.gc[i] = this.pc; this.heat[i] = (p.heat ?? 1) * this.th; this.phase[i] = rnd() * 6.2832;
+    this.ga[i] = this.ha[i] = this.pa; this.gb[i] = this.hb[i] = this.pb; this.gc[i] = this.pc; this.heat[i] = (p.heat ?? 1) * this.th; this.phase[i] = rnd() * 6.2832;
   }
 
   private kill(i: number): void {
@@ -254,8 +259,8 @@ export class Particles {
       const i = this.cursor = (this.cursor + 1) % n; if ((this.kind[i].soft ?? 0) < 1.5) continue;
       const x = this.x[i], z = this.z[i], y = this.y[i] + 4, h = height(x, z, y); if (h < -1e5) continue;
       // the lie of the ground around it as well: in the half-pipe and on banks it is not the one under the sled
-      const w = Math.max(1, this.s1[i] * 0.6), hx = height(x + w, z, y + w), hz = height(x, z + w, y + w);
-      if (hx > -1e5 && hz > -1e5) { const a = (hx - h) / w, b = (hz - h) / w; if (Math.abs(a) < 2 && Math.abs(b) < 2) { this.ga[i] += (a - this.ga[i]) * 0.6; this.gb[i] += (b - this.gb[i]) * 0.6; } }
+      const w = Math.max(1, this.s1[i] * 0.6), to = (v: Float32Array, dx: number, dz: number, sign: number): void => { const q = height(x + dx, z + dz, y + w), a = (q - h) / w * sign; if (q > -1e5 && Math.abs(a) < 1.9) v[i] += (a - v[i]) * 0.7; };
+      to(this.ga, w, 0, 1); to(this.ha, -w, 0, -1); to(this.gb, 0, w, 1); to(this.hb, 0, -w, -1);
       this.gc[i] = h - this.ga[i] * x - this.gb[i] * z;
     }
   }
@@ -291,7 +296,7 @@ export class Particles {
       } else { o[w + 12] = 0; o[w + 13] = 0; o[w + 14] = 0; }
       o[w + 15] = p.add ?? 0;
       o[w + 16] = this.ga[i] * this.x[i] + this.gb[i] * this.z[i] + this.gc[i]; o[w + 17] = this.heat[i]; o[w + 18] = sf; o[w + 19] = p.near ?? 1.1;
-      o[w + 20] = this.ga[i]; o[w + 21] = this.gb[i]; o[w + 22] = p.mode === 0 ? 0.3 : 0; o[w + 23] = a;
+      o[w + 20] = pack2(this.ga[i], this.ha[i]); o[w + 21] = pack2(this.gb[i], this.hb[i]); o[w + 22] = p.mode === 0 ? 0.3 : 0; o[w + 23] = a;
       w += STRIDE;
     }
     this.geo.instanceCount = w / STRIDE; this.mesh.visible = w > 0;
