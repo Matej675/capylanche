@@ -101,6 +101,8 @@ varying vec2 vPUv; varying vec4 vPC; varying vec3 vPW; varying vec3 vPN;
 flat varying vec4 vPD; flat varying vec4 vPI;
 uniform float uSnow, uNight, uCover; uniform vec3 uSnowTint; uniform float uTime;
 float pSnow = 0.; float pAo = 1.;
+float pNoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); vec4 h = fract(sin(vec4(dot(i, vec2(127.1, 311.7)), dot(i + vec2(1., 0.), vec2(127.1, 311.7)), dot(i + vec2(0., 1.), vec2(127.1, 311.7)), dot(i + 1., vec2(127.1, 311.7)))) * 43758.5453); return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y); }
+float pSoft(vec2 p){ return pNoise(p * 5.) * .7 + pNoise(p * 12.) * .3; }
 float ign(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(.06711056, .00583715)))); }
 /** Cross-fade without holes: the arriving LOD (f < 0) fades in while the leaving one (f >= 0) is still whole, then that one fades out. */
 float propPart(float f){ if (f > 1.5) return floor((f - 2.) * 4. + .5) * .25;   // even steps the samples can show, no net of dots
@@ -193,7 +195,9 @@ vec4 pA = texture2D(uFoliageD, vPUv); vec4 pM = texture2D(uFoliageN, vPUv);
   pA.a *= 1. + lod * .22;
 }
 bool pCore = mod(vPD.w, 2.) > .5, pPad = vPD.w > 3.5; bool pBare = vPD.w > 1.5;   // close up the snow is made of real pillows, the needles only carry a dusting
-float pCov = propCut(pCore || pPad ? 1. : pA.a, vPI.w);
+// the rim of a pillow crumbles between the needles instead of ending in a clean line
+float pRim = 1., pLump = .5; if (pPad) { pLump = pNoise(vPUv * 7.) * .5 + pNoise(vPUv * 17.) * .32 + pNoise(vPUv * 41.) * .18; pRim = clamp((vPC.a - .03 - (1. - pLump) * .40) * 4. + .5, 0., 1.); }
+float pCov = propCut(pCore ? 1. : pPad ? pRim : pA.a, vPI.w);
 vec3 pTint = vPC.rgb * vPC.rgb * 2.; float pFace = gl_FrontFacing ? 1. : 0.;
 if (pBare && !pPad && !pCore) { // no needles were painted where the texture has its snow: take them from the hanging twigs
   float k = smoothstep(.36, .5, pM.b); if (k > 0.) { vec2 t = fract(vPUv * vec2(4., 2.)), q = abs(fract(vec2(t.x * 1.3 + t.y * .5, t.y * 1.1 - abs(t.x - .5) * .9) * 1.0 + .13) * 2. - 1.); vec2 a = vec2(3., 0.) + vec2(.14 + .72 * q.x, .22 + .52 * q.y);
@@ -202,11 +206,12 @@ pSnow = pPad ? 1. : pCore ? 0. : pFace * smoothstep(.40, .56, pM.b + (uSnow - .5
 vec4 sT = vec4(.8); vec3 sM = vec3(.5); if (pPad) { vec3 sw = abs(normalize(vPN)); vec2 su = sw.y > .55 ? vPW.xz : sw.x > sw.z ? vPW.zy : vPW.xy; sT = texture(uSolidD, vec3(su * .6, 0.)); sM = texture(uSolidN, vec3(su * .6, 0.)).xyz; }
 float pVar = fract(sin(dot(vPI.rgb, vec3(1.)) + vPW.y * 0.) * 43758.5);
 vec3 pNeedle = pA.rgb * vec3(1.55, 1.75, 1.75) * vPI.rgb * pTint * (pFace > .5 ? 1. : .8);
-diffuseColor.rgb = mix(pNeedle, uSnowTint * (sT.rgb / .80) * mix(vec3(1.), pTint, pPad ? .9 : .55), pSnow); diffuseColor.a = pCov;
+diffuseColor.rgb = mix(pNeedle, uSnowTint * (sT.rgb / .80) * mix(vec3(1.), pTint, pPad ? .9 : .55), pSnow); if (pPad) diffuseColor.rgb *= mix(vec3(.66, .74, .86), vec3(1.), smoothstep(.0, .30, vPC.a - (1. - pLump) * .22)); diffuseColor.a = pCov;
 `;
 const FOLIAGE_NORMAL = /* glsl */`
 {
-  normal = normalize(vNormal); if (pPad) { vec2 q = (sM.xy * 2. - 1.) * .55; normal = normalize(normal + (viewMatrix * vec4(q.x, 0., q.y, 0.)).xyz); } else {
+  normal = normalize(vNormal); if (pPad) { vec2 q = (sM.xy * 2. - 1.) * .35; normal = normalize(normal + (viewMatrix * vec4(q.x, 0., q.y, 0.)).xyz);
+    vec3 dx = dFdx(-vViewPosition), dy = dFdy(-vViewPosition), rx = cross(dy, normal), ry = cross(normal, dx); float det = dot(dx, rx); vec2 dh = (vec2(pSoft(vPUv + dFdx(vPUv)), pSoft(vPUv + dFdy(vPUv))) - pSoft(vPUv)) * .10; normal = normalize(abs(det) * normal - sign(det) * (dh.x * rx + dh.y * ry)); } else {
   vec3 mN = vec3(pM.xy * 2. - 1., 0.); mN.z = sqrt(max(.05, 1. - dot(mN.xy, mN.xy))); mN.xy *= vec2(1., -1.) * mix(.8, 1.05, pSnow);
   normal = normalize(propTBN(-vViewPosition, normal, vPUv) * mN); }
 }`;

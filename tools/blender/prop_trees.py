@@ -30,7 +30,8 @@ def bough(p0, az, L, W, pitch, droop, tile, na=4, nu=4, fold=.62, tip=.35, heigh
     uv = np.array(UVG); return fgeo(np.array(PG), tile_uv(tile, uv[..., 0], uv[..., 1]), np.array(C)[..., None] * np.array([1, 1, 1.]), np.array(Wd), np.array(N), flip=True)
 SNOWPAD = 4; DUSTED = 2   # flags in aData.w for the foliage shader: solid snow, needles with only a dusting
 def pads(p0, az, L, W, pitch, droop, na=4, fold=.62, tip=.35, occ=1., seed=0, seg=8):
-    """Snow lying on a bough as real, rounded pillows: one row along the spine, one on every side branch. Same curve as bough(), so they sit on the card."""
+    """Snow lying on a bough as real, lumpy pillows: one row along the spine, one on every side branch. Same curve as bough(), so they sit on the card.
+    Vertex alpha runs from 1 in the middle to 0 at the rim: the shader lets the rim crumble between the needles."""
     r = np.random.default_rng(seed); out = np.array([math.sin(az), 0, math.cos(az)]); side = np.array([math.cos(az), 0, -math.sin(az)]); up = np.array([0, 1., 0]); pts = [np.array(p0, float)]; dirs = []
     for i in range(na):
         t = (i + .5) / na; ang = pitch - droop * (t ** 1.15) + tip * max(0, t - .7) / .3 * .5; d = out * math.cos(ang) + up * math.sin(ang); dirs.append(d); pts.append(pts[-1] + d * L / na)
@@ -46,21 +47,24 @@ def pads(p0, az, L, W, pitch, droop, na=4, fold=.62, tip=.35, occ=1., seed=0, se
         if r.uniform() < .45: spec += [(.33 * L, r.choice([-1, 1]) * .17 * W, .13 * L, .075 * W, r.uniform(-.8, .8))]
     elif L > .75: spec += [(.68 * L, 0, .29 * L, .115 * W, 0)] + [(.52 * L, sd * .24 * W, .20 * L, .09 * W, sd * .65) for sd in (-1, 1) if r.uniform() < .75]
     else: spec += [(.62 * L, 0, .34 * L, .19 * W, 0)]
-    P, F, C, Wd = [], [], [], []
+    P, F, C, Wd, Ed, Ou, Lo = [], [], [], [], [], [], []
     for a0, b0, la, lb, tw in spec:
-        a0 += r.uniform(-.05, .05) * L; b0 += r.uniform(-.03, .03) * W; la *= r.uniform(.85, 1.2); lb *= r.uniform(.85, 1.25); tw += r.uniform(-.15, .15); hh = min(.36, .95 * min(la, lb) + .03) * r.uniform(.85, 1.2); ph = r.uniform(0, 6.28, 3); ct, st = math.cos(tw), math.sin(tw); o = len(P)
-        def put(q, th, h, shade):
+        a0 += r.uniform(-.05, .05) * L; b0 += r.uniform(-.03, .03) * W; la *= r.uniform(.85, 1.15); lb *= r.uniform(1.05, 1.5); tw += r.uniform(-.15, .15); hh = min(.36, .95 * min(la, lb) + .03) * r.uniform(.85, 1.2); ph = r.uniform(0, 6.28, 3); x0, y0 = r.uniform(0, 40, 2); ct, st = math.cos(tw), math.sin(tw); o = len(P)
+        def put(q, th, h, shade, e):
+            Ed.append(1 - e); Lo.append((x0 + la * q * math.cos(th), y0 + lb * q * math.sin(th))); Ou.append((len(P) - o, e)); h *= 1 + .22 * math.sin(2 * th + ph[2]) * min(1, q * 1.4)
             w = 1 + .15 * math.sin(2 * th + ph[0]) + .17 * math.sin(3 * th + ph[1]); x, y = la * q * w * math.cos(th), lb * q * w * math.sin(th) * (1 - .22 * math.cos(th)); p, n, t = at(a0 + x * ct - y * st, b0 + x * st + y * ct); P.append(p + (n * .55 + up * .55) * h); C.append(np.clip((.62 + .38 * t ** .7) * occ, 0, 1) * shade); Wd.append(255 * (.15 + .85 * t) * t * min(1, L / 2.2))
-        put(0, 0, hh * r.uniform(.95, 1.1), 1)
-        for q, h, sh in ((.62, .84, 1.), (1., .36, .86), (.88, -.12, .40)):
-            for k in range(seg): put(q, k / seg * 2 * np.pi, hh * h * r.uniform(.90, 1.1), sh)
+        put(0, 0, hh * r.uniform(.95, 1.1), 1, 0)
+        for q, h, sh, e in ((.55, .88, 1., .5), (.86, .52, .90, .78), (1.08, .02, .72, 1.)):
+            for k in range(seg): put(q, k / seg * 2 * np.pi, hh * h * r.uniform(.84, 1.14), sh, e)
         for k in range(seg):
             k1 = (k + 1) % seg; F.append([o, o + 1 + k, o + 1 + k1])
             for g in (0, seg): a, b, c, d = o + 1 + g + k, o + 1 + g + k1, o + 1 + g + seg + k, o + 1 + g + seg + k1; F += [[a, c, d], [a, d, b]]
     P = np.array(P); F = np.array(F); fn = np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]]); N = np.zeros_like(P)
     for k in range(3): np.add.at(N, F[:, k], fn)
     if N[0] @ up < 0: F = F[:, ::-1]; N = -N
-    c = np.ones((len(P), 4)); c[:, :3] = np.array(C)[:, None]; D = np.zeros((len(P), 4)); D[:, 2] = np.clip(Wd, 0, 255); D[:, 3] = SNOWPAD; return Geo(P, F, nz(N), P[:, [0, 2]] * .5, c, D)
+    # towards the rim the surface turns over the edge, so the light rounds the pillow off
+    N = nz(N); st0 = np.array([i - k for i, (k, _) in enumerate(Ou)]); e = np.array([q for _, q in Ou])[:, None]; N = nz(N + nz(P - P[st0] + 1e-6) * e ** 3 * .9)
+    c = np.ones((len(P), 4)); c[:, :3] = np.array(C)[:, None]; c[:, 3] = Ed; D = np.zeros((len(P), 4)); D[:, 2] = np.clip(Wd, 0, 255); D[:, 3] = SNOWPAD; return Geo(P, F, N, np.array(Lo), c, D)
 def curtain(c, az, W, H, occ=.6, tilt=.12, bend=.10, nu=2):
     """Hanging twigs around the trunk, facing outwards."""
     out = np.array([math.sin(az), 0, math.cos(az)]); side = np.array([math.cos(az), 0, -math.sin(az)]); PG, UVG, N, C, Wd = [], [], [], [], []
