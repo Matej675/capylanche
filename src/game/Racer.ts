@@ -3,7 +3,7 @@ import { nearFade } from '../render/nearFade';
 import * as THREE from 'three';
 import { SPEED } from '../tuning';
 import { SLEDS, type ItemId, type Outfit } from '../shared/roster';
-import { clamp, clamp01, wrapPi } from '../sim/math';
+import { clamp, clamp01, smoothstep, wrapPi } from '../sim/math';
 import type { Sled } from '../sim/sled';
 import type { Race } from '../sim/race';
 import { CapybaraView } from '../render/capybara/CapybaraView';
@@ -32,7 +32,7 @@ export class RacerView {
   readonly pos = new THREE.Vector3(); yaw = 0;
   private readonly sp: SledPose = { speed: 0, steer: 0, drift: 0, air: 0, bounce: 0, boosters: 0, time: 0 };
   private readonly up = new THREE.Vector3(0, 1, 0);
-  private roll = 0; private pitch = 0; private bounce = 0; private boosters = 0; private brake = 0; private drift = 0; private airK = 0; private aim = 0; private tuck = 0; private duck = 0; private look = 0; private angry = 0; private frost = 0;
+  private roll = 0; private pitch = 0; private bounce = 0; private boosters = 0; private brake = 0; private drift = 0; private airK = 0; private aim = 0; private tuck = 0; private duck = 0; private look = 0; private angry = 0; private idleT = 1.5 + Math.random() * 2; private idleK = 0; private idleKind = 0; private idleSide = 1; private idleLen = 1; private shift = 0; private frost = 0;
   private readonly throwA = new Act(0.55); private readonly sipA = new Act(1.25); private readonly hornA = new Act(1.5); private readonly waveA = new Act(1.7);
   private heldId = ''; private held: THREE.Object3D | null = null; private useT = 0; private back = false; private swing = 0;
   private readonly shield: THREE.Object3D; private shieldK = 0;
@@ -109,10 +109,17 @@ export class RacerView {
       if (o === s) continue; const dx = o.x - s.x, dz = o.z - s.z, l = dx * dx + dz * dz; if (l > 60) continue;
       const a = wrapPi(Math.atan2(dx, dz) - this.yaw); if (Math.abs(a) > 2.1) continue; want = a * 0.8; glare = o.index === foe ? 1 : 0; if (glare) break;
     }
+    // going straight nobody sits like a statue: a glance over the shoulder, a look at the view, a shift of weight, a little hop on the seat
+    const quiet = s.grounded && !s.busy && !s.finished && speed > 0.25 && Math.abs(s.steer) < 0.3 && Math.abs(this.drift) < 0.1 && !this.warned && s.boostT <= 0 && !this.held;
+    this.idleT -= dt; if (this.idleT < -this.idleLen || (this.idleT < 0 && !quiet)) this.idleT = quiet ? 1.4 + Math.random() * 2.6 : Math.max(this.idleT, 0.5);
+    else if (this.idleT < 0 && this.idleK === 0) { this.idleKind = Math.floor(Math.random() * 4); this.idleSide = Math.random() < 0.5 ? -1 : 1; this.idleLen = [0.95, 1.7, 1.3, 0.5][this.idleKind]; }
+    this.idleK = this.idleT < 0 ? Math.max(0.001, smoothstep(0, 0.22, -this.idleT / this.idleLen) * smoothstep(1, 0.75, -this.idleT / this.idleLen)) : 0;
+    const act = this.idleKind, on = this.idleK, side = this.idleSide; let up = 0; if (on > 0) { if (act === 0) want += (side * 1.35 - want) * on; else if (act === 1) { want += (side * 0.75 - want) * on; up = 0.16 * on; } else if (act === 3 && this.idleT + dt >= 0) this.bounce += 0.9; }
+    this.shift += ((act === 2 ? side * 0.62 * on : act === 1 ? -side * 0.22 * on : 0) - this.shift) * k(7);
     this.look += (clamp(want, -1.35, 1.35) - this.look) * k(6); this.angry += (glare - this.angry) * k(5);
-    p.speed = speed; p.steer = s.steer; p.lean = clamp(s.steer * 0.55 + this.drift * 0.6, -1, 1); p.drift = this.drift; p.air = this.airK; p.bounce = this.bounce * 2.2; p.trick = s.trick; p.trickT = trick; p.tuck = this.tuck; p.aim = this.aim;
+    p.speed = speed; p.steer = s.steer; p.lean = clamp(s.steer * 0.55 + this.drift * 0.6 + this.shift, -1, 1); p.drift = this.drift; p.air = this.airK; p.bounce = this.bounce * 2.2; p.trick = s.trick; p.trickT = trick; p.tuck = this.tuck; p.aim = this.aim;
     p.throwT = this.throwA.step(dt); p.sipT = this.sipA.step(dt); p.hornT = this.hornA.step(dt); const w = this.waveA.step(dt); p.wave = w < 0 ? 0 : Math.sin(Math.PI * w) ** 0.4;
-    p.hit = s.hit ? 1 : this.flip ? 0.7 : s.stallT > 0 ? 0.4 : 0; p.singed = s.singed; p.lookYaw = this.look; p.lookPitch = this.airK * -0.15; p.duck = this.duck; p.brake = this.brake; p.angry = this.angry;
+    p.hit = s.hit ? 1 : this.flip ? 0.7 : s.stallT > 0 ? 0.4 : 0; p.singed = s.singed; p.lookYaw = this.look; p.lookPitch = this.airK * -0.15 + up; p.duck = this.duck; p.brake = this.brake; p.angry = this.angry;
     if (s.finished) { this.ended = Math.min(1, this.ended + dt * 1.2); p.celebrate = s.place <= 3 ? this.ended : 0; p.sad = s.place > 5 ? this.ended * 0.7 : 0; }
     this.frost = Math.max(this.frost - dt / 4.5, s.buried); this.capy.setSnow(clamp01(this.frost * 1.4) * 0.92); this.capy.update(dt, p);
     // ---- glowing yuzu circling the sled

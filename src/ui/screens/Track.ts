@@ -53,7 +53,7 @@ export class TrackScreen extends Screen {
     this.nav = new Nav(rows, rows.length - 1);
   }
 
-  override enter(): void { this.paint(); }
+  override enter(): void { this.paint(); const w = this.ui.stages.get('wardrobe'); if (w) w.view('track'); else void this.ui.stages.prepare('wardrobe').then(q => { if (this.ui.current === this) q?.view('track'); }); }
 
   private paint(): void {
     const s = save(), r = record(s.track, this.ui.gp ? 'gp' : s.mode, s.difficulty);

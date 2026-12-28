@@ -1007,13 +1007,14 @@ export class AudioEngine {
     let busy = 0;
     for (let i = 0; i < pool.length; i++) if (pool[i].src && pool[i].until > now && pool[i].name === 'voice') busy++;
     if (busy >= 3) return;
-    const buf = this.pick('vo_' + mood);
+    // everybody has three sounds of their own; whenever there is time for character they are the first choice
+    const own = mood === 'own' || ((mood === 'smug' || mood === 'happy' || mood === 'cheer') && Math.random() < 0.7) || (mood === 'trick' && Math.random() < 0.4) ? this.pick('vs_' + capyId) : null, buf = own ?? this.pick('vo_' + (mood === 'own' ? 'happy' : mood));
     if (!buf) return;
     this.voiceAt.set(capyId, now);
     const ch = this.grab(pool, 'voice', VOICE_DEF, 6 - dist / 30, now);
     if (!ch) return;
     let rate = 1;
-    for (let i = 0; i < CAPYS.length; i++) if (CAPYS[i].id === capyId) rate = CAPYS[i].voice;
+    if (!own) for (let i = 0; i < CAPYS.length; i++) if (CAPYS[i].id === capyId) rate = CAPYS[i].voice;
     ch.route(this.voiceBus); ch.name = 'voice'; ch.score = 6 - dist / 30;
     if (placed) { ch.pan!.refDistance = 9; placeNode(ch.pan!, x, y, z); ch.lp.frequency.value = this._airHz(dist); }
     else { ch.stereo!.pan.value = 0; ch.lp.frequency.value = HZ_OPEN; }

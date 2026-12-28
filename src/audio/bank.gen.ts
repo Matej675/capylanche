@@ -5,7 +5,7 @@ export type BankId = 'ui' | 'race';
 /** [name, variation, byte offset, byte length] */
 export type Clip = [string, number, number, number];
 export const BANKS: Record<BankId, { file: string; bytes: number; clips: Clip[] }> = {
-  ui: { file: 'ui.pak', bytes: 656603, clips: [
+  ui: { file: 'ui.pak', bytes: 855300, clips: [
     ['count',0,0,16972],['finalCue',0,16972,32357],['go',0,49329,35014],['itemReady',0,84343,17927],['placeDown',0,102270,10642],['placeDown',1,112912,10238],
     ['placeUp',0,123150,14381],['placeUp',1,137531,15267],['rocketWarning',0,152798,8137],['rouletteTick',0,160935,5447],['rouletteTick',1,166382,5403],['rouletteTick',2,171785,5350],
     ['rouletteTick',3,177135,5223],['uiBack',0,182358,9424],['uiBack',1,191782,9493],['uiConfirm',0,201275,13887],['uiConfirm',1,215162,13756],['uiError',0,228918,6965],
@@ -16,6 +16,10 @@ export const BANKS: Record<BankId, { file: string; bytes: number; clips: Clip[] 
     ['vo_happy',0,497966,8828],['vo_happy',1,506794,7992],['vo_happy',2,514786,9132],['vo_happy',3,523918,10344],['vo_hit',0,534262,9536],['vo_hit',1,543798,7753],
     ['vo_hit',2,551551,7805],['vo_sleepy',0,559356,14243],['vo_sleepy',1,573599,13274],['vo_smug',0,586873,7953],['vo_smug',1,594826,8602],['vo_smug',2,603428,6692],
     ['vo_surprised',0,610120,6153],['vo_surprised',1,616273,5981],['vo_surprised',2,622254,6074],['vo_trick',0,628328,9592],['vo_trick',1,637920,8944],['vo_trick',2,646864,9739],
+    ['vs_bruno',0,656603,9239],['vs_bruno',1,665842,8990],['vs_bruno',2,674832,7539],['vs_miso',0,682371,9832],['vs_miso',1,692203,10893],['vs_miso',2,703096,10123],
+    ['vs_olga',0,713219,10878],['vs_olga',1,724097,10838],['vs_olga',2,734935,10663],['vs_pepper',0,745598,6670],['vs_pepper',1,752268,7030],['vs_pepper',2,759298,6676],
+    ['vs_pipa',0,765974,6382],['vs_pipa',1,772356,7484],['vs_pipa',2,779840,6538],['vs_sunny',0,786378,7432],['vs_sunny',1,793810,8589],['vs_sunny',2,802399,7671],
+    ['vs_tango',0,810070,7902],['vs_tango',1,817972,7871],['vs_tango',2,825843,7898],['vs_yuki',0,833741,6847],['vs_yuki',1,840588,6876],['vs_yuki',2,847464,7836],
   ] },
   race: { file: 'race.pak', bytes: 5177678, clips: [
     ['avalancheHit',0,0,25688],['avalancheStart',0,25688,53169],['boostBig',0,78857,15204],['boostBig',1,94061,15853],['boostBig',2,109914,15249],['boostMedium',0,125163,11336],

@@ -196,7 +196,7 @@ def backdrop():
     lights(key=0.0, fill=0.55)
     for n in ('key', 'soft', 'rim'): bpy.data.objects.remove(bpy.data.objects[n])
     camera(w / 200, h / 200)
-    g = Grid(w / 200, h / 200, res=1500)
+    g = Grid(w / 200, h / 200, res=int(max(1500, 2400 / SCALE) if SCALE < 1.6 else 2400 / SCALE))
     for loc, col, e, sz in (((-9.5, 8.0, 8), (0.62, 0.77, 1.0), 1150, 6), ((6, 5, 10), (0.38, 0.52, 0.95), 620, 8)):
         L = bpy.data.lights.new('l', 'AREA')
         L.color, L.energy, L.size, L.shape = col, e, sz, 'DISK'
@@ -216,7 +216,7 @@ def backdrop():
     mesh('planks', g, z, np.ones_like(z, bool), wood('night', tex='dark_wooden_planks', tile=10.5, loc=(0.2, 0.31, 0), tint=(0.42, 0.62, 1.05), sat=0.5, gain=1.0, coat=0.10, bump=0.8), dark=dark, worn=0.0, frost=frost)
     bpy.context.scene.render.film_transparent = False
     a = render('bg', w, h)
-    if SCALE == 1:
+    if SCALE >= 1:
         im = Image.fromarray((a[..., :3] * 255).astype(np.uint8), 'RGB')
         im.save(f'{PAD}/bg.webp', 'WEBP', quality=80, method=6)
         print(' -> bg', os.path.getsize(f'{PAD}/bg.webp') // 1024, 'KB')
@@ -225,14 +225,14 @@ def backdrop():
 def drift():
     """Snow drift along the bottom of the phone's screen."""
     w, h = 1700, 210
-    g = frame(w, h, res=1700)
+    g = frame(w, h, res=int(1700 if SCALE < 1.4 else 2400 / SCALE))
     line = -0.42 + 0.30 * noise(g, 0.28, 61, 2) + 0.10 * noise(g, 0.9, 62, 2) + 0.40 * (np.abs(g.X) / 8.5) ** 2
     d = line - g.Y
     z = 0.05 + 1.1 * round_edge(d, 1.5) + 0.05 * noise(g, 1.6, 63, 4) * smooth(0, 0.5, d)
     mesh('snow', g, z, d > 0, snow())
     a = render('drift', w, h)
     a[..., :3] = a[..., :3] ** 1.25 * np.array([0.50, 0.63, 0.86])        # moonlit: must not outshine the controls
-    if SCALE == 1: save_webp(a, f'{PAD}/drift.webp', 80)
+    if SCALE >= 1: save_webp(a, f'{PAD}/drift.webp', 80)
 
 
 def turn():

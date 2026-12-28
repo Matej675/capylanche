@@ -38,7 +38,7 @@ export class CapyScreen extends Screen {
     };
     const random = button('Random', { icon: 'dice', cls: 'plain' });
     const go = button('Ready', { icon: 'check', cls: 'go big' });
-    this.ready = { el: go, confirm: () => { ui.sfx('uiReady'); ui.stages.get('wardrobe')?.react('ready'); ui.audio.voice(save().choice.capy, 'happy'); ui.toSled(); } };
+    this.ready = { el: go, confirm: () => { ui.sfx('uiReady'); ui.stages.get('wardrobe')?.react('ready'); ui.audio.voice(save().choice.capy, 'own'); ui.toSled(); } };
     const dice: Item = { el: random, confirm: () => this.random() };
 
     const grid = h('div', 'grid', ...this.tiles.map(t => t.el));
@@ -71,7 +71,7 @@ export class CapyScreen extends Screen {
     const w = this.ui.stages.get('wardrobe');
     w?.choose(save().choice);
     w?.react('hop');
-    if (p.capy) this.ui.audio.voice(p.capy, 'happy');
+    if (p.capy) this.ui.audio.voice(p.capy, 'own');
     this.paint();
   }
 

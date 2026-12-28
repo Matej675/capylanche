@@ -123,7 +123,7 @@ export const SFX = {
 
 export type SfxName = keyof typeof SFX;
 
-export type VoiceMood = 'happy' | 'hit' | 'surprised' | 'smug' | 'grunt' | 'trick' | 'sleepy' | 'cheer';
+export type VoiceMood = 'happy' | 'hit' | 'surprised' | 'smug' | 'grunt' | 'trick' | 'sleepy' | 'cheer' | 'own';
 export const VOICE_MOODS: VoiceMood[] = ['happy', 'hit', 'surprised', 'smug', 'grunt', 'trick', 'sleepy', 'cheer'];
 
 export interface LoopDef { bus: Bus; gain: number; ref: number; roll: number; far: number }

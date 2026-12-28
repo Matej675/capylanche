@@ -27,16 +27,16 @@ export async function createWardrobeStage(onProgress: (p: number) => void): Prom
   const start = save().choice, shells = 11, capy = new CapybaraView(d.assets.capys, start.capy, start.outfit, { lod: 0, shells }), sled = new SledView(d.assets.sleds, start.sled, { lod: 0 }), pose = defaultPose(), holder = new THREE.Group(); table.add(holder); holder.add(sled.root);
   const fill = new THREE.DirectionalLight(0x9fc4ff, 0.7); fill.position.set(-4, 3, 6); d.scene.add(fill);
   d.focus.set(0, 0.8, 0); d.snowing(0.16); onProgress(1);
-  let cur: PlayerChoice = structuredClone(start), mode: 'capy' | 'sled' = 'capy', k = 1, pop = 0, spin = 0.0, hop = -1, slide = 1, joy = 0, dir = 1, t = 0;
+  let cur: PlayerChoice = structuredClone(start), mode: 'capy' | 'sled' | 'track' = 'capy', k = 1, pop = 0, spin = 0.0, hop = -1, slide = 1, joy = 0, dir = 1, t = 0;
   const seat = (): void => {
-    const s = mode === 'sled'; capy.root.removeFromParent(); sled.root.visible = s; pose.mode = s ? 'sled' : 'stand'; pose.posture = SLEDS.find(q => q.id === cur.sled)!.posture;
+    const s = mode !== 'capy'; table.visible = mode !== 'track'; capy.root.removeFromParent(); sled.root.visible = s; pose.mode = s ? 'sled' : 'stand'; pose.posture = SLEDS.find(q => q.id === cur.sled)!.posture;
     if (s) { sled.seat.add(capy.root); capy.setHands(sled.handL, sled.handR); } else { holder.add(capy.root); capy.setHands(null, null); } capy.root.position.set(0, 0, 0);
   };
   seat();
   return {
     scene: d.scene, camera: d.camera, look: { exposure: 1.42, bloom: 0.45, vignette: 0.2, saturation: 1.12 },
     update(dt, time) {
-      t += dt; k = Math.min(1, k + dt / 0.9); const e = smooth(k), s = mode === 'sled' ? e : 1 - e, c = d.camera;
+      t += dt; k = Math.min(1, k + dt / 0.9); const e = smooth(k), s = mode === 'sled' ? e : mode === 'track' ? 1 : 1 - e, c = d.camera;
       pop = Math.max(0, pop - dt * 3.4); joy = Math.max(0, joy - dt); slide = Math.min(1, slide + dt * 4.2); if (hop >= 0) { hop += dt * 2.6; if (hop >= 1) hop = -1; }
       spin += dt * (mode === 'sled' ? 0.42 : 0); const face = mode === 'capy' ? -0.18 + Math.sin(t * 0.35) * 0.32 : spin; table.rotation.y += Math.atan2(Math.sin(face - table.rotation.y), Math.cos(face - table.rotation.y)) * Math.min(1, dt * 4);
       const y = hop >= 0 ? Math.sin(hop * Math.PI) * 0.24 : 0, q = 1 + Math.sin(pop * Math.PI) * 0.07; holder.position.set((1 - smooth(slide)) * 3.2 * dir, TOP + y, 0); holder.scale.setScalar(q);

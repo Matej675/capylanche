@@ -21,11 +21,11 @@ for bank in ('ui', 'race'):
     if len(data) != int(m[2]): fail(f'{m[1]}: {len(data)} bytes, index says {m[2]}')
     for n, i, o, l in re.findall(r"\['(\w+)',(\d+),(\d+),(\d+)\]", m[3]): clips.setdefault(n, []).append(dec(data[int(o):int(o) + int(l)]))
 def names(block): return re.findall(r'(\w+): *\w+\(', re.search(r'export const ' + block + r' = \{(.*?)\n\}', snd, re.S)[1])
-S_, L_ = names('SFX'), names('LOOPS'); need = S_ + ['lp_' + n for n in L_] + ['vo_' + m for m in 'happy hit surprised smug grunt trick sleepy cheer'.split()] + ['st_' + m for m in 'countdown win finish record'.split()] + ['ir_' + m for m in 'open forest cave mine'.split()]
-print(f'{len(S_)} effects, {len(L_)} loops, {sum(len(v) for v in clips.values())} clips, {sum(len(v) for k, v in clips.items() if k[:3] == "vo_")} voices')
+S_, L_ = names('SFX'), names('LOOPS'); need = S_ + ['lp_' + n for n in L_] + ['vs_' + c for c in 'miso bruno pipa yuki tango olga pepper sunny'.split()] + ['vo_' + m for m in 'happy hit surprised smug grunt trick sleepy cheer'.split()] + ['st_' + m for m in 'countdown win finish record'.split()] + ['ir_' + m for m in 'open forest cave mine'.split()]
+print(f'{len(S_)} effects, {len(L_)} loops, {sum(len(v) for v in clips.values())} clips, {sum(len(v) for k, v in clips.items() if k[:3] in ("vo_", "vs_"))} voices')
 for n in need:
     if n not in clips: fail('missing ' + n)
-RANGE = {'sfx': (-22, -7), 'vo_': (-16, -10), 'st_': (-13, -9)}
+RANGE = {'sfx': (-22, -7), 'vo_': (-16, -10), 'vs_': (-16, -10), 'st_': (-13, -9)}
 for n, vs in sorted(clips.items()):
     for i, x in enumerate(vs):
         k = n[:3]; tag = f'{n}.{i}'; tp = truepeak(x); dc = np.abs(np.atleast_1d(x.mean(0))).max()

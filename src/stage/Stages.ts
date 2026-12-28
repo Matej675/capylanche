@@ -7,7 +7,8 @@ export type StageName = 'title' | 'wardrobe';
 export interface TitleStageApi extends Stage { view(v: 'title' | 'pair' | 'menu'): void; nod(): void }
 export interface WardrobeStageApi extends Stage {
   choose(c: PlayerChoice): void;
-  view(v: 'capy' | 'sled'): void;
+  /** track = only the landscape: the panels cover the turntable */
+  view(v: 'capy' | 'sled' | 'track'): void;
   /** Small happy reaction. */
   react(kind: 'hop' | 'hat' | 'scarf' | 'color' | 'ready'): void;
 }

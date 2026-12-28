@@ -11,7 +11,7 @@ R = {}          # name -> (bank, kind, fn)
 
 def F(i, a=0, b=None, ch='mono'): USED.add(str(i)); return read(f'{FSD}{i}.ogg', a, b, ch)
 def sfx(name, n=1, cls='std', bank=None, q=3):
-    def w(f): R[name] = (bank or ('ui' if cls == 'ui' or name.startswith('vo_') else 'race'), 'one', f, n, cls, q); return f
+    def w(f): R[name] = (bank or ('ui' if cls == 'ui' or name.startswith(('vo_', 'vs_')) else 'race'), 'one', f, n, cls, q); return f
     return w
 def lp(name, lev=-20, q=3):
     def w(f): R['lp_' + name] = ('race', 'loop', f, 1, lev, q); return f
@@ -476,6 +476,32 @@ def _(i): return fade(mix([(purr(i + 1, .6)[: n_(1.1)], 0, 0), (norm(resamp(F(44
 @sfx('vo_cheer', 3, 'voice')
 def _(i): return mix([(wheek(i, .64), 0, 0), (wheek(i + 1, .78), .1, -2), (wheek(i + 2, .58), .22, -1), (wheek(i + 3, .72), .38, -2)])
 
+# Everybody has a way of their own to say "well": three takes each, already at their own pitch
+def hum(notes, step, r, i=0, glide=.18):
+    """A purr that hums a tune: the recording is retuned note by note, with a little slide between them. notes = semitones."""
+    n = n_(step); out = []
+    for k, m in enumerate(notes):
+        x = purr(1, r * 2 ** (m / 12))[n_(.30 / r / 2 ** (m / 12)):]; L = n_(step * (1.7 if k == len(notes) - 1 else .96)); x = np.pad(x, (0, max(0, L - len(x))))[:L]; prev = notes[k - 1] - m if k else 0
+        out.append((fade(eq(bendr(x, [(0, prev * .8), (glide, 0), (1, 0)]), ('pk', 330 * 2 ** (m / 12), 3, 7)), .03, .07), k * step, 0))
+    return mix(out)
+@sfx('vs_miso', 3, 'voice')     # one long, deeply contented purr that sinks at the end
+def _(i): x = purr(i, .74); return fade(bendr(x[: n_(1.0)], [(0, -1), (.25, 1 + .4 * i), (1, -3)]), .05, .4)
+@sfx('vs_bruno', 3, 'voice')    # a chest like a barrel: two or three slow, low grunts
+def _(i): a, b = [(0, 3), (1, 3), (5, 4)][i]; return eq(mix([(oink(a, .40), 0, 0), (oink(b, .37), .24, -1), (purr(i, .46)[: n_(.55)], .10, -5)] + ([(oink(i + 4, .34), .52, -2)] if i == 1 else [])), ('pk', 210, 1, 4), ('hs', 4200, -4))
+@sfx('vs_pipa', 3, 'voice')     # a volley of tiny quick squeaks, going up
+def _(i): return fade(mix([(wheek(i + k, .98 + .07 * k)[: n_(.13)] * np.linspace(1, .2, len(wheek(i + k, .98 + .07 * k)[: n_(.13)])), .105 * k, -k % 2) for k in range(3 + i % 2)]), .002, .05)
+@sfx('vs_yuki', 3, 'voice')     # hardly more than a breath with one soft note in it
+def _(i): x = bendr(wheek(i + 1, .60), [(0, 2), (.5, 0), (1, -2)]); a = norm(eq(fade(purr(i, 1.25)[: n_(.5)], .1, .3), ('hp', 900), ('lp', 5200)), -9); return mix([(fade(eq(x, ('lp', 2600)), .09, .16), .06, -2), (a, 0, 0)])
+@sfx('vs_tango', 3, 'voice')    # a swinging slide: up, over the top and down again
+def _(i): return bendr(np.concatenate([w := wheek(i, .60), w[::-1][: len(w) // 2] * np.linspace(1, 0, len(w) // 2)]), [(0, -6), (.32, 5 + i), (.5, 2), (.68, 5), (1, -5)])
+@sfx('vs_olga', 3, 'voice')     # hums a bar of an old song
+def _(i): return hum([[0, 4, 7, 5], [7, 5, 4, 0], [0, 0, 5, 4]][i], .21, .62, i)
+@sfx('vs_pepper', 3, 'voice')   # dry teeth, then one short, exact chirp
+def _(i):
+    c = norm(eq(oink(i, 1.25)[: n_(.045)], ('hp', 900)), -4); return mix([(fade(c, .001, .02), .062 * k, -2 * (k % 2)) for k in range(3 + i % 2)] + [(bendr(wheek(i + 2, .88)[: n_(.2)], [(0, 4), (1, 9)]), .30, -1)])
+@sfx('vs_sunny', 3, 'voice')    # a giggle that tumbles down
+def _(i): return mix([(fade(wheek(i + k, .84 - .07 * k)[: n_(.15)], .006, .05), .125 * k + .02 * (k > 2), -1.5 * k) for k in range(4 + i % 2)])
+
 # ================================================================== reverb rooms
 def irx(name, f): R['ir_' + name] = ('race', 'ir', f, 1, None, 3)
 irx('cave', lambda i: fade(F(537631, .02, 2.8, 'stereo'), .0005, 1.2))
@@ -494,7 +520,7 @@ def build(name):
             if truepeak(x) > -1.6: x = circ(lambda y: limit(y, -1.8), x)
             m = n_(.05); lv = lufs(np.concatenate([x, x])); x = np.concatenate([x[-m:], x, x[:m]])   # overlap for the player (LOOP_PAD)
         else:
-            t, c = CLS['voice' if name.startswith('vo_') else cls]; x = eq(x, ('hp', 25)); x = x[max(0, np.flatnonzero(follow(x, .001, .01) > follow(x, .001, .01).max() * .06)[0] - 200):] if name.startswith('vo_') else x; x = trim(x, -52, .001, .03); x = x * db(t - loudmax(x)); x = limit(x, c - .3); x = fade(x, .0005, .015)
+            t, c = CLS['voice' if name.startswith(('vo_', 'vs_')) else cls]; x = eq(x, ('hp', 25)); x = x[max(0, np.flatnonzero(follow(x, .001, .01) > follow(x, .001, .01).max() * .06)[0] - 200):] if name.startswith(('vo_', 'vs_')) else x; x = trim(x, -52, .001, .03); x = x * db(t - loudmax(x)); x = limit(x, c - .3); x = fade(x, .0005, .015)
         write_ogg(f'{OUT}{bank}/{name}.{i}.ogg', x, q); res.append((len(x) / SR, truepeak(x), lufs(x) if kind == 'loop' else loudmax(x)))
     return res
 def eqc(x): return circ(lambda y: eq(y, ('hp', 24)), x)
