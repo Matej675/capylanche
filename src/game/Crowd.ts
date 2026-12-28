@@ -68,14 +68,14 @@ export class Crowd {
     // two loose rows along the fence on both sides of the last metres
     for (let s = t.finish - 64; s < t.finish + 4; s += 1.55) for (const side of [-1, 1]) {
       if (rng.next() > (0.35 + 0.5 * Math.max(0, 1 - (t.finish - s) / 60)) * share) continue;
-      const p = t.pointOn(m, s, side * (m.at(m.hw, s) + rng.range(1.9, 3.6)), 0); at.push({ x: p.x, y: world.terrain.height(p.x, p.z), z: p.z, yaw: m.at(m.yaw, s) + side * Math.PI / 2 + side * 0.45 + rng.range(-0.3, 0.3) });
+      const p = t.pointOn(m, s, side * (m.at(m.hw, s) + rng.range(2.3, 3.8)), 0); at.push({ x: p.x, y: world.terrain.height(p.x, p.z), z: p.z, yaw: m.at(m.yaw, s) + side * Math.PI / 2 + side * 0.45 + rng.range(-0.3, 0.3) });
     }
     // the street: small groups in front of the houses, looking up the road
     const solid = world.dressing.items.filter(q => q.name !== 'fence' && q.name !== 'grandstand').map(q => ({ x: q.x, z: q.z, r: (assets.props.has(q.name) ? Math.min(6.5, assets.props.bounds(q.name).radius * (q.scale ?? 1) * 0.72) : 1) + 0.5 }));
     for (let s = t.finish - 338; s < t.finish - 68; s += rng.range(5.5, 10)) {
       const side = rng.sign(); let n = 2 + rng.int(3);
       for (let k = 0; k < 9 && n > 0; k++) {
-        const q = s + (k % 5 - 2) * 1.15 + rng.range(-0.2, 0.2), p = t.pointOn(m, q, side * (m.at(m.hw, q) + rng.range(1.9, 3.3)), 0); if (solid.some(o => (o.x - p.x) ** 2 + (o.z - p.z) ** 2 < o.r * o.r)) continue;
+        const q = s + (k % 5 - 2) * 1.15 + rng.range(-0.2, 0.2), p = t.pointOn(m, q, side * (m.at(m.hw, q) + rng.range(2.6, 4.0)), 0); if (solid.some(o => (o.x - p.x) ** 2 + (o.z - p.z) ** 2 < o.r * o.r)) continue;
         n--; if (rng.next() > share) continue; at.push({ x: p.x, y: world.terrain.height(p.x, p.z), z: p.z, yaw: m.at(m.yaw, q) + side * Math.PI / 2 + side * 0.6 + rng.range(-0.35, 0.35) });
       }
     }
@@ -93,7 +93,9 @@ export class Crowd {
         if (!face) { // knitted: ribs, and on two out of three a pattern in cream
           s.fragmentShader = 'varying vec4 vWool;\n' + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
           { float a_ = atan(vWool.x, vWool.z), k_ = floor(vWool.w * 2.999), y_ = vWool.y * 26.0, zig = abs(fract(a_ * 2.23) - 0.5) * 2.0, band = k_ < 0.5 ? 0.0 : k_ < 1.5 ? smoothstep(0.35, 0.5, abs(fract(y_ * 0.5) - 0.5) * 2.0 - 0.15) : smoothstep(0.25, 0.4, abs(fract(y_ * 0.42 + zig * 0.5) - 0.5) * 2.0 - 0.2);
-            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.82, 0.78, 0.70), band * 0.85) * (0.80 + 0.28 * abs(sin(a_ * 26.0)) * (0.7 + 0.3 * sin(y_ * 9.0))); }`); return; }
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.82, 0.78, 0.70), band * 0.85);
+            // stitches: columns of little v's, one row above the other
+            float cx_ = fract(a_ * 9.0), row_ = fract(vWool.y * 46.0 + abs(cx_ - 0.5) * 1.3); diffuseColor.rgb *= 0.62 + 0.50 * smoothstep(0.0, 0.42, row_) * smoothstep(1.0, 0.72, row_) * (0.70 + 0.30 * smoothstep(0.0, 0.16, min(cx_, 1.0 - cx_))); }`); return; }
         s.vertexShader = '#define FURRED\nattribute vec3 rest; varying vec3 vRest;\n' + s.vertexShader.replace('#include <begin_vertex>', `vRest = rest;
         #include <begin_vertex>
         transformed.xz = turn_ * (transformed.xz - aHead.yz) + aHead.yz;
@@ -107,7 +109,8 @@ export class Crowd {
             diffuseColor.rgb *= mix(vec3(1.0), vec3(0.52, 0.47, 0.45), head * smoothstep(0.17, 0.37, q.z));                       // muzzle
             diffuseColor.rgb *= 1.0 - 0.72 * smoothstep(0.075, 0.045, length((q - vec3(0.0, 1.10, 0.425)) * vec3(0.8, 1.0, 0.9)));  // nose
             diffuseColor.rgb *= 1.0 - 0.60 * head * smoothstep(0.012, 0.004, abs(q.y - 0.965 - 0.05 * q.x)) * smoothstep(0.2, 0.26, q.z); // mouth
-            float eye = length((q - vec3(0.150, 1.112, 0.140)) * vec3(1.0, 1.15, 0.9)); diffuseColor.rgb *= 1.0 - 0.45 * smoothstep(0.066, 0.046, eye) * head; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.012, 0.008, 0.007), smoothstep(0.046, 0.038, eye)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.6), smoothstep(0.013, 0.008, length((q - vec3(0.158, 1.126, 0.154)) * vec3(0.8, 1.0, 1.0))));
+            float eye = length((q - vec3(0.150, 1.112, 0.140)) * vec3(1.0, 1.15, 0.9)); diffuseColor.rgb *= 1.0 - 0.45 * smoothstep(0.066, 0.046, eye) * head; float lid = q.y - 1.127 + 0.25 * (q.z - 0.14); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.012, 0.008, 0.007), smoothstep(0.046, 0.038, eye) * smoothstep(0.004, -0.004, lid)); diffuseColor.rgb *= 1.0 - 0.55 * smoothstep(0.010, 0.002, abs(lid)) * smoothstep(0.052, 0.044, eye);   // half-closed, with a heavy lid
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.95), smoothstep(0.0085, 0.0045, length((q - vec3(0.158, 1.114, 0.158)) * vec3(0.8, 1.0, 1.0))));
             float nostril = length((q - vec3(0.052, 1.128, 0.43)) * vec3(1.0, 1.5, 0.35)); diffuseColor.rgb *= 1.0 - 0.8 * smoothstep(0.034, 0.018, nostril); }`); };
       if (shells) q.customProgramCacheKey = () => 'crowdShell' + shells; else q.customProgramCacheKey = () => face ? 'crowdFur' : 'crowd'; return q;
     };

@@ -214,7 +214,11 @@ export function groundMaterial(tx: GroundTextures, look: GroundLook, sunDir: THR
             float x_ = (p.x - (col_ - 0.5) * 1.4), y_ = vWp.y, c1_ = texture2D(tSnow, vec2(x_ * 0.075 + 0.2, y_ * 0.006)).z, c2_ = texture2D(tSnow, vec2(x_ * 0.29 + 0.6, y_ * 0.016)).z, c3_ = texture2D(tSnow, vec2(x_ * 1.1, y_ * 0.05)).z;
             float rid = (c1_ * 0.30 + c2_ * 0.45 + c3_ * 0.25 - 0.5) * 1.9 + 0.5; vec3 wx = dFdx(vWp), wy = dFdy(vWp), rx_ = cross(wy, N), ry_ = cross(N, wx); float det_ = dot(wx, rx_);
             vec3 gr_ = (dFdx(rid) * rx_ + dFdy(rid) * ry_) * sign(det_) / (abs(det_) + 1e-6); N = normalize(N - gr_ * 0.16 * (1.0 - smoothstep(30.0, 90.0, dist)));
-            frost = 0.0; crack1 = 0.0; fr = smoothstep(0.62, 0.95, rid) * 0.62; ic = mix(cIceD * 0.38, mix(cIceD, cIceL, 0.75), smoothstep(0.18, 0.72, rid)); in1.xy = mix(vec2(0.5), in1.xy, 0.35); }
+            frost = 0.0; crack1 = 0.0; fr = smoothstep(0.62, 0.95, rid) * 0.62; ic = mix(cIceD * 0.38, mix(cIceD, cIceL, 0.75), smoothstep(0.18, 0.72, rid)); in1.xy = mix(vec2(0.5), in1.xy, 0.35);
+            #ifdef ROAD
+            if (vRoad.z > 55.0) { float out_ = clamp((vRoad.z - 60.0) / 20.0, 0.0, 1.0); ic = mix(cIceD * 0.10, ic * 1.15, smoothstep(0.0, 0.45, out_)); fr = clamp(fr * smoothstep(0.1, 0.5, out_) + smoothstep(0.55, 0.95, out_) * 0.35, 0.0, 0.8); }   // dark deep down between the columns, milky where they stand out
+            #endif
+          }
           ic = mix(ic, cSnow * 0.9, fr);
           #if defined(INSIDE) && !defined(ROAD)
           fr *= 0.55; vec3 in2 = texture2D(tIceN, mat2(0.6, -0.8, 0.8, 0.6) * p * 0.37).xyz; in1.xy = in1.xy * 1.9 - 0.45 + (in2.xy - 0.5) * 1.5;   // clear, wavy ice: melt water has carved shallow cups into it
