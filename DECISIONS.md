@@ -116,3 +116,8 @@ Choices made without asking, because the brief says to choose what makes the gam
 - **A rescue is a crane hook, not a floating sled.** Cable, pulley and four slings make clear at a glance that somebody is helping; it still takes under 2 seconds.
 - **Things right in front of the camera turn see-through** (trees as a whole, snow blocks, rivals). Better a ghost of a tree for a moment than a road you cannot see.
 - **A frozen bay with a ship and a hollow giant tree** instead of more trees: every part of the track should have one thing you remember. They use the existing textures, so they cost no texture memory. The road through the tree is narrower (6.6 m to each side); the simulations showed no extra falls.
+
+- **Rails want balance.** The sled tips to one side by itself and the stick holds it upright. Without that the cable and the mine were free time; now they pay about 2 seconds ridden well and cost 1 to 2 ridden badly. Steering help on Easy holds the sled upright.
+- **Rivals may fall behind a clearly faster player.** Help for the pursuers went from 8.5 % to 5 % and now builds up over 16 m instead of 7. A faster player should win by a gap you can feel; the race still stays close for equal riders.
+- **The avalanche shows the road again before it gives the speed back.** The white-out is the fun part, driving blind at 90 km/h is not.
+- **The look back steers itself.** For a little over a second the camera faces the avalanche, and the sled follows the road alone meanwhile.
