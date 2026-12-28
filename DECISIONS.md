@@ -93,3 +93,8 @@ Choices made without asking, because the brief says to choose what makes the gam
 - **Tricks stay random.** A critic wanted the stick to choose the trick, but the brief asks for one button with a random animation. So the trick is a surprise and never the same twice in a row, only the direction of the spin follows the stick.
 - **Sleds made to measure.** Big capybaras get a sled up to 14 % wider. Looks only: the collision size in the race does not change.
 - **Level floor in the mine.** Rails and timber frames stand level, so the banked floor was wrong and swallowed half the sleepers.
+- **The finale is the fastest part.** On the village street everybody rides 17 % faster (rising over the first 70 metres). Lap times drop by about a second, the finish feels like one.
+- **The joystick keeps its fixed centre.** A critic wanted the place where the thumb lands to count as neutral. The brief says the base stays in one place and never jumps to the thumb, so steering is always measured from the painted centre.
+- **Hats without a head.** In the dressing room hats, goggles and scarves are shown alone. On a brown head they were hard to tell apart.
+- **Two sets of tunes, one band.** Drums, bass, chords and the layers for first place, ice, village and avalanche are shared; only the melody layer changes from race to race. Doubling everything would have cost 7 MB more. My own limit for the sound files went from 17 to 19 MB (now 18.0).
+- **Landmarks are only for the eye.** The plane, the hut and the ice arch have no collision and stand outside the road, so they change nothing in the race.
