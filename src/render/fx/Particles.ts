@@ -59,6 +59,8 @@ void main() {
   float mode = floor(pack / 16.0), layer = mod(pack, 16.0);
   float near = clamp((dist - 0.45) / max(size * a4.w, 0.25) - 0.25, 0.0, 1.0);
   vec2 c = position.xy; float al = a1.a, thin = near * a5.w;
+  // far away the puffs of one jet of snow all lie on the same few pixels and would add up to a solid lump
+  if (mode < 0.5 && layer == ${LAYER.SNOW}.0) al *= 1.0 - 0.72 * smoothstep(35.0, 105.0, dist);
   // powder between the camera and the driver turns thin around them, so it never hides the sled (window drawn per pixel, see below)
   vec3 hv = (viewMatrix * vec4(uHero, 1.0)).xyz; float gap = mv.z - hv.z, front = mode < 1.5 && hv.z < -1.0 ? smoothstep(-0.9 - 0.5 * size, 0.1, gap) : 0.0;
   vec2 r, u; vec3 axis = mat3(viewMatrix) * a3.xyz; float len = length(a3.xyz);
@@ -107,6 +109,8 @@ void main() {
     float f1 = min(f0 + 1.0, 15.0);
     t = mix(cell(vUv - motion(vUv, f0) * k, f0), cell(vUv + motion(vUv, f1) * (1.0 - k), f1), k);
   }
+  // clouds that fill their picture would show its square edge: thin them out in a round, slightly uneven border
+  if (vF.y < 1.5 && vF.z < 5.0) { vec2 q = vUv * 2.0 - 1.0; t.a *= 1.0 - smoothstep(0.80, 1.06, length(q) + (t.g - 0.4) * 0.16); }
   float a = clamp((t.a - vP.z) / max(1.0 - vP.z, 0.05), 0.0, 1.0);
   // a cloud that thins out loses its edges first and its core last, like real mist (Beer's law); plain fading would look like glass
   vec3 col; float cover = vF.y < 0.5 ? vCol.a * (1.0 - pow(1.0 - min(a, 0.994), g * g)) : a * vCol.a * g;
@@ -248,7 +252,11 @@ export class Particles {
   reground(height: (x: number, z: number, y: number) => number, budget: number): void {
     const n = this.n; for (let k = Math.min(n, budget); k > 0; k--) {
       const i = this.cursor = (this.cursor + 1) % n; if ((this.kind[i].soft ?? 0) < 1.5) continue;
-      const h = height(this.x[i], this.z[i], this.y[i] + 4); if (h > -1e5) this.gc[i] += (h - this.ga[i] * this.x[i] - this.gb[i] * this.z[i] - this.gc[i]) * 0.6;
+      const x = this.x[i], z = this.z[i], y = this.y[i] + 4, h = height(x, z, y); if (h < -1e5) continue;
+      // the lie of the ground around it as well: in the half-pipe and on banks it is not the one under the sled
+      const w = Math.max(1, this.s1[i] * 0.6), hx = height(x + w, z, y + w), hz = height(x, z + w, y + w);
+      if (hx > -1e5 && hz > -1e5) { const a = (hx - h) / w, b = (hz - h) / w; if (Math.abs(a) < 2 && Math.abs(b) < 2) { this.ga[i] += (a - this.ga[i]) * 0.6; this.gb[i] += (b - this.gb[i]) * 0.6; } }
+      this.gc[i] = h - this.ga[i] * x - this.gb[i] * z;
     }
   }
 

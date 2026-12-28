@@ -16,7 +16,8 @@ varying vec2 vUv; varying vec2 vT; flat varying vec4 vD; flat varying vec3 vC; v
 void main() {
   vUv = d0.xy; float age = uTime - d0.z; vT = vec2(age, clamp(age / d0.w, 0.0, 1.0)); vD = d1; vC = col; vGap = step(-1e5, position.y);
   vec4 mvPosition = viewMatrix * vec4(position, 1.0); float d = length(mvPosition.xyz);
-  mvPosition.xyz *= 1.0 - min(0.06 + d * 0.004, 0.6) / max(d, 0.7);
+  // pools of light are wide and only light: they float higher, so that a curved wall of ice never cuts into them
+  mvPosition.xyz *= 1.0 - min(0.06 + d * 0.004 + (d1.x > 0.5 && d1.x < 1.5 ? d1.w * 0.07 : d1.w * 0.012), 1.3) / max(d, 1.6);
   gl_Position = projectionMatrix * mvPosition; if (age > d0.w || d0.w <= 0.0) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
   #include <fog_vertex>
 }`;

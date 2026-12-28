@@ -91,10 +91,15 @@ Choices made without asking, because the brief says to choose what makes the gam
 - **A slope always wins.** A sled that faces uphill is turned back downhill by gravity, for the player and for rivals; after 7 seconds without headway everyone is put back on the road. Before, a rival could circle against a rock for two minutes.
 - **The camera looks a little into the bend** (up to about 14 degrees). More made the picture swim, less hid the way ahead.
 - **Tricks stay random.** A critic wanted the stick to choose the trick, but the brief asks for one button with a random animation. So the trick is a surprise and never the same twice in a row, only the direction of the spin follows the stick.
-- **Sleds made to measure.** Big capybaras get a sled up to 14 % wider. Looks only: the collision size in the race does not change.
+- **Sleds made to measure.** Big capybaras get a sled up to 14 % wider. That part is looks only.
 - **Level floor in the mine.** Rails and timber frames stand level, so the banked floor was wrong and swallowed half the sleepers.
 - **The finale is the fastest part.** On the village street everybody rides 17 % faster (rising over the first 70 metres). Lap times drop by about a second, the finish feels like one.
 - **The joystick keeps its fixed centre.** A critic wanted the place where the thumb lands to count as neutral. The brief says the base stays in one place and never jumps to the thumb, so steering is always measured from the painted centre.
 - **Hats without a head.** In the dressing room hats, goggles and scarves are shown alone. On a brown head they were hard to tell apart.
 - **Two sets of tunes, one band.** Drums, bass, chords and the layers for first place, ice, village and avalanche are shared; only the melody layer changes from race to race. Doubling everything would have cost 7 MB more. My own limit for the sound files went from 17 to 19 MB (now 18.0).
 - **Landmarks are only for the eye.** The plane, the hut and the ice arch have no collision and stand outside the road, so they change nothing in the race.
+- **Sleds collide by their real size.** Contact uses the length and width of each sled and the way it points, with 5 cm of air. Checked over 900 races: every sled wins between 15 and 19 %.
+- **Real snow only up close.** A tree with modelled snow costs about 12,000 triangles, so only trees within 21 metres get it (not on Low). Further away the flat version looks the same.
+- **One paw aims, one steers.** With a launcher on the shoulder the right paw holds its grip and the left keeps the rein, also in a drift.
+- **Portraits show favourite clothes.** The cards show each capybara in its own outfit, the big model wears what the player has chosen. A small face with the player's hat on the card looked like a head without a body.
+- **No spectators in the avalanche zone.** Bales, barrels and flags only: nobody would stand there.

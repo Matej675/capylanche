@@ -554,7 +554,7 @@ export class Effects {
   /** After all sled(), trail and one-shot calls of the frame, before rendering. dt = 0 while paused. */
   update(dt: number, camera: THREE.PerspectiveCamera): void {
     dt = Math.min(dt, 0.1); this.now += dt; this.light.time.value = this.now % 1000; camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert(); this.cam.setFromMatrixPosition(camera.matrixWorld);
-    if (dt > 0) { this.emitters(dt); const n = dt > 0.04 ? 2 : 1; for (let i = 0; i < n; i++) this.particles.step(dt / n); this.particles.reground(this.ground, 90); this.chunks.update(dt); this.boulders.update(dt); } this.wall.update(dt);
+    if (dt > 0) { this.emitters(dt); const n = dt > 0.04 ? 2 : 1; for (let i = 0; i < n; i++) this.particles.step(dt / n); this.particles.reground(this.ground, 60); this.chunks.update(dt); this.boulders.update(dt); } this.wall.update(dt);
     this.particles.write(camera); this.tracks.flush(); this.decals.update(this.now); this.jets.flush(); this.pools.flush(); this.weather.update(dt, camera, this.light);
     this.flash.strength *= Math.exp(-dt * 7);
     for (const q of this.lights) { q.t += dt; const u = q.t / q.life; q.l.intensity = u >= 1 ? 0 : q.power * (1 - u) * (1 - u) * (0.86 + 0.14 * Math.sin(this.now * 71)); if (u >= 1) q.l.position.y = -1e4; }
