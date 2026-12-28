@@ -110,7 +110,7 @@ export class World {
     const r = route && this.track.routes[route.index] || null, q = r ? this.structures.inside(r, s, this.inInfo) : this.inInfo; if (!r) { q.kind = null; q.amount = 0; }
     if (q.kind) this.insideKind = q.kind; const k = dt > 0 ? 1 - Math.exp(-6 * dt) : 1; this.inside += (q.amount - this.inside) * k;
     const w = race ? race.mountain.weather : 0; this.weather += (w - this.weather) * (dt > 0 ? 1 - Math.exp(-0.8 * dt) : 1); 
-    if (r) { const at = r.at(r.mainS, s), u = Math.min(1, Math.max(0, (at / this.track.finish - 0.69) / 0.15)); this.dusk += (u * u * (3 - 2 * u) - this.dusk) * (dt > 0 ? 1 - Math.exp(-1.2 * dt) : 1); }
+    if (r) { const at = r.at(r.mainS, s), u = Math.min(1, Math.max(0, (at / this.track.finish - 0.565) / 0.27)); this.dusk += (u * u * (3 - 2 * u) - this.dusk) * (dt > 0 ? 1 - Math.exp(-1.2 * dt) : 1); }
     this.applyMood();
     const cave = this.insideKind === 'cave'; let warm = 0; if (this.inside > 0.01) for (const q of this.structures.glows) if (q.r > 1) warm = Math.max(warm, 1 - q.p.distanceTo(focus) / 13); this.lamp.color.set(cave ? 0x58c4ff : 0xffc68c); if (cave && warm > 0) this.lamp.color.lerp(WARM, warm * 0.85); this.lamp.intensity = this.inside * (cave ? 16 + 26 * Math.max(0, warm) : 5 + 11 * Math.max(0, warm)) * (cave ? 1 : 0.9 + 0.1 * Math.sin(time * 13) * Math.sin(time * 7.3)); this.lamp.position.copy(focus).addScaledVector(forward, cave ? 2.5 : -2.4); this.lamp.position.y += cave ? 3.4 : 2.9;
     // detail by distance

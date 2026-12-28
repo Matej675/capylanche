@@ -20,7 +20,7 @@ void main() {
   float blur = 1.0 + 2.2 * (1.0 - smoothstep(0.8, 3.2, d)); size *= blur;
   v.xy += vec2(u.y, -u.x) * position.x * size + u * position.y * (size + l * 0.5);
   vec3 e = abs(q) * 2.0; float edge = 1.0 - smoothstep(0.72, 1.0, max(e.x, max(e.y, e.z)));
-  vA = edge * smoothstep(1.2, 2.8, d) / (0.55 + 0.45 * blur) / (1.0 + l * 0.9 / (size * 5.0)); vA *= step(k * 0.999, 1.0);
+  vA = edge * smoothstep(2.4, 6.0, d) / (0.55 + 0.45 * blur) / (1.0 + l * 0.9 / (size * 5.0)); vA *= step(k * 0.999, 1.0);
   float tow = max(dot(normalize(v), mat3(viewMatrix) * uSunDir), 0.0); vB = 0.7 + 1.6 * tow * tow * tow;
   vUv = position.xy; vSharp = blur;
   vec4 mvPosition = vec4(v, 1.0); gl_Position = projectionMatrix * mvPosition; if (vA < 0.01) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);

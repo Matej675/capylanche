@@ -49,7 +49,9 @@ export function dress(track: Track, terrain: Terrain, lib: PropLibrary, density:
   const fans: Dressing['fans'] = [];
   for (const q of track.def.marks ?? []) {
     const p = P(m, q.s, q.d), yaw = m.at(m.yaw, q.s) + (q.turn ?? 0), r = lib.has(q.prop) ? lib.bounds(q.prop).radius * (q.scale ?? 1) : 0; if (!r) { missing.add(q.prop); continue; }
-    if (q.prop === 'ice_arch') { put(q.prop, p.x, m.at(m.y, q.s) + (q.dy ?? 0), p.z, yaw, q.scale); continue; }
+    if (q.over) {   // spans the road: stands level with it, its ends deep in the walls on both sides
+      const y = m.at(m.y, q.s) + (q.dy ?? 0); put(q.prop, p.x, y, p.z, yaw, q.scale); for (const d of [-r * 0.7, -r * 0.45, r * 0.45, r * 0.7]) { const a = P(m, q.s, d); keep.push({ x: a.x, z: a.z, r: 6.5 }); }
+      if (q.lamps) for (const d of [-q.lamps, q.lamps]) { const a = P(m, q.s, d); lanterns.push({ x: a.x, y: y + 7.2, z: a.z }); } continue; }
     let lo = Infinity; for (let k = 0; k < 8; k++) lo = Math.min(lo, terrain.height(p.x + Math.cos(k * 0.785) * r * 0.45, p.z + Math.sin(k * 0.785) * r * 0.45)); put(q.prop, p.x, lerp(lo, terrain.height(p.x, p.z), 0.5) + (q.dy ?? 0), p.z, yaw, q.scale); keep.push({ x: p.x, z: p.z, r: r * 0.9 + 2 });
     for (let k = 0; k < (q.fans ?? 0); k++) { const side = Math.sign(q.d), s = q.s - 9 + k * 2.1 + rng.range(-0.5, 0.5), a = P(m, s, side * (m.at(m.hw, s) + (q.pad ? rng.range(5.2, 6.4) : rng.range(1.7, 3.2)))); fans.push({ s, x: a.x, y: terrain.height(a.x, a.z), z: a.z, yaw: m.at(m.yaw, s) + side * Math.PI / 2 + side * 0.6 + rng.range(-0.3, 0.3) }); keep.push({ x: a.x, z: a.z, r: 2.2 }); }
   }
@@ -169,7 +171,7 @@ export function dress(track: Track, terrain: Terrain, lib: PropLibrary, density:
   }
   // --- strings of flags over the road, where it runs straight
   for (let s = 250, last = 0; s < (v0 > 0 ? v0 - 40 : m.length - 80); s += 6) {
-    const hw = m.at(m.hw, s) + 1.7, id = track.sectionAt(s).id; if (s - last < (id === 'forest' ? 230 : 330) || Math.abs(m.at(m.k, s)) > 0.006 || track.partner(m, s) || m.left[m.idx(s)] === 'shed' || (track.def.sheds ?? []).some(q => s > q.s0 - 40 && s < q.s1 + 40) || m.gaps.some(g => s > g.s0 - 40 && s < g.s1 + 70) || m.ramps.some(r => s > r.s0 - 6 && s < r.s1 + (r.height > 3 ? 110 : 40)) || id === 'waterfall') continue;
+    const hw = m.at(m.hw, s) + 1.7, id = track.sectionAt(s).id; if (s - last < (id === 'forest' ? 230 : 330) || Math.abs(m.at(m.k, s)) > 0.006 || track.partner(m, s) || m.left[m.idx(s)] === 'shed' || (track.def.sheds ?? []).some(q => s > q.s0 - 40 && s < q.s1 + 40) || m.gaps.some(g => s > g.s0 - 40 && s < g.s1 + 70) || m.ramps.some(r => s > r.s0 - 6 && s < r.s1 + (r.height > 3 ? 110 : 40)) || (track.def.marks ?? []).some(q => q.over && Math.abs(q.s - s) < 90) || id === 'waterfall') continue;
     if (track.routes.some(r => r.side?.look === 'cable' && s > r.forkS0 - 30 && s < r.forkS1 + 20)) continue;
     const a = P(m, s, hw), b = P(m, s, -hw); if (!free(a.x, a.z) || !free(b.x, b.z)) continue; last = s;
     const ya = terrain.height(a.x, a.z), yb = terrain.height(b.x, b.z), yaw = m.at(m.yaw, s), y = Math.max((ya + yb) / 2 + 7.0, m.at(m.y, s) + 7.4);

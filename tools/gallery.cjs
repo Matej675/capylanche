@@ -13,6 +13,8 @@ const SHOTS = [
   ...[['brakeside', 1330, 'steer(0, false); hold[3] = true'], ['rideside', 1330, 'steer(0, false)']].map(([n, at, act]) => [n, [T(at)[0], 0.7, act, 0.35, '{ const R = game.session.race, m = R.player, F = R.track.finish; camAt(m.p.s - F + 4.2, m.p.d + 3.2, 1.3, m.p.s - F + 1.2, m.p.d, 0.7); }', 0.034]]),
   // an explosion in the half-pipe, where the ground curves; grooves of the whole field in the shade and in the sun
   ['pipe1', [T(3830)[0], 0.8, 'blast(9)', 0.3]], ['pipe2', [0.35]], ['pipe3', [0.5]], ['trk1', T(3090, 2.2)], ['trk2', T(4640, 2.2)],
+  // what crosses over the road in the split
+  ['over1', [T(2935)[0], 0.8]], ['over2', [0.8]], ['over3', [1.0]], ['over4', [T(3085)[0], 1.0]], ['over5', [0.8]], ['over6', [0.7]],
   // aiming, seen from close up: straight on, drifting both ways, from behind
   ...[['aim1', 'rpg', 0, false, 4.6, 2.6], ['aim2', 'rpg', 0.8, true, 4.6, 2.6], ['aim3', 'rpg', -0.8, true, 4.6, 2.6], ['aim4', 'harpoon', 0, false, 4.6, 2.6], ['aim5', 'rpg', 0, false, -4.4, 2.2], ['aim6', 'harpoon', 0.8, true, -4.4, 2.2]].map(([n, it, x, dr, ds, dd]) => [n, [T(1330)[0], 0.5, `steer(${x}, ${dr}); game.session.give('${it}')`, 0.5, `{ const R = game.session.race, m = R.player, F = R.track.finish; camAt(m.p.s - F + ${ds} + 0.8, m.p.d + ${dd}, 1.5, m.p.s - F + 0.8, m.p.d, 0.85); }`, 0.034]]),
   // an explosion step by step, ahead of the player
