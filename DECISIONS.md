@@ -26,7 +26,7 @@ Choices made without asking, because the brief says to choose what makes the gam
 - **The avalanche carries you along** instead of stopping you, because no hit may make the player stand still.
 - **The yeti runs beside the sled**, not between the camera and the sled, where it filled the whole screen.
 - **Rivals stay closer to the player.** Catch-up help is small (today's numbers: see "Only some rivals have a favourite place" below). Before that change the player was often alone on the mountain.
-- **"Final stretch!" appears at the village**, 345 metres before the line. The faster music already starts earlier.
+- **No "Final stretch!" board, no place names, no rival heads at the bottom edge.** The brief says position, item, route line, time, speed and rocket warning, "nothing else". The final stretch is told by the faster music, which starts earlier. The one exception is the short "Avalanche!" call, because it explains why the camera looks back.
 
 - **The course rolls.** 28 crests and dips were added late, after critics called it flat. The height at every jump and side route stayed the same, so nothing else had to change.
 - **An avalanche gallery** (a wooden roof over the road) stands in the avalanche section, as on real mountain roads. It gives the run a landmark and a moment of cover.
