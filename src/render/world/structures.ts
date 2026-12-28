@@ -6,7 +6,7 @@ import type { Route, Track } from '../../sim/track';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { propMaterial, type PropField, type PropItem, type PropLibrary } from '../props/PropLibrary';
 import { covered, type Terrain } from './terrain';
-import { mineLining } from './lining';
+import { FRAME_STEP, mineLining } from './lining';
 import { tunnelMesh, bakeGlows, ceilingAt, type Glow } from './meshes';
 
 const P = (r: Route, s: number, d: number, dy = 0): THREE.Vector3 => { const cx = r.at(r.x, s), cz = r.at(r.z, s), fx = r.at(r.fx, s), fz = r.at(r.fz, s); return new THREE.Vector3(cx - fz * d, r.at(r.y, s) + dy, cz + fx * d); };
@@ -21,6 +21,7 @@ export class Structures {
   readonly group = new THREE.Group();
   readonly items: PropItem[] = [];
   /** glowing things that may deserve a light: position + colour */
+  private lamps: THREE.Mesh | null = null; private readonly lampTime = { value: 0 };
   readonly glows: Glow[] = []; readonly lit: THREE.Mesh[] = [];
   private falls: Fall[] = []; private walls: THREE.Mesh[] = []; private bridgeT = -1;
   private holes: { m: THREE.Mesh; t: number }[] = []; private slabs: { o: THREE.Object3D; x: number; y: number; z: number; r: number }[] = []; private icicles: THREE.Object3D[] = [];
@@ -58,7 +59,8 @@ export class Structures {
           for (let s = a + 10, k = 0; s < b - 4; s += 19, k++) { const bend = r.at(r.k, s), side = Math.abs(bend) > 0.006 ? Math.sign(bend) : k % 2 ? 1 : -1, hw = r.at(r.hw, s), d = -side * hw * 0.72, p = P(r, s, d, up(s, d) + 0.05); put('mine_lamp', p, 0, 1.15); this.glows.push({ p: p.clone().setY(p.y - 1.1), r: 4.6, g: 2.5, b: 1.05 }); }
         } else {
           if (lib.has('mine_frame')) for (const m of mineLining(r, a, b, lib, track.def.seed + 5)) { this.own.push(m.geometry); g.add(m); this.lit.push(m); }
-          for (let s = a + 6.5, k = 0; s < b - 3; s += 15, k++) { const d = k % 2 ? 1.6 : -1.6, p = P(r, s, d, up(s, d) + 0.05); put('mine_lamp', p, 0, 1.1); this.glows.push({ p: p.clone().setY(p.y - 1), r: 7.6, g: 4.7, b: 2.3, tight: 0.022 }); }
+          // a lamp on every third frame, hung from its beam; dark stretches in between
+          for (let s = a + 4 + FRAME_STEP, k = 0; s < b - 3; s += FRAME_STEP * 3, k++) { const d = k % 2 ? 1.1 : -1.1, p = P(r, s, d, 4.95 * Math.max(1, (r.at(r.hw, s) * 2 + 0.6) / 7)); put('mine_lamp', p, 0, 1.1); this.glows.push({ p: p.clone().setY(p.y - 1), r: 7.6, g: 4.7, b: 2.3, tight: 0.022 }); }
           for (let s = a + 12; s < b; s += 31) { const sd = rng.sign(); put(rng.chance(0.5) ? 'barrel_dry' : 'crate_dry', P(r, s, sd * (r.at(r.hw, s) + 0.45), 0), rng.range(0, 6), 0.85); }
         }
       }
@@ -97,7 +99,7 @@ export class Structures {
       if (e.kind === 'groomer' && lib.has('groomer')) { const near = lib.make('groomer', 0), far = lib.make('groomer', 1); g.add(near, far); this.groomers.push({ near, far }); }
       if (e.kind === 'icicles') { const o = lib.has('icicles_b') ? lib.make('icicles_b', 1) : new THREE.Group(); const top = this.hang(e.route, e.s, e.d); o.position.set(p.x, p.y + top, p.z); o.userData.top = top; o.scale.setScalar(0.95); g.add(o); this.icicles.push(o); }
     }
-    this.buildDeck(); for (const m of this.lit) bakeGlows(m.geometry, this.glows);
+    this.buildDeck(); for (const m of this.lit) bakeGlows(m.geometry, this.glows); this.lampLight();
   }
   /** Where an icicle of the event list hangs: at the real ceiling. */
   private hang(id: string, s: number, d = 0): number { const t = this.tunnels.find(q => (q.r.side?.id ?? 'main') === id); return t ? Math.min(ceilingAt(t.r, s, d - 0.7, t.a, t.b, t.kind === 'cave'), ceilingAt(t.r, s, d, t.a, t.b, t.kind === 'cave'), ceilingAt(t.r, s, d + 0.7, t.a, t.b, t.kind === 'cave')) + 0.1 : 5.4; }
@@ -117,6 +119,22 @@ export class Structures {
     const n = M + B + 1; for (let i = 0; i < N; i++) for (let j = 0; j < M + B; j++) { const q = i * n + j; if (dir < 0) idx.push(q, q + 1, q + n, q + 1, q + n + 1, q + n); else idx.push(q, q + n, q + 1, q + 1, q + n, q + n + 1); }
     let g = this.geo(pos, w, idx); const N2 = g.getAttribute('normal'); let f = 0; for (let i = 0; i < N2.count; i++) f += N2.getX(i) * fx + N2.getZ(i) * fz; if (f < 0) { for (let i = 0; i < idx.length; i += 3) { const q = idx[i + 1]; idx[i + 1] = idx[i + 2]; idx[i + 2] = q; } g = this.geo(pos, w, idx); }
     const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; m.name = 'portal'; return m;
+  }
+
+  /** The burning lamps themselves: a bright bulb with a soft halo that always faces the camera. One draw call for all. */
+  private lampLight(): void {
+    const l = this.glows.filter(q => q.r > 1); if (!l.length) return;
+    const geo = new THREE.InstancedBufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); geo.setIndex([0, 1, 2, 0, 2, 3]);
+    const at = new Float32Array(l.length * 4), col = new Float32Array(l.length * 3); l.forEach((q, i) => { at.set([q.p.x, q.p.y + 0.12, q.p.z, i * 1.7], i * 4); const m = Math.max(q.r, q.g, q.b); col.set([q.r / m, q.g / m, q.b / m], i * 3); });
+    geo.setAttribute('aAt', new THREE.InstancedBufferAttribute(at, 4)); geo.setAttribute('aCol', new THREE.InstancedBufferAttribute(col, 3)); geo.instanceCount = l.length;
+    const mat = new THREE.ShaderMaterial({
+      uniforms: { uTime: this.lampTime }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      vertexShader: `attribute vec4 aAt; attribute vec3 aCol; varying vec2 vP; varying vec3 vC; uniform float uTime;
+        void main() { vP = position.xy; vec4 c = viewMatrix * vec4(aAt.xyz, 1.0); float d = -c.z, fl = 0.92 + 0.08 * sin(uTime * 11.0 + aAt.w * 3.0) * sin(uTime * 6.3 + aAt.w);
+          vC = aCol * fl * smoothstep(170.0, 90.0, d) * smoothstep(0.8, 3.0, d); c.xyz += normalize(-c.xyz) * 0.25; c.xy += position.xy * (0.85 + 0.012 * d); gl_Position = projectionMatrix * c; }`,
+      fragmentShader: `varying vec2 vP; varying vec3 vC; void main() { float r = length(vP); if (r > 1.0) discard; float h = pow(1.0 - r, 2.6), b = smoothstep(0.20, 0.07, r); gl_FragColor = vec4(vC * h * 1.1 + mix(vC, vec3(1.0, 0.93, 0.78), 0.7) * b * 7.0, 1.0); }`,
+    });
+    const m = new THREE.Mesh(geo, mat); m.frustumCulled = false; m.renderOrder = 3; m.name = 'lampLight'; this.own.push(geo); this.ownMat.push(mat); this.group.add(m); this.lamps = m;
   }
 
   private lift(r: Route, rng: Rng, put: (n: string, p: THREE.Vector3, yaw: number, scale?: number, tilt?: number) => void): void {
@@ -179,6 +197,7 @@ export class Structures {
 
   /** Mirrors the state of the simulation. */
   update(dt: number, time: number, race: Race | null, eye: THREE.Vector3): void {
+    this.lampTime.value = time % 1000; if (this.lamps) this.lamps.visible = this.tunnels.some(t => { const m = (t.a + t.b) / 2, x = t.r.at(t.r.x, m) - eye.x, z = t.r.at(t.r.z, m) - eye.z; return Math.hypot(x, z) < (t.b - t.a) / 2 + 60; });
     // the inside of the tunnels is only drawn from nearby: the hill hides it anyway
     for (const l of this.lit) { const b = l.geometry.boundingSphere!; l.visible = Math.hypot(b.center.x - eye.x, b.center.z - eye.z) < b.radius + 150; }
     if (!race) return; const m = race.mountain;

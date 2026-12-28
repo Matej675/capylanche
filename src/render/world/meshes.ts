@@ -33,7 +33,8 @@ export function roadMeshes(track: Track, terrain: Terrain, r: Route, material: T
     const P = new Float32Array(cols * 3), W = new Float32Array(cols * 4), R = new Float32Array(cols * 3), Y = new Float32Array(cols);
     // do not let the mesh fold over itself inside tight bends
     const inner = Math.abs(k) > 1e-4 ? 0.82 / Math.abs(k) : 1e9;
-    const rd = road.map(u => u * hw);
+    const rd = road.map(u => u * hw), rail = r.side?.rail, bed = rail ? smoothstep(rail[0] - 5, rail[0] + 1, s) * smoothstep(rail[1] + 5, rail[1] - 1, s) : 0;
+    if (bed > 0) { rd[3] = -1.7; rd[4] = -1.12; rd[6] = 1.12; rd[7] = 1.7; }     // the track bed: coal-dark gravel, a hand lower than the packed snow beside it
     for (const g of r.gaps) if (g.kind !== 'lake' && s > g.s0 && s < g.s1) for (const e of [g.d0, g.d1]) if (e !== undefined && Math.abs(e) < hw) { let b = 1; for (let q = 1; q < rd.length - 1; q++) if (Math.abs(rd[q] - e) < Math.abs(rd[b] - e)) b = q; rd[b] = e; }
     for (let c = 0; c < cols; c++) {
       let d: number;
@@ -45,6 +46,7 @@ export function roadMeshes(track: Track, terrain: Terrain, r: Route, material: T
         p.s = s; p.d = d;
         const o = track.partner(r, s); y = r.at(r.y, s) + track.profile(r, s, d);
         if (o) { const g = track.ground(r, x, z, p); if (g !== -Infinity) y = g; }
+        if (bed > 0 && Math.abs(d) < 1.2) y += (r.at(r.y, s) + track.profile(r, s, 0) - 0.035 - y) * bed;
       } else if (tunnel) y = r.at(r.y, s) + track.profile(r, s, Math.sign(d) * hw) + 0.12 * Math.min(x0, 1.6);
       else { y = terrain.height(x, z); const q = track.partner(r, s); if (!q && x0 < 5) { const e = r.at(r.y, s) + track.profile(r, s, d) + terrain.land(r, s, d > 0, x0, x, z); y = e; }
         // where another road runs through this shoulder, that road's own mesh is the one to see
@@ -55,7 +57,7 @@ export function roadMeshes(track: Track, terrain: Terrain, r: Route, material: T
       const surf = r.surf[i], w = weights(surf);
       let sw = track.surface(r, s, clamp(d, -hw, hw)); if (sw === 'rail' || sw === 'wood' || sw === 'water') sw = 'snow';
       const v = sw !== surf ? weights(sw) : w;
-      if (r.side?.look === 'mine' && tunnel) { const e = smoothstep(0.50, 0.92, Math.abs(d) / hw + 0.22 * noise2(s * 0.11, d > 0 ? 3 : 8, 22) + 0.10 * noise2(s * 0.6, d * 0.7, 23)); const bed = smoothstep(1.7, 0.9, Math.abs(d)) * smoothstep(-0.35, 0.5, noise2(s * 0.35, d * 0.8, 24)); v[1] = Math.max(0.10 + 0.90 * e, 0.8 * bed); v[2] = 0.25 * (1 - e); }   // packed snow, dirt along the walls
+      if (r.side?.look === 'mine' && tunnel) { const e = smoothstep(0.50, 0.92, Math.abs(d) / hw + 0.22 * noise2(s * 0.11, d > 0 ? 3 : 8, 22) + 0.10 * noise2(s * 0.6, d * 0.7, 23)); const gravel = bed * (Math.abs(d) < 1.2 ? 0.92 : 0.22) * (0.8 + 0.2 * noise2(s * 0.35, d * 0.8, 24)); v[1] = Math.max(0.10 + 0.90 * e, gravel); v[2] = 0.25 * (1 - e); }   // packed snow, dirt along the walls
       if (tunnel && r.side?.look === 'cave') { const e = smoothstep(0.52, 0.86, Math.abs(d) / hw + 0.16 * noise2(s * 0.09, d > 0 ? 3 : 8, 21)); v[0] *= 1 - 0.95 * e; v[2] = Math.max(v[2], 0.8 * e); }
       const fade = tunnel ? 1 : 1 - smoothstep(0, 2.2, x0), e = d < 0 ? r.left[i] : r.right[i];
       let ice = v[0] * fade, rock = v[1] * fade, pow = v[2] * fade + (1 - fade) * 0.6;

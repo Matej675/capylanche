@@ -354,6 +354,8 @@ function buildSide(def: SideDef, index: number, main: Route, track: Track): Rout
     r.wallL[i] = r.wallR[i] = r.hw[i] + edgeRoom(def.edge);
   }
   r.bank.set(gaussBlur(r.bank, 6));
+  // rails and timber frames stand level, so the floor between them does too
+  if (def.rail) for (let i = 0; i < n; i++) { const s = i * STEP; r.bank[i] *= 1 - smoothstep(def.rail[0] - 14, def.rail[0], s) * smoothstep(def.rail[1] + 14, def.rail[1], s); }
   r.ramps = def.ramps ?? []; r.gaps = def.gaps ?? []; r.patches = def.patches ?? []; r.obstacles = def.obstacles ?? []; r.crates = def.crates ?? [];
   return r;
 }
